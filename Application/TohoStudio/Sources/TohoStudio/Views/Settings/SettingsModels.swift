@@ -11,6 +11,7 @@ public enum SettingsCategory: String, CaseIterable, Identifiable {
     case languageAndArea = "言語と地域"
     case legalAndCompliance = "法規制とコンプライアンス"
     case publishingDefaults = "作品公開のデフォルト設定"
+    case openCommonsDB = "公開作品データベース"
     case licenseAndAuth = "ライセンスと認証設定"
     case initialization = "初期化"
 
@@ -27,6 +28,7 @@ public enum SettingsCategory: String, CaseIterable, Identifiable {
         case .languageAndArea: return "globe"
         case .legalAndCompliance: return "scale.3d"
         case .publishingDefaults: return "arrow.up.doc"
+        case .openCommonsDB: return "cylinder.split.1x2"
         case .licenseAndAuth: return "key"
         case .initialization: return "arrow.counterclockwise"
         }

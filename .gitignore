@@ -31,6 +31,9 @@ PodCast/
 *.mov
 *.wav
 Application/Resource/GeneratedAudio/
+Application/Resource/MaterialStudio/StoreDownloads/
+New/Application/Software/MiniApps/Store/Program/CommonsServer/storage/
+__pycache__/
 .cache/
 .build/
 Application/TohoStudio/.build

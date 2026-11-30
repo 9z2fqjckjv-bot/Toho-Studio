@@ -1,17 +1,353 @@
 import SwiftUI
+import AppKit
 
 public struct StoreView: View {
     @ObservedObject var appState = AppState.shared
+    @ObservedObject var commons = CommonsDatabaseService.shared
+
     @State private var selectedTab: Int = 0
+    @State private var filterKind: String = "all"
+    @State private var searchKeyword: String = ""
+    @State private var actionFeedback: String = ""
+    @State private var uploadDraft = CommonsUploadDraft()
+
+    public init() {}
 
     public var body: some View {
-        UnavailableFeatureView(onBack: {
-            appState.activeModal = nil
-        })
-        .frame(minWidth: 820, idealWidth: 900, minHeight: 580, idealHeight: 640)
+        VStack(spacing: 0) {
+            // Top Header with Security & In-Memory Sync Status
+            HStack(spacing: 12) {
+                Button(action: {
+                    commons.purgeStoreInMemoryDatabase()
+                    appState.activeModal = nil
+                }) {
+                    Label("閉じる", systemImage: "xmark.circle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                }
+                .buttonStyle(.bordered)
+
+                Label("Toho-Studio ストア", systemImage: "bag.fill")
+                    .font(.system(size: 16, weight: .bold))
+
+                HStack(spacing: 6) {
+                    Image(systemName: commons.storeSignatureVerified ? "checkmark.shield.fill" : "clock.arrow.circlepath")
+                        .foregroundColor(commons.storeSignatureVerified ? .green : .orange)
+                    Text(commons.storeSyncStatusMessage)
+                        .font(.system(size: 11, weight: .medium))
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color.secondary.opacity(0.12))
+                .cornerRadius(6)
+
+                Spacer()
+
+                Button(action: {
+                    commons.syncStoreCatalogIntoMemory()
+                }) {
+                    Label("最新クラウドDB再取得", systemImage: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Color(NSColor.windowBackgroundColor))
+
+            Divider()
+
+            // Store Navigation Tabs
+            Picker("", selection: $selectedTab) {
+                Text("1. 公開作品・素材カタログ").tag(0)
+                Text("2. 追加機能・ソフト更新").tag(1)
+                Text("3. 作品を出品アップロード").tag(2)
+                Text("4. 公式アプリ拡張＆バンドル").tag(3)
+                Text("5. ストア規約・用語定義").tag(4)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+
+            if !actionFeedback.isEmpty {
+                HStack {
+                    Image(systemName: "info.circle.fill").foregroundColor(.accentColor)
+                    Text(actionFeedback).font(.system(size: 11, weight: .medium))
+                    Spacer()
+                    Button("×") { actionFeedback = "" }.buttonStyle(.plain)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(Color.accentColor.opacity(0.1))
+            }
+
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    switch selectedTab {
+                    case 0:
+                        storeLiveCatalogTab(codePackagesOnly: false)
+                    case 1:
+                        storeLiveCatalogTab(codePackagesOnly: true)
+                    case 2:
+                        storeDirectUploadTab
+                    case 3:
+                        storeFeaturedTab
+                        Divider()
+                        storeExtensionsTab
+                    default:
+                        storeTermsDefinitionTab
+                    }
+                }
+                .padding(18)
+            }
+        }
+        .frame(minWidth: 880, idealWidth: 960, minHeight: 620, idealHeight: 680)
+        .onAppear {
+            // 仕様: ストアアプリを開くたびにクラウドの署名付きDBをダウンロードしインメモリ(:memory:)へ展開
+            commons.syncStoreCatalogIntoMemory()
+        }
+        .onDisappear {
+            // 仕様: 閉じたらインメモリDBを破棄しFinder改ざん対象を残さない
+            commons.purgeStoreInMemoryDatabase()
+        }
     }
 
-    // MARK: - 1. 新作＆おすすめ
+    // MARK: - Live In-Memory Synced Catalog Tab
+    private func storeLiveCatalogTab(codePackagesOnly: Bool) -> some View {
+        let filtered = commons.storeMemoryItems.filter { item in
+            let matchesGroup = codePackagesOnly ? item.isCodePackage : !item.isCodePackage
+            let matchesKind = (filterKind == "all" || item.asset_kind == filterKind)
+            let matchesText = searchKeyword.isEmpty
+                || item.title.localizedCaseInsensitiveContains(searchKeyword)
+                || item.ts_id.localizedCaseInsensitiveContains(searchKeyword)
+                || item.creator_name.localizedCaseInsensitiveContains(searchKeyword)
+            return matchesGroup && matchesKind && matchesText
+        }
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                TextField("インメモリ展開済みカタログ内を検索 (ts番号・タイトル・作者)...", text: $searchKeyword)
+                    .textFieldStyle(.roundedBorder)
+
+                if !codePackagesOnly {
+                    Picker("種別", selection: $filterKind) {
+                        Text("全素材・作品").tag("all")
+                        Text("動画作品").tag("video")
+                        Text("効果音 (SE)").tag("se")
+                        Text("音楽 (BGM)").tag("bgm")
+                        Text("背景・画像").tag("image")
+                        Text("立ち絵 (PSD)").tag("character_psd")
+                    }
+                    .frame(width: 170)
+                }
+            }
+
+            if commons.isSyncingStoreDB {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("クラウド上の最新署名付きデータベースをRAMへ展開しています...")
+                        .font(.caption)
+                }
+                .padding(16)
+            } else if filtered.isEmpty {
+                Text("該当する公開アイテムがありません。")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .padding(16)
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    ForEach(filtered) { item in
+                        liveCatalogCard(item)
+                    }
+                }
+            }
+        }
+    }
+
+    private func liveCatalogCard(_ item: CommonsCatalogItem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(item.ts_id)
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.accentColor.opacity(0.18))
+                    .cornerRadius(4)
+                Text("\(item.kindDisplayLabel) ｜ \(item.target_software)")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                Spacer()
+                Text(item.price_jpy == 0 ? "無料" : "¥ \(item.price_jpy)")
+                    .font(.caption)
+                    .bold()
+                    .foregroundColor(item.price_jpy == 0 ? .green : .primary)
+            }
+
+            Text(item.title)
+                .font(.subheadline)
+                .bold()
+                .lineLimit(2)
+
+            Text(item.description)
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .lineLimit(2)
+
+            HStack {
+                Text("作者: \(item.creator_name) ｜ 範囲: \(item.license.scopeDisplayLabel)")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                Spacer()
+                Button("入手") {
+                    commons.checkoutAndDownloadItem(item, userID: appState.userName) { _, msg in
+                        actionFeedback = msg
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+            }
+        }
+        .padding(12)
+        .background(Color.secondary.opacity(0.08))
+        .cornerRadius(8)
+    }
+
+    // MARK: - Direct Quarantine Upload Tab
+    private var storeDirectUploadTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("作品・素材・追加機能の出品アップロード（自動検疫＆審査提出）")
+                .font(.headline)
+            Text("ストアから直接専用Linuxサーバーの隔離検疫区画へ暗号化分割アップロードします。実体検査・ClamAVスキャン・Qwen一次審査を通過後、「何でも屋」運営管理コンソールの承認で公開されます。")
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+            GroupBox(label: Label("1. 基本情報とファイル選択", systemImage: "arrow.up.doc.fill")) {
+                VStack(alignment: .leading, spacing: 10) {
+                    TextField("作品・素材タイトル（必須）", text: $uploadDraft.title)
+                        .textFieldStyle(.roundedBorder)
+
+                    TextField("説明文・利用方法・特徴", text: $uploadDraft.description)
+                        .textFieldStyle(.roundedBorder)
+
+                    HStack(spacing: 12) {
+                        Picker("種別", selection: $uploadDraft.assetKind) {
+                            Text("背景・画像").tag("image")
+                            Text("立ち絵 (PSD)").tag("character_psd")
+                            Text("音楽 (BGM)").tag("bgm")
+                            Text("効果音 (SE)").tag("se")
+                            Text("動画作品").tag("video")
+                            Text("追加機能").tag("extension")
+                            Text("内蔵ソフト更新").tag("base_app")
+                            Text("ミニソフト").tag("mini_app")
+                        }
+                        .frame(width: 200)
+
+                        Picker("対象ソフト", selection: $uploadDraft.targetSoftware) {
+                            Text("全ソフト共通").tag("All")
+                            Text("ムービーメーカー").tag("MovieMaker")
+                            Text("サウンドメーカー").tag("SoundMaker")
+                            Text("キャラクターメーカー").tag("CharacterMaker")
+                            Text("ゲームメーカー").tag("GameMaker")
+                            Text("スライド＆シナリオ").tag("SlidesScenarioMaker")
+                            Text("ミニソフト").tag("MiniApps")
+                        }
+                        .frame(width: 220)
+
+                        Stepper("販売価格: ¥\(uploadDraft.priceJPY)", value: $uploadDraft.priceJPY, in: 0...50000, step: 100)
+                            .font(.caption)
+                    }
+
+                    HStack(spacing: 10) {
+                        Button(action: selectUploadFile) {
+                            Label("公開するファイルを選択...", systemImage: "folder")
+                        }
+                        .buttonStyle(.bordered)
+
+                        if let url = uploadDraft.selectedFileURL {
+                            Text("選択中: \(url.lastPathComponent)")
+                                .font(.caption)
+                                .bold()
+                        } else {
+                            Text("未選択")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                .padding(8)
+            }
+
+            GroupBox(label: Label("2. 5軸ライセンス設定＆引用元親ID（親子ツリー登録）", systemImage: "checkmark.seal")) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 12) {
+                        Picker("利用許諾範囲", selection: $uploadDraft.usageScope) {
+                            Text("どこでも").tag("anywhere")
+                            Text("TS Only (TohoStudio専用)").tag("ts_only")
+                            Text("TS Not AI (AI利用除外)").tag("ts_not_ai")
+                            Text("Mix (TS/SNS/動画サイト)").tag("mix")
+                            Text("許可制").tag("permission")
+                        }
+                        Picker("引用登録", selection: $uploadDraft.citationRule) {
+                            Text("必須").tag("required")
+                            Text("推奨").tag("recommended")
+                            Text("任意").tag("optional")
+                            Text("不要").tag("none")
+                        }
+                    }
+                    TextField("タグ（カンマ区切り 例: 東方Project, BGM, 和風）", text: $uploadDraft.tagsText)
+                        .textFieldStyle(.roundedBorder)
+                    TextField("引用した親作品のコモンズID（カンマ区切り 例: ts0000001, ts0000002）", text: $uploadDraft.parentIDsText)
+                        .textFieldStyle(.roundedBorder)
+                }
+                .padding(8)
+            }
+
+            if commons.isUploading {
+                ProgressView(value: commons.uploadProgress)
+                Text("分割アップロード＆自動検疫実行中: \(Int(commons.uploadProgress * 100))%")
+                    .font(.caption)
+            }
+
+            if !commons.lastUploadResultMessage.isEmpty {
+                Text(commons.lastUploadResultMessage)
+                    .font(.caption)
+                    .bold()
+                    .padding(8)
+                    .background(Color.secondary.opacity(0.1))
+                    .cornerRadius(6)
+            }
+
+            Button(action: {
+                commons.uploadItemFromStore(
+                    draft: uploadDraft,
+                    userID: appState.userName,
+                    creatorName: appState.userName
+                )
+            }) {
+                Label("隔離検疫サーバーへアップロードして審査提出", systemImage: "icloud.and.arrow.up.fill")
+                    .bold()
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(commons.isUploading || uploadDraft.title.trimmingCharacters(in: .whitespaces).count < 2 || uploadDraft.selectedFileURL == nil)
+        }
+    }
+
+    private func selectUploadFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK {
+            uploadDraft.selectedFileURL = panel.url
+            if uploadDraft.title.isEmpty, let name = panel.url?.deletingPathExtension().lastPathComponent {
+                uploadDraft.title = name
+            }
+        }
+    }
+
+    // MARK: - Official Bundles & Extensions
     private var storeFeaturedTab: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("注目のおすすめパック＆拡張機能").font(.headline)
@@ -32,7 +368,6 @@ public struct StoreView: View {
         }
     }
 
-    // MARK: - 2. アプリ拡張＆バンドル (仕様書補足事項 447-494行目)
     private var storeExtensionsTab: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("アプリ拡張とスーパーバンドル一覧").font(.headline)
@@ -47,52 +382,6 @@ public struct StoreView: View {
         }
     }
 
-    // MARK: - 3. 素材＆テンプレート
-    private var storeMaterialsTab: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("東方Project 二次創作素材・スライドテンプレート").font(.headline)
-
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                materialStoreCard(name: "紅魔館 室内背景高解像度10選", creator: "東方スタジオ公式", type: "背景画像", price: "無料")
-                materialStoreCard(name: "博麗霊夢 表情差分32種セット", creator: "何でも屋素材工房", type: "立ち絵", price: "¥ 500")
-                materialStoreCard(name: "妖々夢風 和風オーケストラBGM集", creator: "Studio Phantasm", type: "音楽BGM", price: "¥ 800")
-                materialStoreCard(name: "RPG会話スライドテンプレート20選", creator: "東方スタジオ公式", type: "テンプレート", price: "無料")
-            }
-        }
-    }
-
-    // MARK: - 4. 販売・出品管理
-    private var storeSellerManagementTab: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("素材・作品の販売・出品管理").font(.headline)
-            Text("自作の立ち絵、BGM、スライドテンプレートをストアに出品し、無料配信または販売できます。").font(.caption).foregroundColor(.secondary)
-
-            GroupBox(label: Text("出品中の素材ステータス")) {
-                VStack(spacing: 8) {
-                    HStack {
-                        Text("現在出品中のアイテム:")
-                        Spacer()
-                        Text("2 件 (審査承認済み)").bold().foregroundColor(.green)
-                    }
-                    HStack {
-                        Text("今月の販売売上収益:")
-                        Spacer()
-                        Text("¥ 6,400").bold()
-                    }
-                }
-                .padding(6)
-            }
-
-            Button(action: {
-                appState.log("新規素材のストア審査申請を送信しました")
-            }) {
-                Label("新しい素材・作品を出品審査に提出", systemImage: "arrow.up.circle.fill")
-            }
-            .buttonStyle(.borderedProminent)
-        }
-    }
-
-    // MARK: - Helper UI Components
     private func bannerCard(title: String, subtitle: String, price: String, badge: String) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 6) {
@@ -112,6 +401,7 @@ public struct StoreView: View {
                 Text(price).font(.title3).bold().foregroundColor(.accentColor)
                 Button("購入する") {
                     appState.log("ストアにて「\(title)」を購入しました")
+                    actionFeedback = "「\(title)」のライセンス要求を記録しました。"
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -131,6 +421,7 @@ public struct StoreView: View {
                 Spacer()
                 Button("購入") {
                     appState.log("ストアにて「\(title)」を購入しました")
+                    actionFeedback = "「\(title)」の購入要求を記録しました。"
                 }
                 .buttonStyle(.bordered)
             }
@@ -151,6 +442,7 @@ public struct StoreView: View {
             Text(price).bold().font(.callout)
             Button("購入") {
                 appState.log("ストアにて「\(title)」を購入しました")
+                actionFeedback = "「\(title)」の購入要求を記録しました。"
             }
             .buttonStyle(.bordered)
         }
@@ -159,26 +451,6 @@ public struct StoreView: View {
         .cornerRadius(6)
     }
 
-    private func materialStoreCard(name: String, creator: String, type: String, price: String) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.caption).bold()
-                Text("\(creator) | \(type)").font(.caption2).foregroundColor(.secondary)
-            }
-            Spacer()
-            Text(price).font(.caption).bold()
-            Button("入手") {
-                appState.log("素材「\(name)」を素材スタジオにダウンロードしました")
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-        }
-        .padding(10)
-        .background(Color.secondary.opacity(0.08))
-        .cornerRadius(6)
-    }
-
-    // MARK: - 5. ストア用語定義・審査規約 (アプリ改善指示書 実施事項)
     private var storeTermsDefinitionTab: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -198,72 +470,31 @@ public struct StoreView: View {
                     reading: "さくひん",
                     definition: "このアプリケーション（Toho-Studio）を用いて、利用者（開発者を含む）が作成した完成動画、ゲームプログラム、スライド作品などを指します。"
                 )
-
                 termDefinitionCard(
                     term: "素材",
                     reading: "そざい",
                     definition: "作品を作成する際に利用した、動画、画像、立ち絵、スライド、音声ファイル、テキストファイルなど、作品の制作に使用したすべてのファイルを指します。"
                 )
-
                 termDefinitionCard(
                     term: "配信（配布）",
                     reading: "はいしん / はいふ",
                     definition: "完成した作品あるいは素材を、非営利目的かつ利用料無料（¥0）で他の利用者が利用できるように公開することを指します。"
                 )
-
                 termDefinitionCard(
                     term: "販売",
                     reading: "はんばい",
                     definition: "完成した作品あるいは素材を、非営利目的かつ有料（ストアポイント/ベースパック決済）で利用できるように公開することを指します。"
                 )
-
                 termDefinitionCard(
                     term: "商用",
                     reading: "しょうよう",
                     definition: "完成した作品あるいは素材を、営利目的（企業プロモーション、商用ライセンス、収益化プロジェクト等）かつ有料利用できるように公開することを指します。"
                 )
-
                 termDefinitionCard(
                     term: "審査",
                     reading: "しんさ",
-                    definition: "完成した作品あるいは素材をストアに掲載する前には、必ず「何でも屋」側に作品あるいは素材を送付して審査を受ける必要があります。審査で拒絶された場合はストア上への掲載はできません。また、ストア掲載には「何でも屋」のパートナー規約に合意しパートナー登録を完了している必要があります。"
+                    definition: "完成した作品あるいは素材をストアに掲載する前には、必ず「何でも屋」側に作品あるいは素材を送付して審査を受ける必要があります。審査で拒絶された場合はストア上への掲載はできません。"
                 )
-            }
-
-            GroupBox(label: Label("「何でも屋」パートナー規約と審査窓口", systemImage: "person.2.badge.gearshape.fill")) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("ストアへの素材・作品の掲載および有料販売には、「何でも屋」公式パートナー契約が必要です。ガイドライン・パートナー契約書は以下のリンクよりアプリ内ブラウザで閲覧できます。")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-
-                    HStack(spacing: 16) {
-                        Button(action: {
-                            if let url = URL(string: "https://docs.google.com/document/d/1ub4_g_pOUCQjDzUXKBBmzWqC6zexBFOltoHFabZo-HU/edit?usp=sharing") {
-                                appState.openInAppBrowser(url: url, title: "「何でも屋」パートナー利用規定・審査ガイド")
-                            }
-                        }) {
-                            HStack {
-                                Image(systemName: "safari")
-                                Text("パートナー利用規定を開く (内部ブラウザ) ↗️")
-                            }
-                            .font(.caption)
-                            .bold()
-                        }
-                        .buttonStyle(.borderedProminent)
-
-                        Button(action: {
-                            appState.log("ストア審査申請フォームを開きました")
-                            if let url = URL(string: "https://forms.gle/hJ9EuapUVQik4qgG9") {
-                                appState.openInAppBrowser(url: url, title: "ストア審査申請フォーム")
-                            }
-                        }) {
-                            Text("審査申請フォームを開く ↗️")
-                                .font(.caption)
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                }
-                .padding(8)
             }
         }
     }

@@ -139,6 +139,8 @@ public struct SettingsView: View {
             LegalComplianceDetailView()
         case .publishingDefaults:
             PublishingDefaultsDetailView()
+        case .openCommonsDB:
+            OpenCommonsSettingsDetailView()
         case .licenseAndAuth:
             LicenseAuthDetailView()
         case .initialization:
