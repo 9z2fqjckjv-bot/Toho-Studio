@@ -159,7 +159,7 @@ public final class SlideVoiceBatchService: ObservableObject {
             let animNote = slide.animationTimingNote
 
             let sourceText = !trimmedRawNote.isEmpty ? rawNote : slide.telop
-            let fallbackSpk = slide.characterName.isEmpty || slide.characterName == "なし" ? "操夢" : slide.characterName
+            let fallbackSpk = slide.characterName.isEmpty || slide.characterName == "なし" ? "メイン" : slide.characterName
 
             // 1. ノートまたはテロップを行ごとに解析（話者、セリフ、音量指定を完全分離）
             var dialogueLines = SlideItem.parseDialogueLines(from: sourceText, fallbackSpeaker: fallbackSpk)

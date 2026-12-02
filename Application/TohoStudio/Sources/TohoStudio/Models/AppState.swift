@@ -1149,9 +1149,10 @@ public final class AppState: ObservableObject {
     }
 
     public func applyVoiceTemplateByName(_ name: String) {
-        if let t = voiceTemplates.first(where: { $0.name == name || $0.characterName == name }) {
+        let resolvedName = (name == "操夢") ? "メイン" : name
+        if let t = voiceTemplates.first(where: { $0.name == resolvedName || $0.characterName == resolvedName }) {
             applyVoiceTemplate(t)
-        } else if let tpl = voiceTemplates.first(where: { $0.name.contains(name) }) {
+        } else if let tpl = voiceTemplates.first(where: { $0.name.contains(resolvedName) }) {
             applyVoiceTemplate(tpl)
         }
     }
@@ -1193,10 +1194,10 @@ public final class AppState: ObservableObject {
 
     public func initializeVoiceTemplates() {
         voiceTemplates = [
-            // 0. メイン話者タグ（操夢）
+            // 0. メイン話者タグ（メイン）
             VoiceTemplate(
-                name: "操夢 (メイン話者)",
-                characterName: "操夢",
+                name: "メイン (メイン話者)",
+                characterName: "メイン",
                 voiceType: .imd1,
                 speed: 100,
                 pitch: 115,
@@ -1788,7 +1789,7 @@ public final class AppState: ObservableObject {
         // Initialize Audio Tracks (Logic Pro style)
         audioTracks = [
             AudioTrack(id: "track_movie", name: "video", type: "movie", icon: "film.fill", colorHex: "#3897F0", volume: 0.85, pan: 0.0),
-            AudioTrack(id: "track_voice_soumu", name: "操夢 (メイン話者)", type: "voice", icon: "waveform", colorHex: "#3498DB", volume: 1.0, pan: 0.0, characterName: "操夢"),
+            AudioTrack(id: "track_voice_main", name: "メイン (メイン話者)", type: "voice", icon: "waveform", colorHex: "#3498DB", volume: 1.0, pan: 0.0, characterName: "メイン"),
             AudioTrack(id: "track_voice_reimu", name: "博麗霊夢 (Voice)", type: "voice", icon: "waveform", colorHex: "#E74C3C", volume: 1.0, pan: -0.2, characterName: "博麗霊夢"),
             AudioTrack(id: "track_voice_marisa", name: "霧雨魔理沙 (Voice)", type: "voice", icon: "waveform", colorHex: "#F1C40F", volume: 0.95, pan: 0.2, characterName: "霧雨魔理沙"),
             AudioTrack(id: "track_se", name: "SE (効果音)", type: "se", icon: "bolt.fill", colorHex: "#2ECC71", volume: 0.8, pan: 0.0),
@@ -2716,13 +2717,16 @@ public final class AppState: ObservableObject {
                         let prefix1 = "Slide_\(idx)_"
                         let prefixAlt = "Slide_\(idx)."
 
-                        // 候補1: prefix + キャラ名 (例: Slide_011_操夢.wav)
+                        // 候補1: prefix + キャラ名 (例: Slide_011_メイン.wav / 旧: Slide_011_操夢.wav)
                         for (dir, f) in genAudioFiles {
                             let fNFC = f.precomposedStringWithCanonicalMapping
                             let charNFC = cleanChar.precomposedStringWithCanonicalMapping
 
                             if fNFC.hasPrefix(prefix3) || fNFC.hasPrefix(prefix1) {
-                                if cleanChar.isEmpty || fNFC.contains(charNFC) {
+                                let matchesChar = cleanChar.isEmpty
+                                    || fNFC.contains(charNFC)
+                                    || (charNFC == "メイン" && fNFC.contains("操夢"))
+                                if matchesChar {
                                     resolvedPath = (dir as NSString).appendingPathComponent(f)
                                     break
                                 }

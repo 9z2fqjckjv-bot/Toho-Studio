@@ -431,9 +431,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             ("(霊夢 & 魔理沙) ゆっくりしていってね！", "博麗霊夢&霧雨魔理沙", "ゆっくりしていってね！"),
             ("[霊夢＆魔理沙] ゆっくりしていってね！", "博麗霊夢&霧雨魔理沙", "ゆっくりしていってね！"),
             ("(博麗霊夢 & 霧雨魔理沙) ゆっくりしていってね！", "博麗霊夢&霧雨魔理沙", "ゆっくりしていってね！"),
-            ("(操夢&サブ) 今日の解説を始めます", "操夢&サブ", "今日の解説を始めます"),
-            ("(操夢＆サブ) 今日の解説を始めます", "操夢&サブ", "今日の解説を始めます"),
-            ("(操夢 & サブ) 今日の解説を始めます", "操夢&サブ", "今日の解説を始めます"),
+            ("(操夢&サブ) 今日の解説を始めます", "メイン&サブ", "今日の解説を始めます"),
+            ("(操夢＆サブ) 今日の解説を始めます", "メイン&サブ", "今日の解説を始めます"),
+            ("(操夢 & サブ) 今日の解説を始めます", "メイン&サブ", "今日の解説を始めます"),
+            ("(メイン&サブ) 今日の解説を始めます", "メイン&サブ", "今日の解説を始めます"),
             ("(霊夢)(魔理沙) 2人のセリフ", "博麗霊夢&霧雨魔理沙", "2人のセリフ"),
             ("[霊夢] こんにちは [魔理沙] そうだな", "博麗霊夢&霧雨魔理沙", "こんにちは そうだな"),
             ("(霊夢と魔理沙) 2人のセリフ", "博麗霊夢&霧雨魔理沙", "2人のセリフ")
@@ -482,7 +483,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             ("[さとり] サードアイが開く", "古明地さとり", "サードアイが開く"),
             ("(にとり) 私に任せて！", "河城にとり", "私に任せて！"),
             ("(みとり) 私はみとりよ", "みとり", "私はみとりよ"),
-            ("(さとりとこいし) 姉妹の会話", "古明地さとり&古明地こいし", "姉妹の会話")
+            ("(さとりとこいし) 姉妹の会話", "古明地さとり&古明地こいし", "姉妹の会話"),
+            ("(操夢) 発表者ノートからの置換確認", "メイン", "発表者ノートからの置換確認"),
+            ("（操夢:音量50%）小さく話すよ", "メイン", "小さく話すよ"),
+            ("[メイン] メイン話者のセリフ", "メイン", "メイン話者のセリフ")
         ]
         for (input, expectedSpeaker, expectedClean) in toCharacterTestCases {
             guard let extracted = SlideItem.extractSpeakerFromBrackets(from: input) else {
@@ -544,12 +548,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let batchItems = SlideVoiceBatchService.shared.extractBatchItems(from: sampleSlides)
         // スライド1: 1アイテム (タイトルスキップ)
         // スライド2: 2アイテム (博麗霊夢, 霧雨魔理沙)
-        // スライド3: 2アイテム (操夢, サブ)
+        // スライド3: 2アイテム (メイン, サブ) - 発表者ノート内の「操夢」は「メイン」に置換
         // 合計 5 アイテム
         assert(batchItems.count == 5, "Batch items count should be 5 (Slide 1: 1, Slide 2: 2, Slide 3: 2), got \(batchItems.count)")
         assert(batchItems[1].slideIndex == 2 && batchItems[1].characterName == "博麗霊夢", "Slide 2 voice 1 should be 博麗霊夢")
         assert(batchItems[2].slideIndex == 2 && batchItems[2].characterName == "霧雨魔理沙", "Slide 2 voice 2 should be 霧雨魔理沙")
-        assert(batchItems[3].slideIndex == 3 && batchItems[3].characterName == "操夢", "Slide 3 voice 1 should be 操夢")
+        assert(batchItems[3].slideIndex == 3 && batchItems[3].characterName == "メイン", "Slide 3 voice 1 should be メイン")
         assert(batchItems[4].slideIndex == 3 && batchItems[4].characterName == "サブ", "Slide 3 voice 2 should be サブ")
         print("3-1. BatchVoiceItem extraction: Verified individual speaker mapping for duo scenes successfully!")
 

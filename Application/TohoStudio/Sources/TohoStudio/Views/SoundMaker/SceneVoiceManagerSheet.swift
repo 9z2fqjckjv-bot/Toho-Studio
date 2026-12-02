@@ -23,7 +23,7 @@ public struct SceneVoiceManagerSheet: View {
 
     // 音声追加用モーダルステート
     @State private var showAddVoiceDialog: Bool = false
-    @State private var newVoiceCharacter: String = "操夢"
+    @State private var newVoiceCharacter: String = "メイン"
     @State private var newVoiceText: String = ""
 
     public init(initialSceneIndex: Int = 1) {
@@ -45,7 +45,7 @@ public struct SceneVoiceManagerSheet: View {
                 )
             }
         }
-        return [MovieScene(title: "シーン 1", duration: 3.0, slideTitle: "シーン 1", backgroundName: "", characterName: "操夢", telop: "")]
+        return [MovieScene(title: "シーン 1", duration: 3.0, slideTitle: "シーン 1", backgroundName: "", characterName: "メイン", telop: "")]
     }
 
     private var currentScene: MovieScene? {
@@ -379,7 +379,7 @@ public struct SceneVoiceManagerSheet: View {
 
                 // 新規音声追加
                 Button(action: {
-                    newVoiceCharacter = currentScene?.characterName ?? "操夢"
+                    newVoiceCharacter = currentScene?.characterName ?? "メイン"
                     newVoiceText = ""
                     showAddVoiceDialog = true
                 }) {
@@ -517,13 +517,15 @@ public struct SceneVoiceManagerSheet: View {
                 // キャラクター変更メニュー
                 Menu {
                     let standardChars = [
-                        "操夢", "フランドール・スカーレット", "レミリア・スカーレット",
+                        "メイン", "フランドール・スカーレット", "レミリア・スカーレット",
                         "博麗霊夢", "霧雨魔理沙", "東風谷早苗", "萃香", "美鈴",
                         "妹紅", "藤原妹紅", "アリス・マーガトロイド", "射命丸文",
                         "十六夜咲夜", "チルノ", "パチュリー", "ナレーション"
                     ]
                     let existingTrackChars = appState.audioTracks.compactMap { $0.characterName }
                     let combined = Array(Set(standardChars + existingTrackChars + [charName])).sorted { a, b in
+                        if a == "メイン" { return true }
+                        if b == "メイン" { return false }
                         if a == "操夢" { return true }
                         if b == "操夢" { return false }
                         return a < b
@@ -819,7 +821,7 @@ public struct SceneVoiceManagerSheet: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(.white)
 
-                let chars = ["操夢", "フランドール・スカーレット", "レミリア・スカーレット", "博麗霊夢", "霧雨魔理沙", "十六夜咲夜", "パチュリー", "ナレーション"]
+                let chars = ["メイン", "フランドール・スカーレット", "レミリア・スカーレット", "博麗霊夢", "霧雨魔理沙", "十六夜咲夜", "パチュリー", "ナレーション"]
                 Picker("", selection: $newVoiceCharacter) {
                     ForEach(chars, id: \.self) { c in
                         Text(c).tag(c)
@@ -931,7 +933,7 @@ public struct SceneVoiceManagerSheet: View {
     private func regenerateSingleClip(_ clip: SoundClip) {
         guard let rawText = clip.text, !rawText.isEmpty else { return }
         let text = SlideItem.cleanDialogueText(from: rawText)
-        let char = clip.character ?? "操夢"
+        let char = clip.character ?? "メイン"
         let speed = clip.speed
         let pitch = clip.pitch
 
@@ -1021,7 +1023,7 @@ public struct SceneVoiceManagerSheet: View {
 
         let char: String = {
             if let c = currentSlide?.characterName, !c.isEmpty { return c }
-            return scene.characterName.isEmpty ? "操夢" : scene.characterName
+            return scene.characterName.isEmpty ? "メイン" : scene.characterName
         }()
 
         isGenerating = true

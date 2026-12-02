@@ -1010,13 +1010,15 @@ public struct SoundMakerView: View {
                 // 🎭 キャラクター名 選択＆指定メニュー
                 Menu {
                     let standardChars = [
-                        "操夢", "フランドール・スカーレット", "レミリア・スカーレット",
+                        "メイン", "フランドール・スカーレット", "レミリア・スカーレット",
                         "博麗霊夢", "霧雨魔理沙", "東風谷早苗", "萃香", "美鈴",
                         "妹紅", "藤原妹紅", "アリス・マーガトロイド", "射命丸文",
                         "十六夜咲夜", "チルノ", "パチュリー", "ナレーション"
                     ]
                     let existingTrackChars = appState.audioTracks.compactMap { $0.characterName }
                     let combined = Array(Set(standardChars + existingTrackChars + [charName])).sorted { a, b in
+                        if a == "メイン" { return true }
+                        if b == "メイン" { return false }
                         if a == "操夢" { return true }
                         if b == "操夢" { return false }
                         return a < b

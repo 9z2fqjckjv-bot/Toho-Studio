@@ -682,7 +682,7 @@ public final class SlideRecognitionService: ObservableObject {
                 continue
             }
             let sourceText = !trimmedRawNote.isEmpty ? rawNote : slide.telop
-            let fallbackSpk = slide.characterName.isEmpty || slide.characterName == "なし" ? "操夢" : slide.characterName
+            let fallbackSpk = slide.characterName.isEmpty || slide.characterName == "なし" ? "メイン" : slide.characterName
 
             // ノートまたはテロップを行ごとに解析（話者、セリフ、音量指定を完全分離）
             var dialogueLines = SlideItem.parseDialogueLines(from: sourceText, fallbackSpeaker: fallbackSpk)
@@ -725,8 +725,8 @@ public final class SlideRecognitionService: ObservableObject {
                     // Track assignment based on individual speaker
                     let trackId: String
                     let colorHex: String
-                    if spk.contains("操夢") {
-                        trackId = "track_voice_soumu"
+                    if spk.contains("メイン") || spk.contains("操夢") {
+                        trackId = "track_voice_main"
                         colorHex = "#3498DB"
                     } else if spk.contains("サブ") {
                         trackId = "track_voice_sub"

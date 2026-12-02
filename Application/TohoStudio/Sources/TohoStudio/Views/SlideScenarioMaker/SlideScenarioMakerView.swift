@@ -1093,12 +1093,12 @@ public struct SlideScenarioMakerView: View {
                         }
                     }
 
-                    // 話者タグ クイックパレット (操夢メイン & 追加話者タグ)
+                    // 話者タグ クイックパレット (メイン & 追加話者タグ)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 4) {
                             Text("話者タグ:").font(.system(size: 9)).foregroundColor(.secondary)
-                            Button("[操夢] (メイン)") {
-                                applySpeakerTagToCurrentSlide(speaker: "操夢")
+                            Button("[メイン]") {
+                                applySpeakerTagToCurrentSlide(speaker: "メイン")
                             }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.mini)
@@ -1637,11 +1637,11 @@ public struct SlideScenarioMakerView: View {
         let newIndex = appState.slides.count + 1
         let newSlide = SlideItem(
             slideIndex: newIndex,
-            title: "シーン \(newIndex): 操夢",
-            telop: "操夢「新しいシーンの台本セリフを入力してください」",
-            presenterNote: "[操夢] 演出ノート: キャラクター登場0.5秒後、BGM再生",
+            title: "シーン \(newIndex): メイン",
+            telop: "メイン「新しいシーンの台本セリフを入力してください」",
+            presenterNote: "[メイン] 演出ノート: キャラクター登場0.5秒後、BGM再生",
             backgroundName: "nc73538_【背景素材】博麗神社.jpg",
-            characterName: "操夢"
+            characterName: "メイン"
         )
         appState.slides.append(newSlide)
         let newScene = MovieScene(

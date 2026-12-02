@@ -2280,8 +2280,8 @@ public struct AquesTalkGeneratorModalView: View {
                     // Direct Quick Buttons for User Specified Templates
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
-                            Button("★ 操夢(メイン: imd1,100,115)") {
-                                appState.applyVoiceTemplateByName("操夢")
+                            Button("★ メイン(imd1,100,115)") {
+                                appState.applyVoiceTemplateByName("メイン")
                                 syncFromActiveTemplate()
                             }
                             .buttonStyle(.borderedProminent)

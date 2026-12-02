@@ -1100,7 +1100,7 @@ public struct SlideItem: Identifiable, Codable, Equatable {
 
         // 1. アニメーション表記・時間指定・演出カッコ書きの除去
         // （アニメーション）、(アニメーション: 15秒)、(アニメーションに合わせる)、(アニメ)、(表示時間: 5秒)、(表示: 1.5秒)、(時間: 3秒)、(3秒)、(フェードイン)など
-        let animPattern = "[（\\(\\[［][^）\\)\\]］]*(?:アニメーション|アニメ|表示時間|表示|時間|\\d+(?:\\.\\d+)?\\s*秒|フェード|ズーム|タイプライター|スライド|アクション|イン|アウト|カット)[^）\\)\\]］]*[）\\)\\]］]"
+        let animPattern = "[（\\(\\[［][^）\\)\\]］]*(?:アニメーション|アニメ|表示時間|表示|時間|\\d+(?:\\.\\d+)?\\s*秒|フェード|ズーム|タイプライター|スライド|アクション|(?<!メ)イン|アウト|カット)[^）\\)\\]］]*[）\\)\\]］]"
         if let regexAnim = try? NSRegularExpression(pattern: animPattern, options: .caseInsensitive) {
             let range = NSRange(result.startIndex..., in: result)
             result = regexAnim.stringByReplacingMatches(in: result, options: [], range: range, withTemplate: "")
@@ -1131,7 +1131,7 @@ public struct SlideItem: Identifiable, Codable, Equatable {
 
     /// アニメーション・時間指定カッコ書きのみを除去する共通ユーティリティ
     public static func stripAnimationBrackets(from text: String) -> String {
-        let animPattern = "[（\\(\\[［][^）\\)\\]］]*(?:アニメーション|アニメ|表示時間|表示|時間|\\d+(?:\\.\\d+)?\\s*秒|フェード|ズーム|タイプライター|スライド|アクション|イン|アウト|カット)[^）\\)\\]］]*[）\\)\\]］]"
+        let animPattern = "[（\\(\\[［][^）\\)\\]］]*(?:アニメーション|アニメ|表示時間|表示|時間|\\d+(?:\\.\\d+)?\\s*秒|フェード|ズーム|タイプライター|スライド|アクション|(?<!メ)イン|アウト|カット)[^）\\)\\]］]*[）\\)\\]］]"
         guard let regex = try? NSRegularExpression(pattern: animPattern, options: .caseInsensitive) else { return text }
         let range = NSRange(text.startIndex..., in: text)
         let cleaned = regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: "")
@@ -1148,7 +1148,7 @@ public struct SlideItem: Identifiable, Codable, Equatable {
 
     /// 東方キャラクター標準辞書（略称・通称から正式名称への変換用）
     public static let standardCharacterDictionary: [String: String] = [
-        "操夢": "操夢", "サブ": "サブ", "ナレ1": "ナレ1", "ナレ2": "ナレ2", "みとり": "みとり", "河城みとり": "みとり",
+        "メイン": "メイン", "操夢": "メイン", "サブ": "サブ", "ナレ1": "ナレ1", "ナレ2": "ナレ2", "みとり": "みとり", "河城みとり": "みとり",
         "霊夢": "博麗霊夢", "博麗霊夢": "博麗霊夢",
         "魔理沙": "霧雨魔理沙", "霧雨魔理沙": "霧雨魔理沙",
         "咲夜": "十六夜咲夜", "十六夜咲夜": "十六夜咲夜",
@@ -1187,7 +1187,7 @@ public struct SlideItem: Identifiable, Codable, Equatable {
     }
 
     /// 発表者ノートまたはテロップから行ごとの話者・セリフ・音量指定を解析
-    public static func parseDialogueLines(from noteOrTelop: String, fallbackSpeaker: String = "操夢") -> [ParsedDialogueLine] {
+    public static func parseDialogueLines(from noteOrTelop: String, fallbackSpeaker: String = "メイン") -> [ParsedDialogueLine] {
         let lines = noteOrTelop.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         var results: [ParsedDialogueLine] = []
 
@@ -1200,12 +1200,13 @@ public struct SlideItem: Identifiable, Codable, Equatable {
         for line in lines {
             let nsLine = line as NSString
             let range = NSRange(line.startIndex..., in: line)
-            var spk = fallbackSpeaker
+            var spk = normalizeSpeakerName(fallbackSpeaker)
             var vol: Double = 1.0
 
             if let match = bracketRegex.firstMatch(in: line, options: [], range: range), match.numberOfRanges > 1 {
                 let rawCand = nsLine.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !nonSpeakerKeywords.contains(where: { rawCand.contains($0) }) {
+                let kwCheckTarget = rawCand.replacingOccurrences(of: "メイン", with: "")
+                if !nonSpeakerKeywords.contains(where: { kwCheckTarget.contains($0) }) {
                     let candRange = NSRange(rawCand.startIndex..., in: rawCand)
                     if let vMatch = volRegex?.firstMatch(in: rawCand, options: [], range: candRange), vMatch.numberOfRanges > 1 {
                         let nsCand = rawCand as NSString
@@ -1361,7 +1362,8 @@ public struct SlideItem: Identifiable, Codable, Equatable {
         for match in matches {
             if match.numberOfRanges > 1 {
                 let extracted = nsStr.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !extracted.isEmpty && !nonSpeakerKeywords.contains(where: { extracted.contains($0) }) {
+                let kwCheckTarget = extracted.replacingOccurrences(of: "メイン", with: "")
+                if !extracted.isEmpty && !nonSpeakerKeywords.contains(where: { kwCheckTarget.contains($0) }) {
                     candidateSpeakers.append(extracted)
                 }
             }

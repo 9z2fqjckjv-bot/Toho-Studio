@@ -250,8 +250,8 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
         if name.contains("&"), let first = name.components(separatedBy: "&").first, !first.isEmpty {
             name = first.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        // 0. メイン話者タグ（操夢）＆ 独自追加話者タグ
-        if name.contains("操夢") { return .imd1 }
+        // 0. メイン話者タグ（メイン / 旧:操夢）＆ 独自追加話者タグ
+        if name.contains("メイン") || name.contains("操夢") { return .imd1 }
         if name.contains("サブ") { return .f1 }
         if name.contains("ナレ1") { return .m1 }
         if name.contains("ナレ2") { return .m2 }
@@ -348,7 +348,7 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
         if name.contains("魅魔") { return .f2 }
         if name.contains("神綺") { return .f1 }
         if name.contains("夢美") { return .f1 }
-        if name.contains("操夢") { return .imd1 }
+        if name.contains("メイン") || name.contains("操夢") { return .imd1 }
 
         // 5. 独自追加キャラクター（東方天空璋など）
         if name.contains("隠岐奈") || name.contains("摩多羅") { return .f2 }
@@ -367,8 +367,8 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
             name = first.trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
-        // 0. メイン話者タグ（操夢）＆ 独自追加話者タグ
-        if name.contains("操夢") { return (.imd1, 100, 115) }
+        // 0. メイン話者タグ（メイン / 旧:操夢）＆ 独自追加話者タグ
+        if name.contains("メイン") || name.contains("操夢") { return (.imd1, 100, 115) }
         if name.contains("サブ") { return (.f1, 100, 115) }
         if name.contains("ナレ1") { return (.m1, 100, 115) }
         if name.contains("ナレ2") { return (.m2, 100, 115) }

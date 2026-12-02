@@ -74,12 +74,16 @@ CHAR_MAP = {
     "永琳": "八意永琳",
     "輝夜": "蓬莱山輝夜",
     "にとり": "河城にとり",
-    "操夢": "操夢",
+    "操夢": "メイン",
+    "メイン": "メイン",
     "サブ": "サブ",
     "ナレ1": "ナレ1",
     "ナレ2": "ナレ2",
     "みとり": "みとり"
 }
+
+# 発表者ノート話者タグ専用キーワード（画像ファイル名や本文の部分一致による一般語誤爆を防止）
+TAG_ONLY_SPEAKERS = {"メイン", "サブ", "ナレ1", "ナレ2"}
 
 def clean_dialogue_text(text):
     """
@@ -95,7 +99,7 @@ def clean_dialogue_text(text):
     label_re = re.compile(r'今回の(?:迷|名)?シーン\s*\d+', re.IGNORECASE)
     cleaned = label_re.sub("", raw)
     # 1. アニメーション表記・時間指定・演出カッコ書きの除去
-    anim_re = re.compile(r'[（\(\[［][^）\)\]］]*(?:アニメーション|アニメ|表示時間|表示|時間|\d+(?:\.\d+)?\s*秒|フェード|ズーム|タイプライター|スライド|アクション|イン|アウト|カット)[^）\)\]］]*[）\)\]］]', re.IGNORECASE)
+    anim_re = re.compile(r'[（\(\[［][^）\)\]］]*(?:アニメーション|アニメ|表示時間|表示|時間|\d+(?:\.\d+)?\s*秒|フェード|ズーム|タイプライター|スライド|アクション|(?<!メ)イン|アウト|カット)[^）\)\]］]*[）\)\]］]', re.IGNORECASE)
     cleaned = anim_re.sub("", cleaned)
     # 2. 話者指定カッコ書きの除去
     bracket_re = re.compile(r'[（\(\[［][^）\)\]］]{1,40}[）\)\]］]')
@@ -181,7 +185,8 @@ def extract_speaker_and_clean_note(raw_text):
     cands = []
     for m in bracket_re.finditer(raw_note):
         cand = m.group(1).strip()
-        if any(k in cand for k in non_speaker_kws):
+        cand_for_kw = cand.replace("メイン", "")
+        if any(k in cand_for_kw for k in non_speaker_kws):
             continue
         # 音量指定タグの除去（例: "レミリア:音量50%", "こいし：音量50％" -> "レミリア", "こいし"）
         cand_clean = re.sub(r'[:：]?(?:音量|volume)[=：:]?\s*\d+[%％]?', '', cand, flags=re.IGNORECASE).strip()
@@ -689,12 +694,14 @@ def classify_video_asset(full_path):
             for p in parts[1:]:
                 p_clean = re.sub(r"\(.*?\)|（.*?）", "", p).strip()
                 for k, full_n in CHAR_MAP.items():
+                    if k in TAG_ONLY_SPEAKERS:
+                        continue
                     if k in p_clean:
                         char_name = full_n
                         break
                 if char_name:
                     break
-                if p_clean in CHAR_MAP.values():
+                if p_clean in CHAR_MAP.values() and p_clean not in TAG_ONLY_SPEAKERS:
                     char_name = p_clean
                     break
             if not char_name and len(parts) >= 2:
@@ -730,6 +737,8 @@ def classify_video_asset(full_path):
 
     char_name = None
     for k, v in CHAR_MAP.items():
+        if k in TAG_ONLY_SPEAKERS:
+            continue
         if k in fname:
             char_name = v
             break
@@ -2440,6 +2449,8 @@ def extract_via_direct_iwa(filepath, project_name):
                     c_display = cat_char_name if cat_char_name else ""
                     if not c_display:
                         for k, full_n in CHAR_MAP.items():
+                            if k in TAG_ONLY_SPEAKERS:
+                                continue
                             if k in iname:
                                 c_display = full_n
                                 break
@@ -2482,6 +2493,8 @@ def extract_via_direct_iwa(filepath, project_name):
 
                 detected_char_in_img = ""
                 for k, full_n in CHAR_MAP.items():
+                    if k in TAG_ONLY_SPEAKERS:
+                        continue
                     if k in iname:
                         detected_char_in_img = full_n
                         break
@@ -2624,9 +2637,11 @@ def extract_via_direct_iwa(filepath, project_name):
                     if not char_name:
                         char_name = spk
                 elif "「" not in telop and "『" not in telop and ("僕は" in telop or "僕が" in telop or "僕の" in telop):
-                    char_name = "操夢"
+                    char_name = "メイン"
                 else:
                     for k, full_n in CHAR_MAP.items():
+                        if k in TAG_ONLY_SPEAKERS:
+                            continue
                         if k in telop or k in title:
                             char_name = full_n
                             break
@@ -2853,7 +2868,7 @@ def fallback_scan(filepath, project_name):
         clean_images = [("nc73538_【背景素材】博麗神社.jpg", None)]
 
     bg_candidates = [item for item in clean_images if any(k in item[0] for k in ["背景", "和室", "神社", "紅魔館", "スキマ", "リビング", "空"])]
-    char_candidates = [item for item in clean_images if any(k in item[0] for k in CHAR_MAP.keys()) or any(k in item[0] for k in ["立ち絵", "表情", "顔"])]
+    char_candidates = [item for item in clean_images if any(k in item[0] for k in CHAR_MAP.keys() if k not in TAG_ONLY_SPEAKERS) or any(k in item[0] for k in ["立ち絵", "表情", "顔"])]
 
     count = max(len(bg_candidates), len(char_candidates), 1)
 
@@ -2864,6 +2879,8 @@ def fallback_scan(filepath, project_name):
         char_name = "ナレーション"
         if char_item[0]:
             for k, full_n in CHAR_MAP.items():
+                if k in TAG_ONLY_SPEAKERS:
+                    continue
                 if k in char_item[0]:
                     char_name = full_n
                     break
@@ -3033,6 +3050,8 @@ def extract_keynote_slides(filepath):
 
                     if not is_bg and not is_char and not char_name:
                         for k, full_n in CHAR_MAP.items():
+                            if k in TAG_ONLY_SPEAKERS:
+                                continue
                             if k in iname:
                                 char_name = full_n
                                 char_path = asset_path
