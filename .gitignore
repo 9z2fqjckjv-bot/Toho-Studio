@@ -18,14 +18,8 @@ client_secret*.json
 *.key
 
 # Large media & project resources (exceeding GitHub limits or managed separately)
-動画用/
-東方操夢録/
-東方惑情録/
-幼き日の夢/
-彷徨う二人/
-交換夫婦/
-PodCast/
-元女子校の日常/
+参考資料/
+Documents/
 *.key
 *.mp4
 *.mov
