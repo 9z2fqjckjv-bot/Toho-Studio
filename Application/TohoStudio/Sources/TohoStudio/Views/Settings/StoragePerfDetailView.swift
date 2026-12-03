@@ -1,6 +1,7 @@
 import SwiftUI
 
 public struct StoragePerfDetailView: View {
+    @ObservedObject private var studioPaths = TohoStudioPaths.shared
     @State private var selectedSubCategory: SubCategory = .storage
     @State private var selectedStorageOption: StorageOption = .details
     @State private var selectedPerfOption: PerfOption = .memoryStatus
@@ -109,6 +110,30 @@ public struct StoragePerfDetailView: View {
 
     private var storageDetailsContent: some View {
         VStack(alignment: .leading, spacing: 16) {
+            GroupBox(label: Label("統一リソース＆プログラム保存先", systemImage: "externaldrive.fill")) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(studioPaths.basePath)
+                        .font(.system(.callout, design: .monospaced))
+                        .bold()
+                        .textSelection(.enabled)
+                    Text("すべてのプログラム・リソース・プロジェクト・キャッシュ・生成音声／AI出力はこのフォルダ配下に統一格納されます。")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                    HStack(spacing: 10) {
+                        Button("保存先パスを指定・変更...") {
+                            studioPaths.requestResourceDownloadPath()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button("散らばった既存データを集約") {
+                            let res = studioPaths.consolidateScatteredFiles()
+                            AppState.shared.log("ストレージ集約: \(res.details)")
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .padding(6)
+            }
+
             Text("ストレージ容量詳細（機能別）")
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(Color(red: 0.12, green: 0.28, blue: 0.45))

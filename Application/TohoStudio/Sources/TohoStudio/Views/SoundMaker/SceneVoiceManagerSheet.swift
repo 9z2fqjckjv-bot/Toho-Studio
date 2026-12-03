@@ -867,8 +867,7 @@ public struct SceneVoiceManagerSheet: View {
     // MARK: - Helper Actions
     private func getOrCreateGeneratedAudioDirectory() -> URL {
         let fileManager = FileManager.default
-        let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let audioDir = appSupport.appendingPathComponent("TohoStudio/GeneratedAudio", isDirectory: true)
+        let audioDir = URL(fileURLWithPath: TohoStudioPaths.shared.generatedAudioDir, isDirectory: true)
         if !fileManager.fileExists(atPath: audioDir.path) {
             try? fileManager.createDirectory(at: audioDir, withIntermediateDirectories: true)
         }

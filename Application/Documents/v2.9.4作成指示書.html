@@ -1,19 +1,21 @@
 <h1>v2.9.4作成指示書</h1>
 <p>作成日：2026年12月2日</p>
 <h2>リソースの範囲</h2>
-<p>/Volumes/ZSSD/GitHub/repository/TohoStudio/Application（外付けHDDインストール先：/Volumes/HD-SHARE/Toho-Studio）</p>
+<p>/Volumes/Data/TohoStudio/Application（標準統一配置先：/Volumes/Data/TohoStudio ※ダウンロード・インストール時およびアプリ内ポップアップで任意パスへ変更可能）</p>
 <h2>概要</h2>
-<p>現行の <code>Application/</code> 階層構造を維持したまま、v2.9.3 以降の最新コード・機能追加（AIメディアプロバイダー刷新、Open Commons データベース基盤、東方恋愛シミュレーター同梱、Keynote抽出＆UI改善）をすべて反映し、macOSネイティブビルド・配布パッケージ生成・外付けHDD（<code>HD-SHARE</code>）インストールを自動化した v2.9.4 最新リソース。</p>
+<p>現行の <code>Application/</code> 階層構造を維持したまま、v2.9.3 以降の最新コード・機能追加（統一配置先 <code>/Volumes/Data/TohoStudio</code> 化・ZSSD固定パス完全廃止・リソースダウンロード時保存先指定ポップアップ・Keynote非搭載環境でのスライド認識およびオフライン描画・AIメディアプロバイダー刷新・Open Commons データベース基盤・東方恋愛シミュレーター同梱・Intel/Apple Silicon Universal Binary 化）をすべて反映した v2.9.4 最新リソース。</p>
 <ul>
+    <li>プログラム＆リソースの統一配置と ZSSD 固定パス完全廃止：全ソースコード・スクリプトから <code>/Volumes/ZSSD/...</code> およびユーザー固有パス固定を完全廃止し、集中管理サービス <code>TohoStudioPaths.swift</code>（標準パス <code>/Volumes/Data/TohoStudio</code>）へ統一。生成音声・キャッシュ・AI生成物・ストア素材・バックアップをすべて統一配下へ集約</li>
+    <li>リソースダウンロード時の保存先指定ポップアップ実装：macOSインストーラー（<code>install_v2.9.4.command</code> / <code>scripts/build_and_install_v2.9.4.sh</code>）に <code>osascript</code> による保存先指定・フォルダ選択ポップアップを追加し、選択パスを <code>UserDefaults</code> へ自動永続化。アプリ内にも <code>ResourcePathPickerSheet.swift</code> を実装し、ストアでのリソース入手時・初回起動時・設定画面からいつでも保存先を指定・散在データ集約可能</li>
+    <li>Keynote非搭載環境でのスライド認識・オフライン表示対応：<code>keynote_extractor.py</code> にPure-Python Snappy伸長と Keynote有無自動判定を実装し、アプリ側に CoreGraphics/AppKit ネイティブ描画エンジン <code>KeynoteOfflineSlideRenderer.swift</code> を追加</li>
     <li>AIメディア生成プロバイダーの刷新とColab GPU統合の廃止：旧 Colab GPU ブラウザ統合（<code>ColabGPUInAppBrowserView.swift</code>）を廃止し、専用メディアプロバイダーモデル（<code>AIMediaProviderModels.swift</code>）を導入。AI画像生成・AI音声生成・外部API管理画面およびゲートウェイ連携を最適化</li>
     <li>Open Commons データベース＆ミニアプリストア基盤の統合：<code>CommonsDatabaseService.swift</code>、<code>OpenCommonsSettingsDetailView.swift</code>、および <code>StoreView.swift</code> を実装し、<code>New/Application/Software/MiniApps/Store/Program/CommonsServer/</code> 配下の専用サーバー・隔離検疫・PGroonga検索基盤を同梱</li>
     <li>東方Project恋愛シミュレーター（<code>TouhouRenaiSimulator</code>）スタンドアロンスイートの同梱：Stage Director、Tachie Color Studio、Gemini AI背景生成、Save Manager を含むマルチOS対応スイートを追加</li>
-    <li>Keynoteスライド抽出＆UIコンポーネント改善：<code>keynote_extractor.py</code> の話者マッピング更新（<code>Application/Resource/Scripts</code>、<code>Application/Resource/Slide&amp;ScenarioMarker/Scripts</code>、<code>Application/Toho-Studio.app/Contents/Resources</code> 同期）、<code>AppState.swift</code> / <code>AquesTalkBridge.swift</code> / <code>ProjectData.swift</code> / <code>SlideRecognitionService.swift</code> / サウンドメーカー関連UIの安定化、および <code>.gitignore</code> の大容量ファイル除外最適化</li>
     <li>アプリケーション各画面（<code>Info.plist</code>, <code>AppTopScreenView</code>, <code>AppInfoView</code>, <code>DeveloperConsoleView</code>, <code>MenuBarModals</code>, <code>RootView</code>, <code>MovieExporter</code>, <code>AppState</code>）におけるバージョン表記の v2.9.4 統一、および最新リソース整合性マニフェスト（<code>integrity_manifest.json</code>）の更新</li>
-    <li>macOS向け v2.9.4 自動ビルド＆外付けHDD（<code>/Volumes/HD-SHARE</code>）インストーラー（<code>scripts/build_and_install_v2.9.4.sh</code> / <code>install_v2.9.4_to_HD-SHARE.command</code>）の追加：リリースビルド、<code>Toho-Studio.app</code> 同期＆Ad-hoc署名、サニタイズ済み配布パッケージ（<code>v2.9.4.dmg</code> / <code>v2.9.4.zip</code> / <code>v2.9.dmg</code> / <code>v2.9.zip</code>）生成、および <code>/Volumes/HD-SHARE/Toho-Studio</code> への安全同期を一括実行</li>
+    <li>Intel Mac（<code>x86_64</code>）非対応問題の完全解消と Universal Binary 化：従来の Apple Silicon（<code>arm64</code>）専用バイナリから、Intel Mac（<code>x86_64</code>）＋Apple Silicon（<code>arm64</code>）両対応の Universal Binary 版 <code>Application/Toho-Studio.app</code>（<code>v2.9.4.dmg</code> / <code>v2.9.4.zip</code>）および Intel Mac 専用 <code>Application/Toho-Studio-Intel.app</code>（<code>v2.9.4-intel.dmg</code> / <code>v2.9.4-intel.zip</code>）を macOS ランナーで実機ビルド・署名検証のうえ追加</li>
 </ul>
-<p>有料機能、クラウド連携、アカウントログイン機能、全ての有料機能と有料機能の設定画面、ストアは、以下のパスにある画像を表示させて、利用者が使えないようにする。</p>
-<p>"/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/機能停止中画面.jpg"</p>
+<p>有料機能、クラウド連携、アカウントログイン機能、全ての有料機能と有料機能の設定画面、ストアは、統一配置先パス配下の以下の画像を表示させて、利用者が使えないようにする。</p>
+<p>"&lt;TohoStudioBase&gt;/Application/機能停止中画面.jpg"（標準: "/Volumes/Data/TohoStudio/Application/機能停止中画面.jpg"）</p>
 <p>有料機能については、このリポジトリ内を分析し、該当する機能や仕様を判断する。</p>
 <p>上記画像パスのお問い合わせはアプリ内ブラウザで次のURLを開く：https://forms.gle/vNofNkf1WugvGNTe8</p>
 <h2>リソースバージョン</h2>

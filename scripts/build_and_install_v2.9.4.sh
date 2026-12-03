@@ -1,23 +1,32 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Toho-Studio v2.9.4 macOS Build, Package & External HDD (HD-SHARE) Installer
+# Toho-Studio v2.9.4 macOS Build, Package & Unified Resource Installer
 # ==============================================================================
-# Keeps the current Application/ hierarchy intact while applying the latest
-# Toho-Studio v2.9.4 code, bundle resources, sanitized DMG/ZIP packages, and
-# installing the complete v2.9.4 resource tree to the external HDD (HD-SHARE).
+# - Default unified placement: /Volumes/Data/TohoStudio
+# - Displays a macOS GUI popup to select/confirm the save path when installing
+#   or downloading resources (unless --target-root / --no-prompt / CI is set).
+# - Supports Intel Mac (x86_64), Apple Silicon (arm64), and Universal Binary
+#   (x86_64 + arm64) builds while keeping the Application/ hierarchy intact.
+# - Safely consolidates scattered user files into the unified save path.
 # ==============================================================================
 
 set -euo pipefail
 
 VERSION="2.9.4"
 SHORT_SERIES="2.9"
-DEFAULT_VOLUME_NAME="HD-SHARE"
+DEFAULT_VOLUME_NAME="Data"
+DEFAULT_TARGET_ROOT="/Volumes/Data/TohoStudio"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-VOLUME_NAME="${DEFAULT_VOLUME_NAME}"
+VOLUME_NAME=""
 TARGET_ROOT=""
+EXPLICIT_TARGET=0
+FORCE_PROMPT=0
+NO_PROMPT=0
+ARCH_MODE="auto"   # auto | x86_64 | arm64 | universal
+BUILD_INTEL_APP=0
 SKIP_BUILD=0
 SKIP_PACKAGES=0
 SKIP_INSTALL=0
@@ -28,15 +37,24 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Build Toho-Studio v${VERSION} on macOS, package sanitized DMG/ZIP archives,
-and install v${VERSION} resources to an external HDD (default: /Volumes/${DEFAULT_VOLUME_NAME}/Toho-Studio).
+Build Toho-Studio v${VERSION} on macOS (Intel x86_64 / Apple Silicon arm64 / Universal),
+package sanitized DMG/ZIP archives, and install unified v${VERSION} programs & resources
+(default: ${DEFAULT_TARGET_ROOT}).
+
+When run interactively on macOS without --target-root / --volume / --no-prompt,
+a GUI popup dialog appears so you can choose or confirm the save path.
 
 Options:
-  --volume <NAME>        External HDD volume name under /Volumes (default: ${DEFAULT_VOLUME_NAME})
-  --target-root <PATH>   Explicit install directory path (overrides --volume)
+  --target-root <PATH>   Explicit install directory path (default: ${DEFAULT_TARGET_ROOT})
+  --volume <NAME>        Volume name under /Volumes (sets /Volumes/<NAME>/TohoStudio)
+  --prompt-path          Always show the macOS save-path selection popup
+  --no-prompt            Disable interactive save-path popup (use default or specified path)
+  --arch <MODE>          Target CPU architecture: auto | x86_64 | arm64 | universal (default: auto)
+  --build-intel-app      Also build standalone Intel Mac bundle (Application/Toho-Studio-Intel.app
+                         and DMG&ZIP/v${VERSION}-intel.{dmg,zip})
   --skip-build           Skip 'swift build -c release' and app bundle binary update
   --skip-packages        Skip DMG/ZIP package generation under DMG&ZIP/
-  --skip-install         Build & package in repo only; do not copy to external HDD
+  --skip-install         Build & package in repo only; do not install to target folder
   --sync-applications    Also sync Toho-Studio.app to /Applications/Toho-Studio.app
   --dry-run              Show planned actions without modifying files
   -h, --help             Show this help message
@@ -47,11 +65,29 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --volume)
             VOLUME_NAME="${2:?Missing value for --volume}"
+            EXPLICIT_TARGET=1
             shift 2
             ;;
         --target-root)
             TARGET_ROOT="${2:?Missing value for --target-root}"
+            EXPLICIT_TARGET=1
             shift 2
+            ;;
+        --prompt-path)
+            FORCE_PROMPT=1
+            shift
+            ;;
+        --no-prompt)
+            NO_PROMPT=1
+            shift
+            ;;
+        --arch)
+            ARCH_MODE="${2:?Missing value for --arch}"
+            shift 2
+            ;;
+        --build-intel-app)
+            BUILD_INTEL_APP=1
+            shift
             ;;
         --skip-build)
             SKIP_BUILD=1
@@ -85,11 +121,133 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+case "${ARCH_MODE}" in
+    auto|x86_64|arm64|universal) ;;
+    *)
+        echo "[ERROR] Invalid --arch value: ${ARCH_MODE} (expected: auto | x86_64 | arm64 | universal)" >&2
+        exit 1
+        ;;
+esac
+
 if [[ -z "${TARGET_ROOT}" ]]; then
-    TARGET_ROOT="/Volumes/${VOLUME_NAME}/Toho-Studio"
+    if [[ -n "${VOLUME_NAME}" ]]; then
+        TARGET_ROOT="/Volumes/${VOLUME_NAME}/TohoStudio"
+    else
+        TARGET_ROOT="${DEFAULT_TARGET_ROOT}"
+    fi
+fi
+
+# Strip trailing slash unless root
+while [[ "${#TARGET_ROOT}" -gt 1 && "${TARGET_ROOT}" == */ ]]; do
+    TARGET_ROOT="${TARGET_ROOT%/}"
+done
+
+# ------------------------------------------------------------------------------
+# Interactive macOS Save-Path Selection Popup (for resource download / install)
+# ------------------------------------------------------------------------------
+prompt_for_target_path() {
+    local current_default="$1"
+    local chosen_path=""
+
+    if command -v osascript >/dev/null 2>&1; then
+        local choice=""
+        choice="$(osascript - "${current_default}" <<'APPLESCRIPT' 2>/dev/null || true
+on run argv
+    set defPath to item 1 of argv
+    set dlg to display dialog "Toho-Studio v2.9.4 のプログラムとリソースファイルの保存先を指定してください。" & return & return & "標準の統一保存先:" & return & defPath with title "Toho-Studio リソース保存先の指定" buttons {"キャンセル", "フォルダを選択...", "このパスに保存"} default button "このパスに保存"
+    return button returned of dlg
+end run
+APPLESCRIPT
+)"
+
+        if [[ "${choice}" == "このパスに保存" ]]; then
+            local edited=""
+            edited="$(osascript - "${current_default}" <<'APPLESCRIPT' 2>/dev/null || true
+on run argv
+    set defPath to item 1 of argv
+    set res to display dialog "保存先パスを確認または編集してください（存在しないフォルダは自動作成されます）:" default answer defPath with title "Toho-Studio 保存先パスの確認" buttons {"キャンセル", "決定"} default button "決定"
+    return text returned of res
+end run
+APPLESCRIPT
+)"
+            if [[ -z "${edited}" ]]; then
+                echo "[INFO] ユーザーによりキャンセルされました。"
+                exit 0
+            fi
+            chosen_path="${edited}"
+        elif [[ "${choice}" == "フォルダを選択..." ]]; then
+            local picked_dir=""
+            picked_dir="$(osascript <<'APPLESCRIPT' 2>/dev/null || true
+try
+    set startLoc to POSIX file "/Volumes"
+    try
+        set dataAlias to POSIX file "/Volumes/Data" as alias
+        set startLoc to dataAlias
+    end try
+    set chosenFolder to choose folder with prompt "Toho-Studio の保存先フォルダを選択してください（選択したフォルダ配下に配置されます）" default location startLoc
+    return POSIX path of chosenFolder
+on error
+    return ""
+end try
+APPLESCRIPT
+)"
+            if [[ -z "${picked_dir}" ]]; then
+                echo "[INFO] フォルダ選択がキャンセルされました。"
+                exit 0
+            fi
+            picked_dir="${picked_dir%/}"
+            if [[ "$(basename "${picked_dir}")" != "TohoStudio" && "$(basename "${picked_dir}")" != "Toho-Studio" ]]; then
+                chosen_path="${picked_dir}/TohoStudio"
+            else
+                chosen_path="${picked_dir}"
+            fi
+        elif [[ "${choice}" == "キャンセル" ]]; then
+            echo "[INFO] ユーザーによりキャンセルされました。"
+            exit 0
+        fi
+    fi
+
+    # Fallback to CLI prompt if osascript GUI was unavailable (e.g., headless SSH)
+    if [[ -z "${chosen_path}" && -t 0 ]]; then
+        echo ""
+        echo "Toho-Studio プログラム＆リソース保存先パスを入力してください"
+        read -r -p "保存先パス [${current_default}]: " cli_input || true
+        chosen_path="${cli_input:-${current_default}}"
+    fi
+
+    if [[ -n "${chosen_path}" ]]; then
+        while [[ "${#chosen_path}" -gt 1 && "${chosen_path}" == */ ]]; do
+            chosen_path="${chosen_path%/}"
+        done
+        TARGET_ROOT="${chosen_path}"
+    fi
+}
+
+SHOULD_PROMPT=0
+if [[ "${SKIP_INSTALL}" -eq 0 && "${DRY_RUN}" -eq 0 && "${NO_PROMPT}" -eq 0 && -z "${CI:-}" && "$(uname -s)" == "Darwin" ]]; then
+    if [[ "${FORCE_PROMPT}" -eq 1 || "${EXPLICIT_TARGET}" -eq 0 ]]; then
+        SHOULD_PROMPT=1
+    fi
+fi
+
+if [[ "${SHOULD_PROMPT}" -eq 1 ]]; then
+    prompt_for_target_path "${TARGET_ROOT}"
+fi
+
+HOST_ARCH="$(uname -m)"
+RESOLVED_ARCH="${ARCH_MODE}"
+if [[ "${RESOLVED_ARCH}" == "auto" ]]; then
+    if [[ "${HOST_ARCH}" == "x86_64" ]]; then
+        RESOLVED_ARCH="x86_64"
+    elif [[ "${HOST_ARCH}" == "arm64" ]]; then
+        RESOLVED_ARCH="universal"
+    else
+        RESOLVED_ARCH="x86_64"
+    fi
 fi
 
 APP_BUNDLE="${REPO_ROOT}/Application/Toho-Studio.app"
+INTEL_APP_BUNDLE="${REPO_ROOT}/Application/Toho-Studio-Intel.app"
 SWIFT_PKG_DIR="${REPO_ROOT}/Application/TohoStudio"
 RESOURCE_DIR="${REPO_ROOT}/Application/Resource"
 DMG_ZIP_DIR="${REPO_ROOT}/DMG&ZIP"
@@ -121,11 +279,167 @@ run_cmd() {
     fi
 }
 
+sync_bundle_resources() {
+    local target_bundle="$1"
+    local bin_src="$2"
+
+    run_cmd mkdir -p "${target_bundle}/Contents/MacOS" "${target_bundle}/Contents/Resources"
+
+    # Copy base metadata/icon from APP_BUNDLE if assembling Intel bundle
+    if [[ "${target_bundle}" != "${APP_BUNDLE}" ]]; then
+        run_cmd cp -f "${APP_BUNDLE}/Contents/Info.plist" "${target_bundle}/Contents/Info.plist"
+        if [[ -f "${APP_BUNDLE}/Contents/Resources/AppIcon.icns" ]]; then
+            run_cmd cp -f "${APP_BUNDLE}/Contents/Resources/AppIcon.icns" "${target_bundle}/Contents/Resources/AppIcon.icns"
+        fi
+        if [[ -f "${APP_BUNDLE}/Contents/Resources/AppIcon.png" ]]; then
+            run_cmd cp -f "${APP_BUNDLE}/Contents/Resources/AppIcon.png" "${target_bundle}/Contents/Resources/AppIcon.png"
+        fi
+    fi
+
+    # Place main executable and keep Toho-Studio symlink for backward compatibility
+    run_cmd cp -f "${bin_src}" "${target_bundle}/Contents/MacOS/TohoStudio"
+    run_cmd chmod 755 "${target_bundle}/Contents/MacOS/TohoStudio"
+    if [[ "${DRY_RUN}" -eq 0 ]]; then
+        strip -x "${target_bundle}/Contents/MacOS/TohoStudio" || true
+        rm -f "${target_bundle}/Contents/MacOS/Toho-Studio"
+        ln -s "TohoStudio" "${target_bundle}/Contents/MacOS/Toho-Studio"
+    else
+        echo "[DRY-RUN] strip -x ${target_bundle}/Contents/MacOS/TohoStudio && ln -sf TohoStudio ${target_bundle}/Contents/MacOS/Toho-Studio"
+    fi
+
+    # Sync latest scripts & web resources into app bundle
+    if [[ -f "${RESOURCE_DIR}/Scripts/keynote_extractor.py" ]]; then
+        run_cmd cp -f "${RESOURCE_DIR}/Scripts/keynote_extractor.py" "${target_bundle}/Contents/Resources/keynote_extractor.py"
+        run_cmd chmod 755 "${target_bundle}/Contents/Resources/keynote_extractor.py"
+        if [[ -d "${RESOURCE_DIR}/Slide&ScenarioMarker/Scripts" ]]; then
+            run_cmd cp -f "${RESOURCE_DIR}/Scripts/keynote_extractor.py" "${RESOURCE_DIR}/Slide&ScenarioMarker/Scripts/keynote_extractor.py"
+        fi
+    fi
+
+    if [[ -d "${SWIFT_PKG_DIR}/Sources/TohoStudio/Resources/web_psd" ]]; then
+        run_cmd rsync -a --delete "${SWIFT_PKG_DIR}/Sources/TohoStudio/Resources/web_psd/" "${target_bundle}/Contents/Resources/web_psd/"
+    fi
+
+    if [[ -f "${SWIFT_PKG_DIR}/Sources/TohoStudio/Resources/app_logo.png" ]]; then
+        run_cmd cp -f "${SWIFT_PKG_DIR}/Sources/TohoStudio/Resources/app_logo.png" "${target_bundle}/Contents/Resources/app_logo.png"
+    fi
+
+    if [[ -f "${REPO_ROOT}/Application/Documents/PSDTool.html" ]]; then
+        run_cmd mkdir -p "${target_bundle}/Contents/Resources/Documents"
+        run_cmd cp -f "${REPO_ROOT}/Application/Documents/PSDTool.html" "${target_bundle}/Contents/Resources/Documents/PSDTool.html"
+    fi
+    if [[ -d "${REPO_ROOT}/Application/Documents/PSDTool_files" ]]; then
+        run_cmd rsync -a --delete "${REPO_ROOT}/Application/Documents/PSDTool_files/" "${target_bundle}/Contents/Resources/Documents/PSDTool_files/"
+    fi
+
+    if [[ "${DRY_RUN}" -eq 0 ]]; then
+        plutil -replace CFBundleShortVersionString -string "${VERSION}" "${target_bundle}/Contents/Info.plist"
+        plutil -lint "${target_bundle}/Contents/Info.plist"
+        xattr -cr "${target_bundle}" || true
+        codesign --force --deep --sign - "${target_bundle}"
+        codesign --verify --deep --strict --verbose=2 "${target_bundle}"
+        lipo -info "${target_bundle}/Contents/MacOS/TohoStudio"
+    else
+        echo "[DRY-RUN] plutil + xattr -cr + codesign + lipo -info on ${target_bundle}"
+    fi
+}
+
+package_app_bundle() {
+    local source_bundle="$1"
+    local app_display_name="$2"
+    local zip_out="$3"
+    local dmg_out="$4"
+    local vol_name="$5"
+
+    if [[ "${DRY_RUN}" -eq 1 ]]; then
+        echo "[DRY-RUN] Package ${source_bundle} -> ${zip_out} and ${dmg_out} (vol=${vol_name})"
+        return 0
+    fi
+
+    local staging_dir
+    staging_dir="$(mktemp -d "/tmp/toho_studio_pkg.XXXXXX")"
+    local dmg_stage="${staging_dir}/dmg_root"
+    mkdir -p "${dmg_stage}"
+    ditto "${source_bundle}" "${dmg_stage}/${app_display_name}"
+
+    find "${dmg_stage}/${app_display_name}" \
+        \( -name "client_secret*.json" -o -name "*.env" -o -name "*.pem" -o -name "*.keychain" -o -name ".tamper_block.lock" -o -name ".DS_Store" \) \
+        -delete
+
+    xattr -cr "${dmg_stage}/${app_display_name}" || true
+    codesign --force --deep --sign - "${dmg_stage}/${app_display_name}"
+
+    rm -f "${zip_out}"
+    ditto -c -k --sequesterRsrc --keepParent "${dmg_stage}/${app_display_name}" "${zip_out}"
+
+    ln -s /Applications "${dmg_stage}/Applications"
+    rm -f "${dmg_out}"
+    hdiutil create \
+        -volname "${vol_name}" \
+        -srcfolder "${dmg_stage}" \
+        -ov -format UDZO \
+        "${dmg_out}"
+
+    rm -rf "${staging_dir}"
+    echo "  Created: ${zip_out}"
+    echo "  Created: ${dmg_out}"
+}
+
+consolidate_scattered_data() {
+    local dst_root="$1"
+    log "Consolidating scattered user data into unified path: ${dst_root}"
+
+    run_cmd mkdir -p \
+        "${dst_root}/Application/Resource/GeneratedAudio" \
+        "${dst_root}/Application/Resource/TohoAIStudio/Images" \
+        "${dst_root}/Application/Resource/TohoAIStudio/Videos" \
+        "${dst_root}/Application/Resource/TohoAIStudio/Audio" \
+        "${dst_root}/Application/Resource/MaterialStudio/Image" \
+        "${dst_root}/Application/Resource/MaterialStudio/Movie" \
+        "${dst_root}/Application/Resource/MaterialStudio/StoreDownloads" \
+        "${dst_root}/.cache/keynote_slides" \
+        "${dst_root}/.cache/keynote_extracted" \
+        "${dst_root}/.cache/keynote_animations" \
+        "${dst_root}/.cache/character_parts"
+
+    local pairs=(
+        "${HOME}/Library/Application Support/TohoStudio/GeneratedAudio|${dst_root}/Application/Resource/GeneratedAudio"
+        "${HOME}/Library/Caches/TohoStudio/keynote_slides|${dst_root}/.cache/keynote_slides"
+        "${HOME}/Library/Caches/TohoStudio/keynote_extracted|${dst_root}/.cache/keynote_extracted"
+        "${HOME}/Library/Caches/TohoStudio/keynote_animations|${dst_root}/.cache/keynote_animations"
+        "${HOME}/Library/Caches/TohoStudio/character_parts|${dst_root}/.cache/character_parts"
+        "${HOME}/Documents/Toho-Studio/Resource|${dst_root}/Application/Resource"
+        "/tmp/TohoAI_Images|${dst_root}/Application/Resource/TohoAIStudio/Images"
+        "/tmp/TohoAI_Videos|${dst_root}/Application/Resource/TohoAIStudio/Videos"
+        "/tmp/TohoAI_Audio|${dst_root}/Application/Resource/TohoAIStudio/Audio"
+    )
+
+    # Also safely consolidate legacy HD-SHARE installation resources if mounted and distinct
+    if [[ -d "/Volumes/HD-SHARE/Toho-Studio/Application/Resource" && "${dst_root}" != "/Volumes/HD-SHARE/Toho-Studio" ]]; then
+        pairs+=("/Volumes/HD-SHARE/Toho-Studio/Application/Resource|${dst_root}/Application/Resource")
+    fi
+    if [[ -d "/Volumes/HD-SHARE/Toho-Studio/.cache" && "${dst_root}" != "/Volumes/HD-SHARE/Toho-Studio" ]]; then
+        pairs+=("/Volumes/HD-SHARE/Toho-Studio/.cache|${dst_root}/.cache")
+    fi
+
+    for pair in "${pairs[@]}"; do
+        local src="${pair%%|*}"
+        local dst="${pair#*|}"
+        if [[ -d "${src}" && "${src}" != "${dst}" ]]; then
+            echo "  Consolidating: ${src} -> ${dst}"
+            run_cmd rsync -a --ignore-existing --exclude '.DS_Store' "${src}/" "${dst}/"
+        fi
+    done
+}
+
 echo "=================================================================="
-echo "  Toho-Studio v${VERSION} Build & External HDD Installer"
+echo "  Toho-Studio v${VERSION} Build & Unified Resource Installer"
 echo "=================================================================="
 echo "  Repository Root : ${REPO_ROOT}"
-echo "  Target HDD Path : ${TARGET_ROOT}"
+echo "  Host Arch       : ${HOST_ARCH}"
+echo "  Target Arch     : ${RESOLVED_ARCH} (requested: ${ARCH_MODE})"
+echo "  Build Intel App : ${BUILD_INTEL_APP}"
+echo "  Unified Target  : ${TARGET_ROOT}"
 echo "  Skip Build      : ${SKIP_BUILD}"
 echo "  Skip Packages   : ${SKIP_PACKAGES}"
 echo "  Skip Install    : ${SKIP_INSTALL}"
@@ -134,86 +448,86 @@ echo "  Dry Run         : ${DRY_RUN}"
 echo "=================================================================="
 
 if [[ "$(uname -s)" != "Darwin" && "${DRY_RUN}" -eq 0 ]]; then
-    fail "This installer must be executed on macOS (Darwin) to build SwiftUI/AppKit binaries, sign Toho-Studio.app, create .dmg packages, and access /Volumes/${VOLUME_NAME}."
+    fail "This installer must be executed on macOS (Darwin) to build SwiftUI/AppKit binaries, sign Toho-Studio.app, create .dmg packages, and install to ${TARGET_ROOT}."
 fi
 
-# Verify required directories in repository
 [[ -d "${SWIFT_PKG_DIR}" ]] || fail "Swift package directory missing: ${SWIFT_PKG_DIR}"
 [[ -d "${APP_BUNDLE}" ]] || fail "App bundle missing: ${APP_BUNDLE}"
 [[ -d "${RESOURCE_DIR}" ]] || fail "Resource directory missing: ${RESOURCE_DIR}"
 
 # ------------------------------------------------------------------------------
-# Step 1: Build macOS release binary and update Application/Toho-Studio.app
+# Step 1-3: Build macOS release binary (x86_64 / arm64 / universal) & sign
 # ------------------------------------------------------------------------------
+BUILT_X86_BIN=""
+BUILT_ARM_BIN=""
+BUILT_MAIN_BIN=""
+
 if [[ "${SKIP_BUILD}" -eq 0 ]]; then
-    log "Step 1/6: Building Toho-Studio v${VERSION} (swift build -c release)"
+    log "Step 1/6: Building Toho-Studio v${VERSION} (${RESOLVED_ARCH})"
     if [[ "${DRY_RUN}" -eq 0 ]]; then
         command -v swift >/dev/null 2>&1 || fail "'swift' command not found. Install Xcode or Command Line Tools (xcode-select --install)."
     fi
 
-    run_cmd swift build --package-path "${SWIFT_PKG_DIR}" -c release
-
-    if [[ "${DRY_RUN}" -eq 0 ]]; then
-        BIN_DIR="$(swift build --package-path "${SWIFT_PKG_DIR}" -c release --show-bin-path)"
-        BUILT_BIN="${BIN_DIR}/TohoStudio"
-        [[ -f "${BUILT_BIN}" ]] || fail "Compiled binary not found at: ${BUILT_BIN}"
-    else
-        BUILT_BIN="${SWIFT_PKG_DIR}/.build/release/TohoStudio"
-    fi
-
-    log "Step 2/6: Syncing binaries, Info.plist, and bundle resources into Application/Toho-Studio.app"
-    run_cmd mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
-
-    # Place both TohoStudio (CFBundleExecutable) and Toho-Studio (legacy alias/binary)
-    run_cmd cp -f "${BUILT_BIN}" "${APP_BUNDLE}/Contents/MacOS/TohoStudio"
-    run_cmd cp -f "${BUILT_BIN}" "${APP_BUNDLE}/Contents/MacOS/Toho-Studio"
-    run_cmd chmod 755 "${APP_BUNDLE}/Contents/MacOS/TohoStudio" "${APP_BUNDLE}/Contents/MacOS/Toho-Studio"
-
-    # Sync latest scripts & web resources into app bundle
-    if [[ -f "${RESOURCE_DIR}/Scripts/keynote_extractor.py" ]]; then
-        run_cmd cp -f "${RESOURCE_DIR}/Scripts/keynote_extractor.py" "${APP_BUNDLE}/Contents/Resources/keynote_extractor.py"
-        run_cmd chmod 755 "${APP_BUNDLE}/Contents/Resources/keynote_extractor.py"
-        if [[ -d "${RESOURCE_DIR}/Slide&ScenarioMarker/Scripts" ]]; then
-            run_cmd cp -f "${RESOURCE_DIR}/Scripts/keynote_extractor.py" "${RESOURCE_DIR}/Slide&ScenarioMarker/Scripts/keynote_extractor.py"
+    if [[ "${RESOLVED_ARCH}" == "x86_64" || "${RESOLVED_ARCH}" == "universal" || "${BUILD_INTEL_APP}" -eq 1 ]]; then
+        run_cmd swift build --package-path "${SWIFT_PKG_DIR}" --arch x86_64 -c release
+        if [[ "${DRY_RUN}" -eq 0 ]]; then
+            X86_BIN_DIR="$(swift build --package-path "${SWIFT_PKG_DIR}" --arch x86_64 -c release --show-bin-path)"
+            BUILT_X86_BIN="${X86_BIN_DIR}/TohoStudio"
+            [[ -f "${BUILT_X86_BIN}" ]] || fail "x86_64 binary not found at: ${BUILT_X86_BIN}"
+        else
+            BUILT_X86_BIN="${SWIFT_PKG_DIR}/.build/x86_64-apple-macosx/release/TohoStudio"
         fi
     fi
 
-    if [[ -d "${SWIFT_PKG_DIR}/Sources/TohoStudio/Resources/web_psd" ]]; then
-        run_cmd rsync -a --delete "${SWIFT_PKG_DIR}/Sources/TohoStudio/Resources/web_psd/" "${APP_BUNDLE}/Contents/Resources/web_psd/"
+    if [[ "${RESOLVED_ARCH}" == "arm64" || "${RESOLVED_ARCH}" == "universal" ]]; then
+        run_cmd swift build --package-path "${SWIFT_PKG_DIR}" --arch arm64 -c release
+        if [[ "${DRY_RUN}" -eq 0 ]]; then
+            ARM_BIN_DIR="$(swift build --package-path "${SWIFT_PKG_DIR}" --arch arm64 -c release --show-bin-path)"
+            BUILT_ARM_BIN="${ARM_BIN_DIR}/TohoStudio"
+            [[ -f "${BUILT_ARM_BIN}" ]] || fail "arm64 binary not found at: ${BUILT_ARM_BIN}"
+        else
+            BUILT_ARM_BIN="${SWIFT_PKG_DIR}/.build/arm64-apple-macosx/release/TohoStudio"
+        fi
     fi
 
-    if [[ -f "${SWIFT_PKG_DIR}/Sources/TohoStudio/Resources/app_logo.png" ]]; then
-        run_cmd cp -f "${SWIFT_PKG_DIR}/Sources/TohoStudio/Resources/app_logo.png" "${APP_BUNDLE}/Contents/Resources/app_logo.png"
-    fi
-
-    if [[ -f "${REPO_ROOT}/Application/Documents/PSDTool.html" ]]; then
-        run_cmd mkdir -p "${APP_BUNDLE}/Contents/Resources/Documents"
-        run_cmd cp -f "${REPO_ROOT}/Application/Documents/PSDTool.html" "${APP_BUNDLE}/Contents/Resources/Documents/PSDTool.html"
-    fi
-    if [[ -d "${REPO_ROOT}/Application/Documents/PSDTool_files" ]]; then
-        run_cmd rsync -a --delete "${REPO_ROOT}/Application/Documents/PSDTool_files/" "${APP_BUNDLE}/Contents/Resources/Documents/PSDTool_files/"
-    fi
-
-    # Verify Info.plist version is 2.9.4
-    if [[ "${DRY_RUN}" -eq 0 ]]; then
-        plutil -replace CFBundleShortVersionString -string "${VERSION}" "${APP_BUNDLE}/Contents/Info.plist"
-        plutil -lint "${APP_BUNDLE}/Contents/Info.plist"
+    if [[ "${RESOLVED_ARCH}" == "universal" ]]; then
+        UNIVERSAL_TMP="$(mktemp -d "/tmp/toho_universal.XXXXXX")"
+        BUILT_MAIN_BIN="${UNIVERSAL_TMP}/TohoStudio"
+        run_cmd lipo -create "${BUILT_X86_BIN}" "${BUILT_ARM_BIN}" -output "${BUILT_MAIN_BIN}"
+    elif [[ "${RESOLVED_ARCH}" == "x86_64" ]]; then
+        BUILT_MAIN_BIN="${BUILT_X86_BIN}"
     else
-        echo "[DRY-RUN] plutil -replace CFBundleShortVersionString -string ${VERSION} ${APP_BUNDLE}/Contents/Info.plist"
+        BUILT_MAIN_BIN="${BUILT_ARM_BIN}"
     fi
 
-    # Ad-hoc code sign & register with LaunchServices
-    log "Step 3/6: Applying Ad-hoc code signature (codesign --force --deep --sign -)"
-    run_cmd codesign --force --deep --sign - "${APP_BUNDLE}"
+    log "Step 2-3/6: Syncing binaries, resources, and Ad-hoc code signature into Application/Toho-Studio.app"
+    sync_bundle_resources "${APP_BUNDLE}" "${BUILT_MAIN_BIN}"
+
+    if [[ "${BUILD_INTEL_APP}" -eq 1 ]]; then
+        log "Assembling standalone Intel Mac app bundle: Application/Toho-Studio-Intel.app"
+        sync_bundle_resources "${INTEL_APP_BUNDLE}" "${BUILT_X86_BIN}"
+    fi
+
     if [[ "${DRY_RUN}" -eq 0 ]]; then
-        codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
         LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
         if [[ -x "${LSREGISTER}" ]]; then
             "${LSREGISTER}" -f "${APP_BUNDLE}" || true
+            if [[ "${BUILD_INTEL_APP}" -eq 1 && -d "${INTEL_APP_BUNDLE}" ]]; then
+                "${LSREGISTER}" -f "${INTEL_APP_BUNDLE}" || true
+            fi
         fi
+    fi
+
+    if [[ -n "${UNIVERSAL_TMP:-}" && -d "${UNIVERSAL_TMP}" ]]; then
+        rm -rf "${UNIVERSAL_TMP}"
     fi
 else
     log "Steps 1-3 skipped (--skip-build)"
+    if [[ "${DRY_RUN}" -eq 0 && "${HOST_ARCH}" == "x86_64" ]]; then
+        if ! lipo -archs "${APP_BUNDLE}/Contents/MacOS/TohoStudio" | grep -q "x86_64"; then
+            fail "Application/Toho-Studio.app does not contain an x86_64 slice for this Intel Mac. Re-run without --skip-build (or with --arch x86_64)."
+        fi
+    fi
 fi
 
 # ------------------------------------------------------------------------------
@@ -227,82 +541,69 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# Step 5: Package sanitized v2.9.4.zip / v2.9.4.dmg (+ v2.9.zip / v2.9.dmg)
+# Step 5: Package sanitized DMG/ZIP archives
 # ------------------------------------------------------------------------------
 if [[ "${SKIP_PACKAGES}" -eq 0 ]]; then
     log "Step 5/6: Creating sanitized release packages (v${VERSION}.zip & v${VERSION}.dmg)"
     run_cmd mkdir -p "${DMG_ZIP_DIR}"
 
+    package_app_bundle \
+        "${APP_BUNDLE}" \
+        "Toho-Studio.app" \
+        "${DMG_ZIP_DIR}/v${VERSION}.zip" \
+        "${DMG_ZIP_DIR}/v${VERSION}.dmg" \
+        "Toho-Studio v${VERSION}"
+
     if [[ "${DRY_RUN}" -eq 0 ]]; then
-        STAGING_DIR="$(mktemp -d "/tmp/toho_studio_v${VERSION}_stage.XXXXXX")"
-        trap 'rm -rf "${STAGING_DIR}"' EXIT
+        cp -f "${DMG_ZIP_DIR}/v${VERSION}.zip" "${DMG_ZIP_DIR}/v${SHORT_SERIES}.zip"
+        cp -f "${DMG_ZIP_DIR}/v${VERSION}.dmg" "${DMG_ZIP_DIR}/v${SHORT_SERIES}.dmg"
+    fi
 
-        DMG_STAGE="${STAGING_DIR}/dmg_root"
-        mkdir -p "${DMG_STAGE}"
-        ditto "${APP_BUNDLE}" "${DMG_STAGE}/Toho-Studio.app"
-
-        # Sanitize any accidental credential / secret / tamper lock files from staged bundle
-        find "${DMG_STAGE}/Toho-Studio.app" \
-            \( -name "client_secret*.json" -o -name "*.env" -o -name "*.pem" -o -name "*.keychain" -o -name ".tamper_block.lock" -o -name ".DS_Store" \) \
-            -delete
-
-        # Re-sign staged app to keep seal clean after sanitization
-        codesign --force --deep --sign - "${DMG_STAGE}/Toho-Studio.app"
-
-        # Build ZIP archive (matching v2.9.3.zip structure: Toho-Studio.app at root)
-        ZIP_PATH="${DMG_ZIP_DIR}/v${VERSION}.zip"
-        rm -f "${ZIP_PATH}"
-        ditto -c -k --sequesterRsrc --keepParent "${DMG_STAGE}/Toho-Studio.app" "${ZIP_PATH}"
-
-        # Build DMG image with /Applications drag-install link
-        ln -s /Applications "${DMG_STAGE}/Applications"
-        DMG_PATH="${DMG_ZIP_DIR}/v${VERSION}.dmg"
-        rm -f "${DMG_PATH}"
-        hdiutil create \
-            -volname "Toho-Studio v${VERSION}" \
-            -srcfolder "${DMG_STAGE}" \
-            -ov -format UDZO \
-            "${DMG_PATH}"
-
-        # Mirror to v2.9.zip / v2.9.dmg rolling series artifacts
-        cp -f "${ZIP_PATH}" "${DMG_ZIP_DIR}/v${SHORT_SERIES}.zip"
-        cp -f "${DMG_PATH}" "${DMG_ZIP_DIR}/v${SHORT_SERIES}.dmg"
-
-        echo "  Created: ${ZIP_PATH}"
-        echo "  Created: ${DMG_PATH}"
-    else
-        echo "[DRY-RUN] Create sanitized ${DMG_ZIP_DIR}/v${VERSION}.zip and ${DMG_ZIP_DIR}/v${VERSION}.dmg (+ v${SHORT_SERIES}.zip/dmg)"
+    if [[ "${BUILD_INTEL_APP}" -eq 1 && ( -d "${INTEL_APP_BUNDLE}" || "${DRY_RUN}" -eq 1 ) ]]; then
+        log "Creating Intel Mac release packages (v${VERSION}-intel.zip & v${VERSION}-intel.dmg)"
+        package_app_bundle \
+            "${INTEL_APP_BUNDLE}" \
+            "Toho-Studio-Intel.app" \
+            "${DMG_ZIP_DIR}/v${VERSION}-intel.zip" \
+            "${DMG_ZIP_DIR}/v${VERSION}-intel.dmg" \
+            "Toho-Studio v${VERSION} (Intel)"
     fi
 else
     log "Step 5 skipped (--skip-packages)"
 fi
 
 # ------------------------------------------------------------------------------
-# Step 6: Install v2.9.4 resources onto external HDD (/Volumes/HD-SHARE)
+# Step 6: Install unified v2.9.4 programs & resources to TARGET_ROOT
+#         (Default: /Volumes/Data/TohoStudio)
 # ------------------------------------------------------------------------------
 if [[ "${SKIP_INSTALL}" -eq 0 ]]; then
-    log "Step 6/6: Installing Toho-Studio v${VERSION} resources to external HDD: ${TARGET_ROOT}"
+    log "Step 6/6: Installing Toho-Studio v${VERSION} programs & resources to: ${TARGET_ROOT}"
 
-    # Verify target parent volume is mounted (when under /Volumes/...)
     if [[ "${TARGET_ROOT}" == /Volumes/* ]]; then
         VOL_MOUNT="$(echo "${TARGET_ROOT}" | awk -F'/' '{print "/"$2"/"$3}')"
         if [[ "${DRY_RUN}" -eq 0 && ! -d "${VOL_MOUNT}" ]]; then
             echo ""
-            echo "[ERROR] External HDD volume is not mounted: ${VOL_MOUNT}" >&2
+            echo "[ERROR] Target volume is not mounted: ${VOL_MOUNT}" >&2
             echo "Available volumes under /Volumes:" >&2
             ls -1 /Volumes >&2 || true
             echo "" >&2
-            echo "Connect external HDD '${VOLUME_NAME}' and re-run, or pass --target-root <PATH>." >&2
+            echo "Connect the volume or re-run with --prompt-path / --target-root <PATH>." >&2
             exit 1
         fi
     fi
 
-    run_cmd mkdir -p "${TARGET_ROOT}/Application" "${TARGET_ROOT}/DMG&ZIP" "${TARGET_ROOT}/Documents" "${TARGET_ROOT}/scripts"
+    run_cmd mkdir -p "${TARGET_ROOT}/Application" "${TARGET_ROOT}/DMG&ZIP" "${TARGET_ROOT}/Documents" "${TARGET_ROOT}/scripts" "${TARGET_ROOT}/.cache"
 
-    # 1. Clean-sync Toho-Studio.app bundle so code signatures stay valid
+    # 1. Clean-sync Toho-Studio.app (and Toho-Studio-Intel.app if present)
     run_cmd rsync -a --delete \
         --exclude '.DS_Store' \
         "${APP_BUNDLE}/" "${TARGET_ROOT}/Application/Toho-Studio.app/"
+
+    if [[ -d "${INTEL_APP_BUNDLE}" ]]; then
+        run_cmd rsync -a --delete \
+            --exclude '.DS_Store' \
+            "${INTEL_APP_BUNDLE}/" "${TARGET_ROOT}/Application/Toho-Studio-Intel.app/"
+    fi
 
     # 2. Sync Swift source code (excluding local build artifacts)
     run_cmd rsync -a \
@@ -334,7 +635,7 @@ if [[ "${SKIP_INSTALL}" -eq 0 ]]; then
     done
 
     # 5. Copy v2.9.4 release packages (if present) and README
-    for pkg in "v${VERSION}.dmg" "v${VERSION}.zip" "v${SHORT_SERIES}.dmg" "v${SHORT_SERIES}.zip"; do
+    for pkg in "v${VERSION}.dmg" "v${VERSION}.zip" "v${VERSION}-intel.dmg" "v${VERSION}-intel.zip" "v${SHORT_SERIES}.dmg" "v${SHORT_SERIES}.zip"; do
         if [[ -f "${DMG_ZIP_DIR}/${pkg}" ]]; then
             run_cmd cp -f "${DMG_ZIP_DIR}/${pkg}" "${TARGET_ROOT}/DMG&ZIP/${pkg}"
         fi
@@ -360,22 +661,51 @@ if [[ "${SKIP_INSTALL}" -eq 0 ]]; then
             "${REPO_ROOT}/TouhouRenaiSimulator/" "${TARGET_ROOT}/TouhouRenaiSimulator/"
     fi
 
-    # 7. Copy installer scripts onto HDD for future maintenance
+    # 7. Copy installer scripts onto unified target for future maintenance
     run_cmd cp -f "${REPO_ROOT}/scripts/build_and_install_v2.9.4.sh" "${TARGET_ROOT}/scripts/build_and_install_v2.9.4.sh"
     run_cmd cp -f "${REPO_ROOT}/scripts/generate_integrity_manifest.py" "${TARGET_ROOT}/scripts/generate_integrity_manifest.py"
     run_cmd chmod 755 "${TARGET_ROOT}/scripts/build_and_install_v2.9.4.sh" "${TARGET_ROOT}/scripts/generate_integrity_manifest.py"
+    if [[ -f "${REPO_ROOT}/install_v2.9.4.command" ]]; then
+        run_cmd cp -f "${REPO_ROOT}/install_v2.9.4.command" "${TARGET_ROOT}/install_v2.9.4.command"
+        run_cmd chmod 755 "${TARGET_ROOT}/install_v2.9.4.command"
+    fi
 
-    # 8. Re-generate integrity_manifest.json on the installed external HDD
+    # 8. Safely consolidate scattered data from legacy folders into TARGET_ROOT
+    consolidate_scattered_data "${TARGET_ROOT}"
+
+    # 9. Re-generate integrity_manifest.json on the installed unified directory
     if [[ -f "${MANIFEST_SCRIPT}" ]] && command -v python3 >/dev/null 2>&1; then
         run_cmd python3 "${MANIFEST_SCRIPT}" --resource-root "${TARGET_ROOT}/Application/Resource"
     fi
 
-    # 9. Verify installed app signature on external HDD
+    # 10. Persist unified path to UserDefaults, clear quarantine, verify signatures, and create direct launcher
     if [[ "${DRY_RUN}" -eq 0 ]]; then
+        defaults write jp.nanndemoya.TohoStudio TohoStudio_CustomBasePath "${TARGET_ROOT}" || true
+        defaults write jp.nanndemoya.TohoStudio TohoStudio_HasConfiguredBasePath -bool true || true
+
+        xattr -cr "${TARGET_ROOT}/Application/Toho-Studio.app" || true
         codesign --verify --deep --strict "${TARGET_ROOT}/Application/Toho-Studio.app"
+        if [[ -d "${TARGET_ROOT}/Application/Toho-Studio-Intel.app" ]]; then
+            xattr -cr "${TARGET_ROOT}/Application/Toho-Studio-Intel.app" || true
+            codesign --verify --deep --strict "${TARGET_ROOT}/Application/Toho-Studio-Intel.app"
+        fi
+
+        # Create direct launcher with TOHOSTUDIO_BASE_PATH set (bypasses LaunchServices -10657 on external volumes)
+        cat <<'LAUNCHER_EOF' > "${TARGET_ROOT}/Toho-Studioを起動.command"
+#!/usr/bin/env bash
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+export TOHOSTUDIO_BASE_PATH="${SCRIPT_DIR}"
+nohup "${SCRIPT_DIR}/Application/Toho-Studio.app/Contents/MacOS/TohoStudio" >/dev/null 2>&1 &
+LAUNCHER_EOF
+        chmod 755 "${TARGET_ROOT}/Toho-Studioを起動.command"
+
         INSTALLED_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${TARGET_ROOT}/Application/Toho-Studio.app/Contents/Info.plist")"
+        INSTALLED_ARCHS="$(lipo -archs "${TARGET_ROOT}/Application/Toho-Studio.app/Contents/MacOS/TohoStudio")"
         echo "  Verified installed app version : v${INSTALLED_VER}"
+        echo "  Verified installed app archs   : ${INSTALLED_ARCHS}"
+        echo "  Unified Target Path            : ${TARGET_ROOT}"
         echo "  Installed app bundle           : ${TARGET_ROOT}/Application/Toho-Studio.app"
+        echo "  Direct launcher                : ${TARGET_ROOT}/Toho-Studioを起動.command"
     fi
 else
     log "Step 6 skipped (--skip-install)"
@@ -386,6 +716,7 @@ if [[ "${SYNC_APPLICATIONS}" -eq 1 ]]; then
     log "Syncing Toho-Studio.app to /Applications/Toho-Studio.app"
     run_cmd rsync -a --delete "${APP_BUNDLE}/" "/Applications/Toho-Studio.app/"
     if [[ "${DRY_RUN}" -eq 0 ]]; then
+        xattr -cr "/Applications/Toho-Studio.app" || true
         codesign --verify --deep --strict "/Applications/Toho-Studio.app"
     fi
 fi
@@ -395,10 +726,13 @@ echo "=================================================================="
 echo "  Toho-Studio v${VERSION} completed successfully!"
 echo "=================================================================="
 if [[ "${SKIP_INSTALL}" -eq 0 ]]; then
-    echo "  External HDD Location : ${TARGET_ROOT}"
-    echo "  Launch App            : open \"${TARGET_ROOT}/Application/Toho-Studio.app\""
+    echo "  Unified Install Path  : ${TARGET_ROOT}"
+    echo "  Direct Launch         : open \"${TARGET_ROOT}/Toho-Studioを起動.command\""
 fi
 if [[ "${SKIP_PACKAGES}" -eq 0 ]]; then
     echo "  Release Packages      : ${DMG_ZIP_DIR}/v${VERSION}.dmg , v${VERSION}.zip"
+    if [[ "${BUILD_INTEL_APP}" -eq 1 ]]; then
+        echo "  Intel Mac Packages    : ${DMG_ZIP_DIR}/v${VERSION}-intel.dmg , v${VERSION}-intel.zip"
+    fi
 fi
 echo "=================================================================="

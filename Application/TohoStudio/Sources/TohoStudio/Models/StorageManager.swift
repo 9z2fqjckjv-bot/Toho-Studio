@@ -25,7 +25,9 @@ public final class StorageManager: ObservableObject {
     @Published public var lastIntegrityCheckMessage: String = "整合性確認：すべての編集ファイルデータは正常です。"
     @Published public var lastSavedTime: Date?
 
-    private let localBaseDirectory = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource"
+    private var localBaseDirectory: String {
+        TohoStudioPaths.shared.writableResourceDirectory()
+    }
 
     private init() {}
 

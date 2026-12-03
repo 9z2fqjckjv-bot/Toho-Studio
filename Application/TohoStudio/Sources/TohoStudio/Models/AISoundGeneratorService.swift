@@ -873,7 +873,7 @@ public final class AISoundGeneratorService: NSObject, ObservableObject, AVAudioP
 
             let wavData = self.encodeWAVData(samples: samples, sampleRate: sampleRate, channels: 2)
 
-            let outputDir = FileManager.default.temporaryDirectory.appendingPathComponent("TohoAI_Audio", isDirectory: true)
+            let outputDir = URL(fileURLWithPath: TohoStudioPaths.shared.aiAudioDir, isDirectory: true)
             try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
 
             let cleanName = self.bgmPrompt.prefix(10).replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: "/", with: "_")
@@ -1033,7 +1033,7 @@ public final class AISoundGeneratorService: NSObject, ObservableObject, AVAudioP
 
             let wavData = self.encodeWAVData(samples: samples, sampleRate: sampleRate, channels: 1)
 
-            let outputDir = FileManager.default.temporaryDirectory.appendingPathComponent("TohoAI_Audio", isDirectory: true)
+            let outputDir = URL(fileURLWithPath: TohoStudioPaths.shared.aiAudioDir, isDirectory: true)
             try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
 
             let cleanName = prompt.prefix(10).replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: "/", with: "_")

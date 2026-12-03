@@ -4472,7 +4472,7 @@ public struct SoundMakerView: View {
             // 音声ファイル保存先を決定・更新
             var targetFilePath: String? = clip.audioFilePath
             if let data = wavData {
-                let audioDir = URL(fileURLWithPath: "/Users/zuyasi/Library/Application Support/TohoStudio/GeneratedAudio")
+                let audioDir = URL(fileURLWithPath: TohoStudioPaths.shared.generatedAudioDir, isDirectory: true)
                 try? FileManager.default.createDirectory(at: audioDir, withIntermediateDirectories: true)
                 let sIdx = clip.sceneIndex ?? self.selectedSceneIndex
 
@@ -4816,35 +4816,23 @@ public struct SoundMakerView: View {
             .replacingOccurrences(of: ".jpg", with: "")
             .replacingOccurrences(of: ".jpeg", with: "")
 
-        let cacheBase = "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_extracted"
-        if let enumerator = fm.enumerator(atPath: cacheBase) {
-            for case let file as String in enumerator {
-                if file.contains(targetName) || file.contains(cleanName) {
-                    let fullPath = (cacheBase as NSString).appendingPathComponent(file)
-                    if let img = NSImage(contentsOfFile: fullPath) {
-                        return img
+        for cacheRoot in TohoStudioPaths.shared.allCacheBaseDirectories() {
+            for sub in ["keynote_extracted", "keynote_slides"] {
+                let dir = (cacheRoot as NSString).appendingPathComponent(sub)
+                if fm.fileExists(atPath: dir), let enumerator = fm.enumerator(atPath: dir) {
+                    for case let file as String in enumerator {
+                        if file.contains(targetName) || file.contains(cleanName) {
+                            let fullPath = (dir as NSString).appendingPathComponent(file)
+                            if let img = NSImage(contentsOfFile: fullPath) {
+                                return img
+                            }
+                        }
                     }
                 }
             }
         }
 
-        let slidesCacheBase = "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_slides"
-        if let enumerator = fm.enumerator(atPath: slidesCacheBase) {
-            for case let file as String in enumerator {
-                if file.contains(targetName) || file.contains(cleanName) {
-                    let fullPath = (slidesCacheBase as NSString).appendingPathComponent(file)
-                    if let img = NSImage(contentsOfFile: fullPath) {
-                        return img
-                    }
-                }
-            }
-        }
-
-        let repoBases = [
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用"
-        ]
-        for repoBase in repoBases {
+        for repoBase in TohoStudioPaths.shared.allVideoAssetDirectories() {
             let searchFolder = subfolder != nil ? (repoBase as NSString).appendingPathComponent(subfolder!) : repoBase
             if fm.fileExists(atPath: searchFolder), let enumerator = fm.enumerator(atPath: searchFolder) {
                 for case let file as String in enumerator {
@@ -4878,7 +4866,7 @@ public struct SoundMakerView: View {
         let duo = aquesTalk.duoSpeakers(from: targetCharacter)
         let speakers = duo.isDuo ? [duo.speaker1, duo.speaker2] : [targetCharacter]
 
-        let audioDir = URL(fileURLWithPath: "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/GeneratedAudio")
+        let audioDir = URL(fileURLWithPath: TohoStudioPaths.shared.generatedAudioDir)
         try? FileManager.default.createDirectory(at: audioDir, withIntermediateDirectories: true)
 
         var lastAddedClipId: UUID? = nil

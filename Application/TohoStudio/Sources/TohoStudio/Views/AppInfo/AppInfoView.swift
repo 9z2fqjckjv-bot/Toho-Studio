@@ -6,6 +6,16 @@ public struct AppInfoView: View {
     @State private var isCheckingUpdate: Bool = false
     @State private var updateStatusMessage: String = "最新バージョンです。"
 
+    private static var currentArchitectureLabel: String {
+        #if arch(x86_64)
+        return "Intel x86_64"
+        #elseif arch(arm64)
+        return "Apple Silicon arm64"
+        #else
+        return "macOS"
+        #endif
+    }
+
     public init(initialTab: Int = 0) {
         self._selectedInfoTab = State(initialValue: initialTab)
     }
@@ -123,9 +133,9 @@ public struct AppInfoView: View {
             GroupBox(label: Text("現在の実行環境")) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("OS: macOS (Darwin \(ProcessInfo.processInfo.operatingSystemVersionString))")
-                    Text("モデル: Mac (Apple Silicon arm64)")
-                    Text("メモリ: 16.0 GB 統合メモリ")
-                    Text("ストレージパス: /Volumes/ZSSD/GitHub/repository/TohoStudio")
+                    Text("モデル: Mac (\(Self.currentArchitectureLabel))")
+                    Text(String(format: "メモリ: %.1f GB 物理メモリ", Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824.0))
+                    Text("アプリパス: \(Bundle.main.bundlePath)")
                 }
                 .font(.system(.caption, design: .monospaced))
                 .padding(6)

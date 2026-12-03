@@ -433,7 +433,7 @@ public final class CommonsDatabaseService: ObservableObject {
                     return
                 }
 
-                let destDir = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/MaterialStudio/StoreDownloads"
+                let destDir = TohoStudioPaths.shared.storeDownloadsDir
                 try? FileManager.default.createDirectory(atPath: destDir, withIntermediateDirectories: true)
                 let destPath = "\(destDir)/\(item.ts_id)_\(item.file_name)"
                 try fileBytes.write(to: URL(fileURLWithPath: destPath), options: .atomic)

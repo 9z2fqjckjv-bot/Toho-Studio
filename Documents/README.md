@@ -69,16 +69,20 @@ Toho-Studio は、東方Projectの二次創作活動を総合的に支援する�
 
 ## 📦 公開リソース・インストール方法
 
-### リソース公開パス
-`/Volumes/ZSSD/GitHub/repository/TohoStudio/Application` および `/Volumes/ZSSD/GitHub/repository/TohoStudio/DMG&ZIP`（外付けHDDインストール先デフォルト：`/Volumes/HD-SHARE/Toho-Studio`）
+### 統一配置先パス（ZSSD固定パス完全廃止）
+- **標準の統一保存先**: `/Volumes/Data/TohoStudio`（プログラム・リソース・キャッシュ・生成音声・AI生成物・バックアップを一元管理）
+- **保存先指定ポップアップ**: リソースのダウンロード／インストール時（`install_v2.9.4.command` / `scripts/build_and_install_v2.9.4.sh`）およびアプリ内ストアのダウンロード・初回起動時に保存先パスを指定できるポップアップが表示されます（設定画面「ストレージとパフォーマンス」からいつでも変更・散らばった既存データの自動集約が可能）。
 
 ### 構成
-- `Application/Toho-Studio.app`: macOS ネイティブアプリケーション（すぐに実行可能）
+- `Application/Toho-Studio.app`: macOS ネイティブアプリケーション（**Universal Binary: Apple Silicon `arm64` + Intel Mac `x86_64` 両対応**）
+- `Application/Toho-Studio-Intel.app`: **Intel Mac (`x86_64`) 専用** macOS ネイティブアプリケーション
 - `Application/TohoStudio/`: Swift Package ソースコード一式
 - `Application/AquesTalk/`: AquesTalk 音声ライブラリおよび辞書
-- `scripts/build_and_install_v2.9.4.sh` / `install_v2.9.4_to_HD-SHARE.command`: macOS向け v2.9.4 自動ビルド・配布パッケージ生成・外付けHDD（`HD-SHARE`）インストーラー
-- `DMG&ZIP/v2.9.4.dmg`: GitHub リリース公開用 macOS インストーラーイメージ（v2.9.4 アップデート版：専用AIメディアプロバイダー刷新＆Colab GPU廃止、Open Commonsデータベース＆ミニアプリストア基盤統合、東方恋愛シミュレーター同梱、Keynote話者マッピング＆UI改善、外付けHDD `HD-SHARE` 向けビルド・インストール自動化対応完全版）
-- `DMG&ZIP/v2.9.4.zip`: GitHub リリース公開用アーカイブ（AquesTalkライセンスキーを除去したサニタイズ済み完全版）
+- `scripts/build_and_install_v2.9.4.sh` / `install_v2.9.4.command`: macOS向け v2.9.4 保存先指定ポップアップ付きインストーラー＆自動ビルドツール（`x86_64` / `arm64` / `universal` 対応・散在データ自動集約・標準配置先 `/Volumes/Data/TohoStudio`）
+- `DMG&ZIP/v2.9.4-intel.dmg`: **Intel Mac (`x86_64`) 専用** macOS インストーラーイメージ（v2.9.4）
+- `DMG&ZIP/v2.9.4-intel.zip`: **Intel Mac (`x86_64`) 専用** アーカイブ（v2.9.4 サニタイズ済み）
+- `DMG&ZIP/v2.9.4.dmg`: GitHub リリース公開用 macOS インストーラーイメージ（v2.9.4 **Universal Binary** 版：Intel Mac / Apple Silicon 両対応、`/Volumes/Data/TohoStudio` 統一配置＆ZSSD固定パス廃止＆リソースダウンロード時保存先ポップアップ対応、Keynote未インストール環境オフラインスライド認識・描画対応、専用AIメディアプロバイダー刷新＆Colab GPU廃止、Open Commonsデータベース＆ミニアプリストア基盤統合、東方恋愛シミュレーター同梱完全版）
+- `DMG&ZIP/v2.9.4.zip`: GitHub リリース公開用アーカイブ（v2.9.4 **Universal Binary**・AquesTalkライセンスキーを除去したサニタイズ済み完全版）
 - `DMG&ZIP/v2.9.3.dmg`: GitHub リリース公開用 macOS インストーラーイメージ（v2.9.3 アップデート版：アプリ起動バイナリ修復・ATSローカル通信対応、TohoAIStudio V3.0 パブリックゲートウェイ＆新料金プラン移行対応、外部API設定・選択モデルの永続化＆定額枠消費分離、仮想LinuxリアルタイムCPU/メモリ監視強化完全版）
 - `DMG&ZIP/v2.9.3.zip`: GitHub リリース公開用アーカイブ（AquesTalkライセンスキーを除去したサニタイズ済み完全版）
 - `DMG&ZIP/v2.9.2.dmg`: GitHub リリース公開用 macOS インストーラーイメージ（v2.9.2 アップデート版：新公式ロゴ・AppIcon.icns全面適用、CharacterStudio高度色調補正＆ネイティブ合成同期、Keynote元画像ファイル名抽出・話者解析最適化、サウンドメーカー音声タイミング解決・プロジェクト同期強化完全版）

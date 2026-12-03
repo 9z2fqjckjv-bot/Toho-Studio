@@ -19,7 +19,7 @@ public struct SlideScenarioMakerView: View {
     @State private var canvasViewMode: CanvasViewMode = .slideOriginal
     @State private var showCanvasOverlay: Bool = true
     @State private var showUnifiedModal: Bool = false
-    @State private var selectedFilePath: String = "/Volumes/ZSSD/GitHub/repository/TohoStudio/交換夫婦/交換夫婦（21.22話目）.key"
+    @State private var selectedFilePath: String = "\(TohoStudioPaths.shared.basePath)/New/Application/Documents/参考資料/Slides/交換夫婦/交換夫婦（21.22話目）.key"
     @State private var syncMovieMaker: Bool = true
     @State private var syncGameMaker: Bool = true
     @State private var syncSoundMaker: Bool = true
@@ -436,10 +436,13 @@ public struct SlideScenarioMakerView: View {
 
                         let activeSlideImgPath = currentSlideImagePath(for: slide)
                         if let sPath = activeSlideImgPath, resolveImage(path: sPath, name: nil, subfolder: nil) != nil {
+                            let isOfflineRendered = sPath.contains("_offline")
                             HStack(spacing: 4) {
                                 Image(systemName: "photo.badge.checkmark.fill")
                                     .foregroundColor(.green)
-                                Text("Keynote原画表示中 (1920×1080)")
+                                Text(isOfflineRendered
+                                    ? "ネイティブIWA合成表示中 (\(Int(slide.slideWidth))×\(Int(slide.slideHeight)))"
+                                    : "Keynote原画表示中 (\(Int(slide.slideWidth))×\(Int(slide.slideHeight)))")
                                     .font(.caption)
                                     .bold()
                                     .foregroundColor(.green)
@@ -975,35 +978,23 @@ public struct SlideScenarioMakerView: View {
             .replacingOccurrences(of: ".jpg", with: "")
             .replacingOccurrences(of: ".jpeg", with: "")
 
-        let cacheBase = "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_extracted"
-        if let enumerator = fm.enumerator(atPath: cacheBase) {
-            for case let file as String in enumerator {
-                if file.contains(targetName) || file.contains(cleanName) {
-                    let fullPath = (cacheBase as NSString).appendingPathComponent(file)
-                    if let img = NSImage(contentsOfFile: fullPath) {
-                        return img
+        for cacheRoot in AppState.allCacheBaseDirectories() {
+            for sub in ["keynote_extracted", "keynote_slides"] {
+                let dir = (cacheRoot as NSString).appendingPathComponent(sub)
+                if fm.fileExists(atPath: dir), let enumerator = fm.enumerator(atPath: dir) {
+                    for case let file as String in enumerator {
+                        if file.contains(targetName) || file.contains(cleanName) {
+                            let fullPath = (dir as NSString).appendingPathComponent(file)
+                            if let img = NSImage(contentsOfFile: fullPath) {
+                                return img
+                            }
+                        }
                     }
                 }
             }
         }
 
-        let slidesCacheBase = "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_slides"
-        if let enumerator = fm.enumerator(atPath: slidesCacheBase) {
-            for case let file as String in enumerator {
-                if file.contains(targetName) || file.contains(cleanName) {
-                    let fullPath = (slidesCacheBase as NSString).appendingPathComponent(file)
-                    if let img = NSImage(contentsOfFile: fullPath) {
-                        return img
-                    }
-                }
-            }
-        }
-
-        let repoBases = [
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用"
-        ]
-        for repoBase in repoBases {
+        for repoBase in AppState.allVideoAssetDirectories() {
             let searchFolder = subfolder != nil ? (repoBase as NSString).appendingPathComponent(subfolder!) : repoBase
             if fm.fileExists(atPath: searchFolder), let enumerator = fm.enumerator(atPath: searchFolder) {
                 for case let file as String in enumerator {
@@ -1571,11 +1562,12 @@ public struct SlideScenarioMakerView: View {
     }
 
     private var defaultSlidesDirectoryURL: URL {
-        let slidesDir = "/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/参考資料/Slides"
-        if FileManager.default.fileExists(atPath: slidesDir) {
-            return URL(fileURLWithPath: slidesDir)
+        for dir in TohoStudioPaths.shared.allSlideReferenceDirectories() {
+            if FileManager.default.fileExists(atPath: dir) {
+                return URL(fileURLWithPath: dir)
+            }
         }
-        return URL(fileURLWithPath: "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Slide&ScenarioMarker")
+        return URL(fileURLWithPath: TohoStudioPaths.shared.slideScenarioDir)
     }
 
     private func selectFileViaOpenPanel() {

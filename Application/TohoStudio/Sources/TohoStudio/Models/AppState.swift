@@ -209,7 +209,7 @@ public final class AppState: ObservableObject {
 
     // Active Project Data
     @Published public var currentProjectName: String = "東方惑情録_第1話"
-    @Published public var currentProjectPath: String = "/Volumes/ZSSD/GitHub/repository/TohoStudio/東方惑情録/東方惑情録　第1話.key"
+    @Published public var currentProjectPath: String = "\(TohoStudioPaths.shared.basePath)/New/Application/Documents/参考資料/Slides/東方惑情録/東方惑情録　第1話.key"
     @Published public var movieScenes: [MovieScene] = []
     @Published public var selectedSceneIndex: Int = 0
     /// スライド・アセットの更新バージョン（全画面プレビュー強制リフレッシュ用）
@@ -252,40 +252,56 @@ public final class AppState: ObservableObject {
         return s.lowercased()
     }
 
+    /// 全環境（統一保存先 /Volumes/Data/TohoStudio / アプリ近傍 / ~/Library/Caches）で利用可能なキャッシュルート候補一覧
+    public static func allCacheBaseDirectories() -> [String] {
+        return TohoStudioPaths.shared.allCacheBaseDirectories()
+    }
+
+    /// 書き込み可能なキャッシュルートディレクトリを自動解決
+    public static func writableCacheBaseDirectory() -> String {
+        return TohoStudioPaths.shared.writableCacheBaseDirectory()
+    }
+
+    /// 全環境で探索対象とする「動画用」素材ディレクトリ候補一覧
+    public static func allVideoAssetDirectories() -> [String] {
+        return TohoStudioPaths.shared.allVideoAssetDirectories()
+    }
+
     /// 指定プロジェクト名およびスライド番号に対応する最新キャッシュ画像パスを更新日時降順で探索
     public static func findLatestSlideImagePath(forProject project: String, slideIndex: Int) -> String? {
         let fm = FileManager.default
-        let slidesCacheBase = "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_slides"
-        guard fm.fileExists(atPath: slidesCacheBase) else { return nil }
-
         let clean = SlideRecognitionService.cleanProjectBaseName(from: project)
+        guard !clean.isEmpty else { return nil }
         let normClean = normalizeProjectKey(clean)
         let idx3 = String(format: "%03d", slideIndex)
         let idx4 = String(format: "%04d", slideIndex)
         let idxPatterns = [".\(idx3).jpeg", ".\(idx3).jpg", ".\(idx4).jpeg", ".\(idx4).jpg", ".\(slideIndex).jpeg", ".\(slideIndex).jpg", "_\(idx3).jpeg", "_\(idx4).jpeg", "_\(slideIndex).jpeg"]
 
-        guard let subdirs = try? fm.contentsOfDirectory(atPath: slidesCacheBase) else { return nil }
-
-        let matchedDirs = subdirs.filter { dir in
-            if clean.isEmpty { return false }
-            let normDir = normalizeProjectKey(dir)
-            return normDir == normClean
+        var candidateDirs: [(path: String, mtime: Date)] = []
+        for cacheBase in allCacheBaseDirectories() {
+            let slidesCacheBase = (cacheBase as NSString).appendingPathComponent("keynote_slides")
+            guard fm.fileExists(atPath: slidesCacheBase),
+                  let subdirs = try? fm.contentsOfDirectory(atPath: slidesCacheBase) else {
+                continue
+            }
+            for dir in subdirs {
+                let baseDirName = dir.replacingOccurrences(of: "_offline", with: "")
+                let normDir = normalizeProjectKey(baseDirName)
+                if normDir == normClean {
+                    let fullDir = (slidesCacheBase as NSString).appendingPathComponent(dir)
+                    let mtime = (try? fm.attributesOfItem(atPath: fullDir)[.modificationDate] as? Date) ?? Date.distantPast
+                    candidateDirs.append((path: fullDir, mtime: mtime))
+                }
+            }
         }
 
-        let sortedDirs = matchedDirs.sorted { d1, d2 in
-            let p1 = (slidesCacheBase as NSString).appendingPathComponent(d1)
-            let p2 = (slidesCacheBase as NSString).appendingPathComponent(d2)
-            let m1 = (try? fm.attributesOfItem(atPath: p1)[.modificationDate] as? Date) ?? Date.distantPast
-            let m2 = (try? fm.attributesOfItem(atPath: p2)[.modificationDate] as? Date) ?? Date.distantPast
-            return m1 > m2
-        }
+        let sortedDirs = candidateDirs.sorted { $0.mtime > $1.mtime }
 
-        for dir in sortedDirs {
-            let fullDir = (slidesCacheBase as NSString).appendingPathComponent(dir)
-            guard let files = try? fm.contentsOfDirectory(atPath: fullDir) else { continue }
+        for entry in sortedDirs {
+            guard let files = try? fm.contentsOfDirectory(atPath: entry.path) else { continue }
             for pattern in idxPatterns {
                 if let matchedFile = files.first(where: { $0.contains(pattern) }) {
-                    let fullPath = (fullDir as NSString).appendingPathComponent(matchedFile)
+                    let fullPath = (entry.path as NSString).appendingPathComponent(matchedFile)
                     if fm.fileExists(atPath: fullPath) {
                         return fullPath
                     }
@@ -751,7 +767,7 @@ public final class AppState: ObservableObject {
             log("Finderでファイルを表示しました: \(currentProjectPath)")
         } else {
             // Fallback to project root directory
-            let rootUrl = URL(fileURLWithPath: "/Volumes/ZSSD/GitHub/repository/TohoStudio")
+            let rootUrl = URL(fileURLWithPath: TohoStudioPaths.shared.basePath)
             NSWorkspace.shared.activateFileViewerSelecting([rootUrl])
             log("Finderでプロジェクトフォルダを表示しました")
         }
@@ -763,7 +779,7 @@ public final class AppState: ObservableObject {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd_HHmmss"
         let filename = "Screenshot_\(formatter.string(from: timestamp)).png"
-        let saveDir = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/MaterialStudio/Image"
+        let saveDir = TohoStudioPaths.shared.materialImageDir
         let savePath = "\(saveDir)/\(filename)"
 
         try? FileManager.default.createDirectory(atPath: saveDir, withIntermediateDirectories: true)
@@ -818,7 +834,7 @@ public final class AppState: ObservableObject {
             let formatter = DateFormatter()
             formatter.dateFormat = "yyyyMMdd_HHmmss"
             let filename = "ScreenRecording_\(formatter.string(from: timestamp)).mov"
-            let saveDir = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/MaterialStudio/Movie"
+            let saveDir = TohoStudioPaths.shared.materialMovieDir
             let savePath = "\(saveDir)/\(filename)"
 
             try? FileManager.default.createDirectory(atPath: saveDir, withIntermediateDirectories: true)
@@ -917,7 +933,7 @@ public final class AppState: ObservableObject {
 
         if let cropped = CharacterImageService.shared.cropAndScaleImage(sourceImage: baseImg, cropRectNormalized: normalizedRect, zoomFactor: zoomFactor) {
             let timestamp = Int(Date().timeIntervalSince1970)
-            let cacheDir = "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/character_parts"
+            let cacheDir = TohoStudioPaths.shared.characterPartsCacheDir
             try? FileManager.default.createDirectory(atPath: cacheDir, withIntermediateDirectories: true)
             let cachePath = "\(cacheDir)/crop_\(currentCharacter.name)_\(timestamp).png"
 
@@ -1939,7 +1955,7 @@ public final class AppState: ObservableObject {
     // MARK: - SoundMaker & MovieMaker Unified Project Loading
     public func loadUnifiedProjectForBothMakers(baseName: String, initialModule: SoftwareModule = .soundMaker, saveSyncedFiles: Bool = false) {
         let fm = FileManager.default
-        let resRoot = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource"
+        let resRoot = TohoStudioPaths.shared.writableResourceDirectory()
         let tspmPath = "\(resRoot)/Slide&ScenarioMarker/\(baseName).tspm"
         let tsvmPath = "\(resRoot)/MovieMarker/\(baseName).tsvm"
         let tssmPath = "\(resRoot)/SoundMarker/\(baseName).tssm"
@@ -2082,7 +2098,7 @@ public final class AppState: ObservableObject {
         self.currentProjectName = cleanName
 
         // 同名または類似のスライドファイル (.tspm) があれば素材情報のみ安全に連動補完
-        let slideDir = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Slide&ScenarioMarker"
+        let slideDir = TohoStudioPaths.shared.slideScenarioDir
         let normClean = cleanName.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: "，", with: "")
         var matchedTspmPath: String? = nil
 
@@ -2609,25 +2625,26 @@ public final class AppState: ObservableObject {
         let fm = FileManager.default
         let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         let appSupportGenAudioDir = appSupport.appendingPathComponent("TohoStudio/GeneratedAudio", isDirectory: true).path
-        let resourceGenAudioDir = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/GeneratedAudio"
+        let resourceGenAudioDir = TohoStudioPaths.shared.generatedAudioDir
 
-        let genAudioDirs = [appSupportGenAudioDir, resourceGenAudioDir]
+        let genAudioDirs = [resourceGenAudioDir, appSupportGenAudioDir]
 
-        let bgmDirs = [
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用/音楽/BGM",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用/音楽",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用/音楽/BGM",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用/素材/BGM",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用/音楽"
-        ]
+        let videoDirs = TohoStudioPaths.shared.allVideoAssetDirectories()
+        let bgmDirs = videoDirs.flatMap { dir in
+            [
+                (dir as NSString).appendingPathComponent("音楽/BGM"),
+                (dir as NSString).appendingPathComponent("素材/BGM"),
+                (dir as NSString).appendingPathComponent("音楽")
+            ]
+        }
 
-        let seDirs = [
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用/音楽/効果音",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用/音楽",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用/音楽/効果音",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用/素材/効果音",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用/音楽"
-        ]
+        let seDirs = videoDirs.flatMap { dir in
+            [
+                (dir as NSString).appendingPathComponent("音楽/効果音"),
+                (dir as NSString).appendingPathComponent("素材/効果音"),
+                (dir as NSString).appendingPathComponent("音楽")
+            ]
+        }
 
         let genAudioFiles: [(dir: String, file: String)] = genAudioDirs.flatMap { dir in
             ((try? fm.contentsOfDirectory(atPath: dir)) ?? []).map { (dir, $0) }
@@ -3267,7 +3284,7 @@ public final class AppState: ObservableObject {
         guard !movieScenes.isEmpty else { return }
         let fm = FileManager.default
         let slideMap = Dictionary(uniqueKeysWithValues: slides.map { ($0.slideIndex, $0) })
-        let slidesCacheBase = "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_slides"
+        let slidesCacheBase = TohoStudioPaths.shared.keynoteSlidesCacheDir
 
         let cleanProject = SlideRecognitionService.cleanProjectBaseName(from: currentProjectName)
 

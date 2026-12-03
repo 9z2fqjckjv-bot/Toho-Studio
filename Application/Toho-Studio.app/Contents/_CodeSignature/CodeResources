@@ -14,7 +14,7 @@
 		</data>
 		<key>Resources/Documents/PSDTool.html</key>
 		<data>
-		tBe3x1WVtIYdvm2F8RfzzgzuJkE=
+		0Mh9NAdYOlx1Oas+YhjcQi/3D2U=
 		</data>
 		<key>Resources/Documents/PSDTool_files/3rd.min.css</key>
 		<data>
@@ -54,7 +54,7 @@
 		</data>
 		<key>Resources/Documents/PSDTool_files/js</key>
 		<data>
-		KZ9JsPEnjFxxB6xR0PioveVsC5Q=
+		Ac4jOu8CQuIuh0cSNd9hYBpzqNA=
 		</data>
 		<key>Resources/Documents/PSDTool_files/js(1)</key>
 		<data>
@@ -82,7 +82,7 @@
 		</data>
 		<key>Resources/keynote_extractor.py</key>
 		<data>
-		qHIBWVbOMn4yqGVCSAer25JfLl0=
+		HnBNrIxq7QKw+ntXjraYw6v6+4E=
 		</data>
 		<key>Resources/web_psd/app.js</key>
 		<data>
@@ -109,12 +109,8 @@
 	<dict>
 		<key>MacOS/Toho-Studio</key>
 		<dict>
-			<key>cdhash</key>
-			<data>
-			oXTr6Y0kmlQ526hoDbTH5l2DzeU=
-			</data>
-			<key>requirement</key>
-			<string>cdhash H"a174ebe98d249a5439dba8680db4c7e65d83cde5"</string>
+			<key>symlink</key>
+			<string>TohoStudio</string>
 		</dict>
 		<key>Resources/AppIcon.icns</key>
 		<dict>
@@ -134,7 +130,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			HSqm7e2742iUWcW+Uq078eTKusfar98x/MNUv14q4G0=
+			e78pDrnUoDdxy5L1ayNFPokCVqqCbcvH8JXHa0W8s+U=
 			</data>
 		</dict>
 		<key>Resources/Documents/PSDTool_files/3rd.min.css</key>
@@ -204,7 +200,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			NMQVDPB3AOEM1Rmj3r3KflYbtU7KjzE7Ceh1t5mHdd4=
+			NhEmtFCbapul7RrrOgB0cVQTq69dBwL5dgFbwaXshtc=
 			</data>
 		</dict>
 		<key>Resources/Documents/PSDTool_files/js(1)</key>
@@ -253,7 +249,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			w6qAD2XKh0y+m8o9pnW+mZC5r06JbOaSg3hH593pSik=
+			T1dPEJEtgeqYyUiAK0t7stwIPJHo+kkk11KbiciVGUk=
 			</data>
 		</dict>
 		<key>Resources/web_psd/app.js</key>

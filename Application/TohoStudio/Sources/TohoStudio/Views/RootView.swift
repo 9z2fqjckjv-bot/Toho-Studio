@@ -2,6 +2,7 @@ import SwiftUI
 
 public struct RootView: View {
     @ObservedObject var appState = AppState.shared
+    @ObservedObject var studioPaths = TohoStudioPaths.shared
 
     public init() {}
 
@@ -114,12 +115,18 @@ public struct RootView: View {
         .frame(minWidth: 1024, minHeight: 680)
         .onAppear {
             _ = ResourceIntegrityProtectionService.shared.verifyIntegrity()
+            if appState.hasCompletedTour && !TohoStudioPaths.shared.hasConfiguredBasePath {
+                TohoStudioPaths.shared.requestResourceDownloadPath()
+            }
         }
         .sheet(isPresented: Binding(
             get: { !appState.hasCompletedTour },
             set: { _ in }
         )) {
             AppTourView()
+        }
+        .sheet(isPresented: $studioPaths.isShowingResourcePathPicker) {
+            ResourcePathPickerSheet()
         }
     }
 

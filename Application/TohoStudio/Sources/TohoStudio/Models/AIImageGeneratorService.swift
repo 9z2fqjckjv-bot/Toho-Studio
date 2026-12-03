@@ -900,105 +900,139 @@ public final class AIImageGeneratorService: ObservableObject {
     // MARK: - ローカルプロシージャル演出動画 (MP4) レンダリングフォールバック
     public func createFallbackMP4Video(prompt: String, completion: @escaping (NSImage?, URL?, String) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let outputDir = FileManager.default.temporaryDirectory.appendingPathComponent("TohoAI_Videos", isDirectory: true)
-            try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
-            let fileURL = outputDir.appendingPathComponent("TohoAI_Anim_\(Int(Date().timeIntervalSince1970)).mp4")
-            try? FileManager.default.removeItem(at: fileURL)
+            self.renderFallbackMP4VideoSync(completion: completion)
+        }
+    }
 
-            let width = 512
-            let height = 512
-            let frameCount = 16
-            let fps: Int32 = 8
+    private func renderFallbackMP4VideoSync(completion: @escaping (NSImage?, URL?, String) -> Void) {
+        let outputDir = URL(fileURLWithPath: TohoStudioPaths.shared.aiVideosDir, isDirectory: true)
+        try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+        let fileURL = outputDir.appendingPathComponent("TohoAI_Anim_\(Int(Date().timeIntervalSince1970)).mp4")
+        try? FileManager.default.removeItem(at: fileURL)
 
-            guard let writer = try? AVAssetWriter(outputURL: fileURL, fileType: .mp4) else {
-                completion(nil, nil, "Error")
-                return
+        let width = 512
+        let height = 512
+        let frameCount = 16
+        let fps: Int32 = 8
+
+        guard let writer = try? AVAssetWriter(outputURL: fileURL, fileType: .mp4) else {
+            completion(nil, nil, "Error")
+            return
+        }
+
+        let videoSettings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: width,
+            AVVideoHeightKey: height
+        ]
+        let writerInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+        writerInput.expectsMediaDataInRealTime = false
+
+        let sourceBufferAttributes: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32ARGB),
+            kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height
+        ]
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+            assetWriterInput: writerInput,
+            sourcePixelBufferAttributes: sourceBufferAttributes
+        )
+
+        writer.add(writerInput)
+        writer.startWriting()
+        writer.startSession(atSourceTime: .zero)
+
+        for frameIndex in 0..<frameCount {
+            while !writerInput.isReadyForMoreMediaData {
+                usleep(5000)
             }
 
-            let videoSettings: [String: Any] = [
-                AVVideoCodecKey: AVVideoCodecType.h264,
-                AVVideoWidthKey: width,
-                AVVideoHeightKey: height
-            ]
-            let writerInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
-            writerInput.expectsMediaDataInRealTime = false
+            var pixelBuffer: CVPixelBuffer?
+            let status = CVPixelBufferCreate(
+                kCFAllocatorDefault,
+                width,
+                height,
+                kCVPixelFormatType_32ARGB,
+                sourceBufferAttributes as CFDictionary,
+                &pixelBuffer
+            )
 
-            let sourceBufferAttributes: [String: Any] = [
-                kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32ARGB),
-                kCVPixelBufferWidthKey as String: width,
-                kCVPixelBufferHeightKey as String: height
-            ]
-            let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: writerInput, sourcePixelBufferAttributes: sourceBufferAttributes)
-
-            writer.add(writerInput)
-            writer.startWriting()
-            writer.startSession(atSourceTime: .zero)
-
-            for frameIndex in 0..<frameCount {
-                while !writerInput.isReadyForMoreMediaData {
-                    usleep(5000)
-                }
-
-                var pixelBuffer: CVPixelBuffer?
-                let status = CVPixelBufferCreate(
-                    kCFAllocatorDefault,
-                    width,
-                    height,
-                    kCVPixelFormatType_32ARGB,
-                    sourceBufferAttributes as CFDictionary,
-                    &pixelBuffer
+            if status == kCVReturnSuccess, let buffer = pixelBuffer {
+                CVPixelBufferLockBaseAddress(buffer, [])
+                let data = CVPixelBufferGetBaseAddress(buffer)
+                let rgbColorSpace = CGColorSpaceCreateDeviceRGB()
+                let context = CGContext(
+                    data: data,
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+                    space: rgbColorSpace,
+                    bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
                 )
 
-                if status == kCVReturnSuccess, let buffer = pixelBuffer {
-                    CVPixelBufferLockBaseAddress(buffer, [])
-                    let data = CVPixelBufferGetBaseAddress(buffer)
-                    let rgbColorSpace = CGColorSpaceCreateDeviceRGB()
-                    let context = CGContext(
-                        data: data,
+                if let ctx = context {
+                    drawFallbackVideoFrame(
+                        ctx: ctx,
+                        frameIndex: frameIndex,
+                        frameCount: frameCount,
                         width: width,
-                        height: height,
-                        bitsPerComponent: 8,
-                        bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
-                        space: rgbColorSpace,
-                        bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
+                        height: height
                     )
-
-                    if let ctx = context {
-                        let t = Double(frameIndex) / Double(frameCount)
-                        // 背景グラデーション
-                        ctx.setFillColor(red: 0.08 + 0.05 * sin(t * .pi * 2), green: 0.05 + 0.03 * cos(t * .pi * 2), blue: 0.18 + 0.06 * sin(t * .pi), alpha: 1.0)
-                        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
-
-                        // 魔法陣・弾幕リング
-                        for ring in 0..<4 {
-                            let radius = CGFloat(70.0 + Double(ring) * 40.0 + 10.0 * sin(t * .pi * 2 + Double(ring)))
-                            let alpha = CGFloat(0.35 + 0.2 * cos(t * .pi * 2 + Double(ring)))
-                            ctx.setStrokeColor(red: 0.95, green: 0.4 + CGFloat(ring) * 0.15, blue: 0.8, alpha: alpha)
-                            ctx.setLineWidth(3.0)
-                            ctx.strokeEllipse(in: CGRect(x: CGFloat(width)/2 - radius, y: CGFloat(height)/2 - radius, width: radius * 2, height: radius * 2))
-                        }
-
-                        // 桜吹雪・星屑パーティクル
-                        for p in 0..<20 {
-                            let px = CGFloat((Double(p * 41) + t * 512.0).truncatingRemainder(dividingBy: 512.0))
-                            let py = CGFloat((Double(p * 59) + sin(t * .pi * 2 + Double(p)) * 40.0).truncatingRemainder(dividingBy: 512.0))
-                            let pSize = CGFloat(4.0 + Double(p % 4) * 2.0)
-                            ctx.setFillColor(red: 1.0, green: 0.65 + CGFloat(p % 3) * 0.1, blue: 0.85, alpha: 0.85)
-                            ctx.fillEllipse(in: CGRect(x: px, y: py, width: pSize, height: pSize))
-                        }
-                    }
-
-                    CVPixelBufferUnlockBaseAddress(buffer, [])
-                    let frameTime = CMTime(value: Int64(frameIndex), timescale: fps)
-                    adaptor.append(buffer, withPresentationTime: frameTime)
                 }
-            }
 
-            writerInput.markAsFinished()
-            writer.finishWriting {
-                let thumbnail = Self.generateVideoThumbnail(from: fileURL) ?? NSImage(systemSymbolName: "film.fill", accessibilityDescription: nil) ?? NSImage()
-                completion(thumbnail, fileURL, "東方アニメーション動画エンジン (AnimateDiff互換 MP4)")
+                CVPixelBufferUnlockBaseAddress(buffer, [])
+                let frameTime = CMTime(value: Int64(frameIndex), timescale: fps)
+                adaptor.append(buffer, withPresentationTime: frameTime)
             }
+        }
+
+        writerInput.markAsFinished()
+        writer.finishWriting {
+            let thumbnail = Self.generateVideoThumbnail(from: fileURL)
+                ?? NSImage(systemSymbolName: "film.fill", accessibilityDescription: nil)
+                ?? NSImage()
+            completion(thumbnail, fileURL, "東方アニメーション動画エンジン (AnimateDiff互換 MP4)")
+        }
+    }
+
+    private func drawFallbackVideoFrame(ctx: CGContext, frameIndex: Int, frameCount: Int, width: Int, height: Int) {
+        let t: Double = Double(frameIndex) / Double(frameCount)
+        let twoPiT: Double = t * Double.pi * 2.0
+        let bgRed = CGFloat(0.08 + 0.05 * sin(twoPiT))
+        let bgGreen = CGFloat(0.05 + 0.03 * cos(twoPiT))
+        let bgBlue = CGFloat(0.18 + 0.06 * sin(t * Double.pi))
+
+        // 背景グラデーション
+        ctx.setFillColor(red: bgRed, green: bgGreen, blue: bgBlue, alpha: 1.0)
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+
+        let halfW = CGFloat(width) / 2.0
+        let halfH = CGFloat(height) / 2.0
+
+        // 魔法陣・弾幕リング
+        for ring in 0..<4 {
+            let ringD = Double(ring)
+            let radius = CGFloat(70.0 + ringD * 40.0 + 10.0 * sin(twoPiT + ringD))
+            let alpha = CGFloat(0.35 + 0.2 * cos(twoPiT + ringD))
+            let ringGreen = CGFloat(0.4 + ringD * 0.15)
+            ctx.setStrokeColor(red: 0.95, green: ringGreen, blue: 0.8, alpha: alpha)
+            ctx.setLineWidth(3.0)
+            let rect = CGRect(x: halfW - radius, y: halfH - radius, width: radius * 2.0, height: radius * 2.0)
+            ctx.strokeEllipse(in: rect)
+        }
+
+        // 桜吹雪・星屑パーティクル
+        for p in 0..<20 {
+            let pD = Double(p)
+            let pxVal: Double = (Double(p * 41) + t * 512.0).truncatingRemainder(dividingBy: 512.0)
+            let pyVal: Double = (Double(p * 59) + sin(twoPiT + pD) * 40.0).truncatingRemainder(dividingBy: 512.0)
+            let px = CGFloat(pxVal)
+            let py = CGFloat(pyVal)
+            let pSize = CGFloat(4.0 + Double(p % 4) * 2.0)
+            let pGreen = CGFloat(0.65 + Double(p % 3) * 0.1)
+            ctx.setFillColor(red: 1.0, green: pGreen, blue: 0.85, alpha: 0.85)
+            ctx.fillEllipse(in: CGRect(x: px, y: py, width: pSize, height: pSize))
         }
     }
 

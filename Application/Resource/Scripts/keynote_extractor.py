@@ -31,15 +31,161 @@ try:
 except ImportError:
     HAVE_SNAPPY = False
 
-REPO_ROOT = "/Volumes/ZSSD/GitHub/repository/TohoStudio"
-CACHE_ROOT = os.path.join(REPO_ROOT, ".cache/keynote_extracted")
-CACHE_SLIDES_ROOT = os.path.join(REPO_ROOT, ".cache/keynote_slides")
-CACHE_ANIMATIONS_ROOT = os.path.join(REPO_ROOT, ".cache/keynote_animations")
-VIDEO_DIR = os.path.join(REPO_ROOT, "Documents/動画用") if os.path.exists(os.path.join(REPO_ROOT, "Documents/動画用")) else os.path.join(REPO_ROOT, "動画用")
-VIDEO_DIRS = [
-    os.path.join(REPO_ROOT, "Documents/動画用"),
-    os.path.join(REPO_ROOT, "動画用")
-]
+
+def _snappy_uncompress_pure(src):
+    """
+    Pure-Python Snappy raw block decompressor (RFC/Google Snappy format).
+    Allows Direct Native .key IWA parsing on macOS without python-snappy or Keynote.app.
+    """
+    data = memoryview(src)
+    n = len(data)
+    if n == 0:
+        return b""
+
+    # 1. Read uncompressed length (varint)
+    pos = 0
+    uncompressed_len = 0
+    shift = 0
+    while pos < n:
+        b = data[pos]
+        pos += 1
+        uncompressed_len |= (b & 0x7F) << shift
+        if not (b & 0x80):
+            break
+        shift += 7
+        if shift > 35:
+            raise ValueError("Invalid Snappy varint length")
+
+    if uncompressed_len == 0:
+        return b""
+
+    out = bytearray()
+    out_extend = out.extend
+
+    while pos < n:
+        tag = data[pos]
+        pos += 1
+        tag_type = tag & 0x03
+
+        if tag_type == 0:
+            # Literal
+            length = tag >> 2
+            if length < 60:
+                length += 1
+            else:
+                extra_bytes = length - 59
+                if pos + extra_bytes > n:
+                    raise ValueError("Truncated Snappy literal length")
+                length = int.from_bytes(data[pos:pos + extra_bytes], "little") + 1
+                pos += extra_bytes
+            if pos + length > n:
+                raise ValueError("Truncated Snappy literal payload")
+            out_extend(data[pos:pos + length])
+            pos += length
+        else:
+            if tag_type == 1:
+                # Copy with 1-byte offset
+                if pos >= n:
+                    raise ValueError("Truncated Snappy copy-1 offset")
+                length = ((tag >> 2) & 0x07) + 4
+                offset = ((tag & 0xE0) << 3) | data[pos]
+                pos += 1
+            elif tag_type == 2:
+                # Copy with 2-byte offset
+                if pos + 2 > n:
+                    raise ValueError("Truncated Snappy copy-2 offset")
+                length = (tag >> 2) + 1
+                offset = data[pos] | (data[pos + 1] << 8)
+                pos += 2
+            else:
+                # Copy with 4-byte offset
+                if pos + 4 > n:
+                    raise ValueError("Truncated Snappy copy-4 offset")
+                length = (tag >> 2) + 1
+                offset = int.from_bytes(data[pos:pos + 4], "little")
+                pos += 4
+
+            cur_len = len(out)
+            if offset <= 0 or offset > cur_len:
+                raise ValueError(f"Invalid Snappy copy offset: {offset} (cur_len={cur_len})")
+            start = cur_len - offset
+            if offset >= length:
+                out_extend(out[start:start + length])
+            else:
+                # Overlapping copy (repeat pattern)
+                pattern = bytes(out[start:])
+                reps, rem = divmod(length, len(pattern))
+                if reps:
+                    out_extend(pattern * reps)
+                if rem:
+                    out_extend(pattern[:rem])
+
+    return bytes(out)
+
+
+def _snappy_uncompress(chunk):
+    if HAVE_SNAPPY:
+        return snappy.uncompress(chunk)
+    return _snappy_uncompress_pure(chunk)
+
+
+def _resolve_repo_and_cache_roots():
+    env_base = os.environ.get("TOHOSTUDIO_BASE_PATH", "").strip()
+    env_cache = os.environ.get("TOHOSTUDIO_CACHE_DIR", "").strip()
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    repo_candidates = []
+    if env_base:
+        repo_candidates.append(env_base)
+    repo_candidates.extend([
+        "/Volumes/Data/TohoStudio",
+        os.path.abspath(os.path.join(script_dir, "../../..")),
+        os.path.abspath(os.path.join(script_dir, "../../../..")),
+    ])
+
+    chosen_repo = next((p for p in repo_candidates if os.path.isdir(p)), repo_candidates[0])
+
+    cache_candidates = []
+    if env_cache:
+        cache_candidates.append(env_cache)
+    for rp in repo_candidates:
+        if os.path.isdir(rp):
+            cache_candidates.append(os.path.join(rp, ".cache"))
+    cache_candidates.append(os.path.expanduser("~/Library/Caches/TohoStudio"))
+    cache_candidates.append(os.path.join("/tmp", "TohoStudio_cache"))
+
+    chosen_cache = cache_candidates[-1]
+    for cand in cache_candidates:
+        try:
+            os.makedirs(cand, exist_ok=True)
+            probe = os.path.join(cand, f".probe_{os.getpid()}")
+            with open(probe, "wb") as f:
+                f.write(b"1")
+            os.remove(probe)
+            chosen_cache = cand
+            break
+        except Exception:
+            continue
+
+    video_dirs = []
+    for rp in repo_candidates:
+        for rel in ("Documents/動画用", "New/Application/Documents/参考資料/動画用", "動画用"):
+            vp = os.path.join(rp, rel)
+            if vp not in video_dirs and os.path.isdir(vp):
+                video_dirs.append(vp)
+    if not video_dirs:
+        video_dirs = [
+            os.path.join(chosen_repo, "Documents/動画用"),
+            os.path.join(chosen_repo, "動画用"),
+        ]
+
+    return chosen_repo, chosen_cache, video_dirs
+
+
+REPO_ROOT, _CACHE_BASE, VIDEO_DIRS = _resolve_repo_and_cache_roots()
+CACHE_ROOT = os.path.join(_CACHE_BASE, "keynote_extracted")
+CACHE_SLIDES_ROOT = os.path.join(_CACHE_BASE, "keynote_slides")
+CACHE_ANIMATIONS_ROOT = os.path.join(_CACHE_BASE, "keynote_animations")
+VIDEO_DIR = VIDEO_DIRS[0]
 
 CHAR_MAP = {
     "霊夢": "博麗霊夢",
@@ -213,20 +359,54 @@ def extract_speaker_and_clean_note(raw_text):
 
     return speaker, cleaned_note, raw_note
 
-def get_keynote_app_name():
-    for candidate in ["Keynote Creator Studio", "Keynote"]:
-        if os.path.exists(f"/Applications/{candidate}.app"):
+_KEYNOTE_APP_PATH_CACHE = None
+_KEYNOTE_APP_CHECKED = False
+
+
+def find_keynote_app_path():
+    global _KEYNOTE_APP_PATH_CACHE, _KEYNOTE_APP_CHECKED
+    if _KEYNOTE_APP_CHECKED:
+        return _KEYNOTE_APP_PATH_CACHE
+    _KEYNOTE_APP_CHECKED = True
+
+    for candidate in [
+        "/Applications/Keynote Creator Studio.app",
+        "/Applications/Keynote.app",
+        os.path.expanduser("~/Applications/Keynote Creator Studio.app"),
+        os.path.expanduser("~/Applications/Keynote.app"),
+    ]:
+        if os.path.isdir(candidate):
+            _KEYNOTE_APP_PATH_CACHE = candidate
             return candidate
-    try:
-        out = subprocess.check_output(["mdfind", "kMDItemCFBundleIdentifier == 'com.apple.Keynote'"], text=True).strip()
-        if out:
-            base = os.path.basename(out.splitlines()[0])
-            name = os.path.splitext(base)[0]
-            if name:
-                return name
-    except Exception:
-        pass
-    return "Keynote Creator Studio"
+    if sys.platform == "darwin":
+        try:
+            out = subprocess.check_output(
+                ["mdfind", "kMDItemCFBundleIdentifier == 'com.apple.Keynote'"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=3,
+            ).strip()
+            for line in out.splitlines():
+                p = line.strip()
+                if p and os.path.isdir(p):
+                    _KEYNOTE_APP_PATH_CACHE = p
+                    return p
+        except Exception:
+            pass
+    _KEYNOTE_APP_PATH_CACHE = None
+    return None
+
+
+def is_keynote_installed():
+    return find_keynote_app_path() is not None
+
+
+def get_keynote_app_name():
+    app_path = find_keynote_app_path()
+    if app_path:
+        return os.path.splitext(os.path.basename(app_path))[0]
+    return "Keynote"
+
 
 def natural_sort_key(s):
     return [int(text) if text.isdigit() else text.lower() for text in re.split(r'(\d+)', s)]
@@ -236,9 +416,8 @@ def export_slide_images_if_needed(filepath, expected_count=0, has_transparent_bg
     Keynoteファイルからスライド画面そのもの(高解像度1920x1080 JPEG)を一括エクスポートし、
     スライド順の画像ファイルパスのリストを返す。
     すでにキャッシュが存在し、枚数がexpected_countを満たしていればキャッシュを再利用する。
-    ※Keynoteで「塗りつぶしなし(透明背景)」が設定されたスライドがある場合、JPEG直接出力では白背景に化けて
-      白文字や暗闇演出が消失するため、PNG(RGBA)でエクスポートした上でKeynote標準キャンバス色(#000000 黒)に
-      アルファ合成してから高品質JPEGとして保存する。
+    ※Keynoteアプリが未インストールの環境では AppleScript 呼び出しをスキップし、
+      既存キャッシュ（あれば）を返却する。未生成分は Swift 側のオフラインレンダラーが描画する。
     """
     if not filepath or not os.path.exists(filepath):
         return []
@@ -264,10 +443,35 @@ def export_slide_images_if_needed(filepath, expected_count=0, has_transparent_bg
             if existing and (expected_count <= 0 or len(existing) >= expected_count):
                 return existing
 
+        # Keynoteアプリがインストールされていない環境では AppleScript / open を呼ばずキャッシュ探索へ進む
+        keynote_app = find_keynote_app_path()
+        if not keynote_app:
+            sys.stderr.write("Keynote.app is not installed; skipping Keynote image export (offline renderer will synthesize slide images).\n")
+            best_candidate_dir = None
+            best_mtime = 0
+            norm_slug = re.sub(r'[\(\)（）\s_\-\.]', '', unicodedata.normalize("NFKC", base_name)).lower()
+            if os.path.exists(CACHE_SLIDES_ROOT):
+                for candidate in os.listdir(CACHE_SLIDES_ROOT):
+                    cand_clean = re.sub(r'_[a-f0-9]{8,12}$', '', candidate)
+                    cand_norm = re.sub(r'[\(\)（）\s_\-\.]', '', unicodedata.normalize("NFKC", cand_clean)).lower()
+                    if cand_norm == norm_slug:
+                        cand_dir = os.path.join(CACHE_SLIDES_ROOT, candidate)
+                        if os.path.isdir(cand_dir):
+                            c_mtime = os.path.getmtime(cand_dir)
+                            existing = glob.glob(os.path.join(cand_dir, "*.jpeg")) + glob.glob(os.path.join(cand_dir, "*.jpg"))
+                            if existing and c_mtime > best_mtime:
+                                best_mtime = c_mtime
+                                best_candidate_dir = cand_dir
+            if best_candidate_dir:
+                return sorted(
+                    glob.glob(os.path.join(best_candidate_dir, "*.jpeg")) + glob.glob(os.path.join(best_candidate_dir, "*.jpg")),
+                    key=natural_sort_key
+                )
+            return []
+
         # 2. Keynoteエクスポートの実行（ファイルが更新された、または新規のため最新スライド画像をエクスポート）
         os.makedirs(cache_dir, exist_ok=True)
 
-        keynote_app = "/Applications/Keynote Creator Studio.app" if os.path.exists("/Applications/Keynote Creator Studio.app") else "/Applications/Keynote.app"
         subprocess.run(["open", "-g", "-a", keynote_app], capture_output=True)
         time.sleep(0.5)
 
@@ -455,9 +659,8 @@ def export_slide_animation_videos_if_needed(filepath, slides):
         matched_count = sum(1 for s in target_slides if s.get("animationVideoPath"))
         needed_slides = [s for s in target_slides if not s.get("animationVideoPath")]
 
-        if not needed_slides or len(target_slides) > 20 or len(slides) > 300:
-            # 総集編などスライド総数が膨大な場合やアニメーションスライドが大量にある場合は
-            # Keynote上での全スライド走査によるブロッキングや状態変更を防止して即座に返却
+        if not needed_slides or len(target_slides) > 20 or len(slides) > 300 or not is_keynote_installed():
+            # Keynote未インストール環境や大規模スライドではキャッシュ参照のみ行いブロッキングを防止
             return matched_count
 
         # 少数の未生成スライド（最大3件まで）についてのみ、短いタイムアウト（15秒）で安全にエクスポート試行
@@ -875,8 +1078,8 @@ def clean_image_name(name):
     return unicodedata.normalize("NFC", cname.strip())
 
 def decompress_iwa(data):
-    if not HAVE_SNAPPY:
-        return data
+    if not data:
+        return b""
     res = bytearray()
     pos = 0
     l_data = len(data)
@@ -886,10 +1089,12 @@ def decompress_iwa(data):
         header = struct.unpack("<I", data[pos:pos+4])[0]
         payload_len = (header >> 8) & 0xFFFFFF
         pos += 4
+        if payload_len == 0 or pos + payload_len > l_data:
+            break
         chunk = data[pos:pos+payload_len]
         pos += payload_len
         try:
-            res.extend(snappy.uncompress(chunk))
+            res.extend(_snappy_uncompress(chunk))
         except Exception:
             res.extend(chunk)
     return bytes(res)
@@ -1962,9 +2167,6 @@ def extract_animations_from_decomp(decomp, objects, texts, slide_type, char_name
 
 
 def extract_via_direct_iwa(filepath, project_name):
-    if not HAVE_SNAPPY:
-        return None
-
     is_zip = zipfile.is_zipfile(filepath)
     is_dir = os.path.isdir(filepath)
 
@@ -2790,6 +2992,8 @@ def extract_via_direct_iwa(filepath, project_name):
             z.close()
 
 def extract_via_jxa(filepath):
+    if not is_keynote_installed():
+        return None
     abs_path = os.path.abspath(filepath)
     escaped_path = abs_path.replace("\\", "\\\\").replace("\"", "\\\"")
 
@@ -2939,6 +3143,8 @@ def extract_keynote_slides(filepath):
 
     project_name = os.path.splitext(os.path.basename(filepath))[0]
     extract_embedded_keynote_assets(filepath, project_name)
+    _ASSET_INDEX.clear()
+    _ASSET_INFO.clear()
     build_asset_index()
 
     # Priority 1: Direct Native IWA Parser (Fast, no GUI, zero interruption, ~2s)
@@ -3176,6 +3382,11 @@ def extract_keynote_slides(filepath):
             res["exportedAnimationVideosCount"] = exported_anim_count
     except Exception as e:
         sys.stderr.write(f"Slide images / videos mapping error (non-fatal): {e}\n")
+
+    if isinstance(res, dict):
+        res["keynoteAppAvailable"] = is_keynote_installed()
+        res["cacheBaseDir"] = _CACHE_BASE
+        res["snappyMode"] = "native" if HAVE_SNAPPY else "pure_python"
 
     return res
 

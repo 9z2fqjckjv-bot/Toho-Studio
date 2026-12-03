@@ -28,7 +28,9 @@ public final class NanndemoyaCloudService: ObservableObject {
 
     public let termsURL = "https://docs.google.com/document/d/1ub4_g_pOUCQjDzUXKBBmzWqC6zexBFOltoHFabZo-HU/edit?usp=sharing"
     public let pricingURL = "https://docs.google.com/spreadsheets/d/1V4FQ2rtK3L2-qI5_4HL00IpbIROZ5BsQlTzOTYRoLOg/edit?usp=sharing"
-    public let pricingPDFLocalPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/NanndemoyaCloud利用料金表.pdf"
+    public var pricingPDFLocalPath: String {
+        TohoStudioPaths.shared.nanndemoyaPricingPDFPath
+    }
 
     @Published public var currentAccount: NanndemoyaCloudAccount? = nil
     @Published public var isAuthenticated: Bool = true

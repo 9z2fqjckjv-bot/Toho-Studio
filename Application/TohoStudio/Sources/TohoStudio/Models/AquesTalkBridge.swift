@@ -63,8 +63,26 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
         }
     }
 
+    private func resolveAquesTalkBasePath() -> String {
+        let fm = FileManager.default
+        let appParentDir = Bundle.main.bundleURL.deletingLastPathComponent().path
+        let candidates = [
+            TohoStudioPaths.shared.aquesTalkDir,
+            "\(appParentDir)/AquesTalk",
+            "\(TohoStudioPaths.defaultBasePath)/Application/AquesTalk",
+            "\(fm.currentDirectoryPath)/Application/AquesTalk"
+        ]
+        for path in candidates {
+            var isDir: ObjCBool = false
+            if fm.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue {
+                return path
+            }
+        }
+        return TohoStudioPaths.shared.aquesTalkDir
+    }
+
     public func loadLibraries() {
-        let basePath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/AquesTalk"
+        let basePath = resolveAquesTalkBasePath()
 
         // Preload current voice and all voice types
         for voice in VoiceType.allCases {
@@ -76,7 +94,11 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
             lastLog = "AquesTalk1 dylib loaded successfully (\(currentVoice.rawValue))"
         } else {
             isAquesTalkAvailable = false
+            #if arch(x86_64)
+            lastLog = "AquesTalk1 dylib unavailable on Intel x86_64; using fallback speech synthesis"
+            #else
             lastLog = "AquesTalk1 dylib load fallback"
+            #endif
         }
 
         // Load AqKanji2Koe
@@ -512,7 +534,7 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
         let targetVoice = voice ?? currentVoice
         let phoneticText = convertToVoiceSymbol(text: targetText)
 
-        let basePath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/AquesTalk"
+        let basePath = resolveAquesTalkBasePath()
         let symbols = loadedVoiceSymbols[targetVoice] ?? loadVoiceTypeLibrary(voice: targetVoice, basePath: basePath)
 
         if let sym = symbols {

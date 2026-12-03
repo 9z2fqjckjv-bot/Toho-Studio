@@ -1427,13 +1427,12 @@ public struct MovieMakerView: View {
             .replacingOccurrences(of: ".jpg", with: "")
             .replacingOccurrences(of: ".jpeg", with: "")
 
-        let cacheBases = [
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_extracted",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_slides",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/character_parts",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用"
-        ]
+        var cacheBases: [String] = AppState.allVideoAssetDirectories()
+        for cacheBase in AppState.allCacheBaseDirectories() {
+            cacheBases.append((cacheBase as NSString).appendingPathComponent("keynote_extracted"))
+            cacheBases.append((cacheBase as NSString).appendingPathComponent("keynote_slides"))
+            cacheBases.append((cacheBase as NSString).appendingPathComponent("character_parts"))
+        }
 
         for base in cacheBases {
             let searchDir = (subfolder != nil && base.contains("動画用")) ? (base as NSString).appendingPathComponent(subfolder!) : base

@@ -25,7 +25,7 @@ public struct MaterialStudioView: View {
                 // Security Scanner Button
                 Button(action: {
                     showSecurityScanModal = true
-                    securityService.scanMaterialDirectory(path: "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用") { _ in }
+                    securityService.scanMaterialDirectory(path: TohoStudioPaths.shared.basePath) { _ in }
                 }) {
                     Label("セキュリティ点検", systemImage: "shield.checkerboard")
                 }

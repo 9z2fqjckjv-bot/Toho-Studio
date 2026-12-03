@@ -112,7 +112,7 @@ public struct StatusComparisonModalView: View {
                         .accentColor(.orange)
 
                     HStack {
-                        Text("作業ドライブ (ZSSD) 空き容量:")
+                        Text("作業ドライブ (\(TohoStudioPaths.shared.basePath)) 空き容量:")
                         Spacer()
                         Text("412.5 GB / 500.0 GB").bold().foregroundColor(.purple)
                     }

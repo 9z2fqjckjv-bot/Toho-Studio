@@ -2071,7 +2071,7 @@ public final class ExternalMediaAPIClient {
     private static func saveImageData(_ data: Data, prefix: String) -> (NSImage, URL)? {
         guard let image = NSImage(data: data) else { return nil }
         let cleanPrefix = prefix.replacingOccurrences(of: "/", with: "_")
-        let outputDir = FileManager.default.temporaryDirectory.appendingPathComponent("TohoAI_Images", isDirectory: true)
+        let outputDir = URL(fileURLWithPath: TohoStudioPaths.shared.aiImagesDir, isDirectory: true)
         try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         let fileURL = outputDir.appendingPathComponent("\(cleanPrefix)_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 100...999)).png")
         do {
@@ -2085,7 +2085,7 @@ public final class ExternalMediaAPIClient {
     private static func saveVideoData(_ data: Data, prefix: String) -> (NSImage, URL)? {
         guard data.count > 1000 else { return nil }
         let cleanPrefix = prefix.replacingOccurrences(of: "/", with: "_")
-        let outputDir = FileManager.default.temporaryDirectory.appendingPathComponent("TohoAI_Videos", isDirectory: true)
+        let outputDir = URL(fileURLWithPath: TohoStudioPaths.shared.aiVideosDir, isDirectory: true)
         try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         let fileURL = outputDir.appendingPathComponent("\(cleanPrefix)_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 100...999)).mp4")
         do {
@@ -2102,7 +2102,7 @@ public final class ExternalMediaAPIClient {
     private static func saveAudioData(_ data: Data, prefix: String, ext: String) -> URL? {
         guard data.count > 256 else { return nil }
         let cleanPrefix = prefix.replacingOccurrences(of: "/", with: "_")
-        let outputDir = FileManager.default.temporaryDirectory.appendingPathComponent("TohoAI_Audio", isDirectory: true)
+        let outputDir = URL(fileURLWithPath: TohoStudioPaths.shared.aiAudioDir, isDirectory: true)
         try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         let fileURL = outputDir.appendingPathComponent("\(cleanPrefix)_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 100...999)).\(ext)")
         do {

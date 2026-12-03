@@ -597,19 +597,20 @@ public enum MovieExporter {
 
     private static func resolveSlideImageFallback(sceneIndex: Int) -> String? {
         let fm = FileManager.default
-        let slidesCacheBase = "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_slides"
-        guard fm.fileExists(atPath: slidesCacheBase) else { return nil }
-
         let idx3 = String(format: "%03d", sceneIndex)
         let idxPatterns = [".\(idx3).jpeg", ".\(idx3).jpg", ".\(sceneIndex).jpeg", ".\(sceneIndex).jpg", "_\(idx3).jpeg"]
 
-        if let enumerator = fm.enumerator(atPath: slidesCacheBase) {
-            for case let file as String in enumerator {
-                for pattern in idxPatterns {
-                    if file.contains(pattern) {
-                        let fullPath = (slidesCacheBase as NSString).appendingPathComponent(file)
-                        if fm.fileExists(atPath: fullPath) {
-                            return fullPath
+        for cacheBase in TohoStudioPaths.shared.allCacheBaseDirectories() {
+            let slidesCacheBase = (cacheBase as NSString).appendingPathComponent("keynote_slides")
+            guard fm.fileExists(atPath: slidesCacheBase) else { continue }
+            if let enumerator = fm.enumerator(atPath: slidesCacheBase) {
+                for case let file as String in enumerator {
+                    for pattern in idxPatterns {
+                        if file.contains(pattern) {
+                            let fullPath = (slidesCacheBase as NSString).appendingPathComponent(file)
+                            if fm.fileExists(atPath: fullPath) {
+                                return fullPath
+                            }
                         }
                     }
                 }
@@ -623,15 +624,16 @@ public enum MovieExporter {
         let cleanName = name.replacingOccurrences(of: ".png", with: "")
             .replacingOccurrences(of: ".jpg", with: "")
             .replacingOccurrences(of: ".jpeg", with: "")
-        let searchDirs = [
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用/\(subfolder)",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_extracted",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_slides",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/character_parts",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用/\(subfolder)",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用"
-        ]
+        var searchDirs: [String] = []
+        for assetDir in TohoStudioPaths.shared.allVideoAssetDirectories() {
+            searchDirs.append((assetDir as NSString).appendingPathComponent(subfolder))
+            searchDirs.append(assetDir)
+        }
+        for cacheBase in TohoStudioPaths.shared.allCacheBaseDirectories() {
+            searchDirs.append((cacheBase as NSString).appendingPathComponent("keynote_extracted"))
+            searchDirs.append((cacheBase as NSString).appendingPathComponent("keynote_slides"))
+            searchDirs.append((cacheBase as NSString).appendingPathComponent("character_parts"))
+        }
         let fm = FileManager.default
         for dir in searchDirs where fm.fileExists(atPath: dir) {
             if let files = try? fm.contentsOfDirectory(atPath: dir) {
