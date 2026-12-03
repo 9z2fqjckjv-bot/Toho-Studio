@@ -499,15 +499,29 @@ if [[ "${SKIP_INSTALL}" -eq 0 ]]; then
         run_cmd python3 "${MANIFEST_SCRIPT}" --resource-root "${TARGET_ROOT}/Application/Resource"
     fi
 
-    # 9. Clear quarantine and verify installed app signature & architecture on external HDD
+    # 9. Clear quarantine, verify installed app signatures & architectures, and create direct launcher on external HDD
     if [[ "${DRY_RUN}" -eq 0 ]]; then
         xattr -cr "${TARGET_ROOT}/Application/Toho-Studio.app" || true
         codesign --verify --deep --strict "${TARGET_ROOT}/Application/Toho-Studio.app"
+        if [[ -d "${TARGET_ROOT}/Application/Toho-Studio-Intel.app" ]]; then
+            xattr -cr "${TARGET_ROOT}/Application/Toho-Studio-Intel.app" || true
+            codesign --verify --deep --strict "${TARGET_ROOT}/Application/Toho-Studio-Intel.app"
+        fi
+
+        # Create direct launcher to bypass LaunchServices volume-ownership restrictions (e.g. -10657)
+        cat <<'LAUNCHER_EOF' > "${TARGET_ROOT}/Toho-Studioを起動.command"
+#!/usr/bin/env bash
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+nohup "${SCRIPT_DIR}/Application/Toho-Studio.app/Contents/MacOS/TohoStudio" >/dev/null 2>&1 &
+LAUNCHER_EOF
+        chmod 755 "${TARGET_ROOT}/Toho-Studioを起動.command"
+
         INSTALLED_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${TARGET_ROOT}/Application/Toho-Studio.app/Contents/Info.plist")"
         INSTALLED_ARCHS="$(lipo -archs "${TARGET_ROOT}/Application/Toho-Studio.app/Contents/MacOS/TohoStudio")"
         echo "  Verified installed app version : v${INSTALLED_VER}"
         echo "  Verified installed app archs   : ${INSTALLED_ARCHS}"
         echo "  Installed app bundle           : ${TARGET_ROOT}/Application/Toho-Studio.app"
+        echo "  Direct HDD launcher            : ${TARGET_ROOT}/Toho-Studioを起動.command"
     fi
 else
     log "Step 6 skipped (--skip-install)"

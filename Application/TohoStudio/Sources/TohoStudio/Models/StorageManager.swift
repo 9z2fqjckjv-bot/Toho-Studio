@@ -25,7 +25,24 @@ public final class StorageManager: ObservableObject {
     @Published public var lastIntegrityCheckMessage: String = "整合性確認：すべての編集ファイルデータは正常です。"
     @Published public var lastSavedTime: Date?
 
-    private let localBaseDirectory = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource"
+    private var localBaseDirectory: String {
+        let fm = FileManager.default
+        let appDir = Bundle.main.bundleURL.deletingLastPathComponent().path
+        let candidates = [
+            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource",
+            "/Volumes/HD-SHARE/Toho-Studio/Application/Resource",
+            (appDir as NSString).appendingPathComponent("Resource"),
+            (NSHomeDirectory() as NSString).appendingPathComponent("Documents/Toho-Studio/Resource")
+        ]
+        for path in candidates {
+            if fm.fileExists(atPath: path) && fm.isWritableFile(atPath: path) {
+                return path
+            }
+        }
+        let fallback = (NSHomeDirectory() as NSString).appendingPathComponent("Documents/Toho-Studio/Resource")
+        try? fm.createDirectory(atPath: fallback, withIntermediateDirectories: true)
+        return fallback
+    }
 
     private init() {}
 

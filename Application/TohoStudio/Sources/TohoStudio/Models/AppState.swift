@@ -252,40 +252,113 @@ public final class AppState: ObservableObject {
         return s.lowercased()
     }
 
+    /// 全環境（ZSSD / HD-SHARE / アプリ近傍 / ~/Library/Caches）で利用可能なキャッシュルート候補一覧
+    public static func allCacheBaseDirectories() -> [String] {
+        let appRepoRoot = Bundle.main.bundleURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .path
+        let candidates = [
+            "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache",
+            "/Volumes/HD-SHARE/Toho-Studio/.cache",
+            (appRepoRoot as NSString).appendingPathComponent(".cache"),
+            (NSHomeDirectory() as NSString).appendingPathComponent("Library/Caches/TohoStudio"),
+            "/tmp/TohoStudio_cache"
+        ]
+        var seen = Set<String>()
+        var result: [String] = []
+        for c in candidates where !c.isEmpty && !seen.contains(c) {
+            seen.insert(c)
+            result.append(c)
+        }
+        return result
+    }
+
+    /// 書き込み可能なキャッシュルートディレクトリを自動解決
+    public static func writableCacheBaseDirectory() -> String {
+        let fm = FileManager.default
+        let candidates = allCacheBaseDirectories()
+        for c in candidates {
+            let parent = (c as NSString).deletingLastPathComponent
+            // 外付けボリューム未接続時に /Volumes/ 配下へ空ディレクトリを作らないようチェック
+            if c.hasPrefix("/Volumes/"), !fm.fileExists(atPath: parent) {
+                continue
+            }
+            do {
+                try fm.createDirectory(atPath: c, withIntermediateDirectories: true)
+                let probe = (c as NSString).appendingPathComponent(".write_probe_\(ProcessInfo.processInfo.processIdentifier)")
+                try Data("1".utf8).write(to: URL(fileURLWithPath: probe))
+                try? fm.removeItem(atPath: probe)
+                return c
+            } catch {
+                continue
+            }
+        }
+        let fallback = (NSTemporaryDirectory() as NSString).appendingPathComponent("TohoStudio_cache")
+        try? fm.createDirectory(atPath: fallback, withIntermediateDirectories: true)
+        return fallback
+    }
+
+    /// 全環境で探索対象とする「動画用」素材ディレクトリ候補一覧
+    public static func allVideoAssetDirectories() -> [String] {
+        let appRepoRoot = Bundle.main.bundleURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .path
+        let roots = [
+            "/Volumes/ZSSD/GitHub/repository/TohoStudio",
+            "/Volumes/HD-SHARE/Toho-Studio",
+            appRepoRoot
+        ]
+        var seen = Set<String>()
+        var result: [String] = []
+        for root in roots where !root.isEmpty {
+            for rel in ["Documents/動画用", "New/Application/Documents/参考資料/動画用", "動画用"] {
+                let p = (root as NSString).appendingPathComponent(rel)
+                if !seen.contains(p) {
+                    seen.insert(p)
+                    result.append(p)
+                }
+            }
+        }
+        return result
+    }
+
     /// 指定プロジェクト名およびスライド番号に対応する最新キャッシュ画像パスを更新日時降順で探索
     public static func findLatestSlideImagePath(forProject project: String, slideIndex: Int) -> String? {
         let fm = FileManager.default
-        let slidesCacheBase = "/Volumes/ZSSD/GitHub/repository/TohoStudio/.cache/keynote_slides"
-        guard fm.fileExists(atPath: slidesCacheBase) else { return nil }
-
         let clean = SlideRecognitionService.cleanProjectBaseName(from: project)
+        guard !clean.isEmpty else { return nil }
         let normClean = normalizeProjectKey(clean)
         let idx3 = String(format: "%03d", slideIndex)
         let idx4 = String(format: "%04d", slideIndex)
         let idxPatterns = [".\(idx3).jpeg", ".\(idx3).jpg", ".\(idx4).jpeg", ".\(idx4).jpg", ".\(slideIndex).jpeg", ".\(slideIndex).jpg", "_\(idx3).jpeg", "_\(idx4).jpeg", "_\(slideIndex).jpeg"]
 
-        guard let subdirs = try? fm.contentsOfDirectory(atPath: slidesCacheBase) else { return nil }
-
-        let matchedDirs = subdirs.filter { dir in
-            if clean.isEmpty { return false }
-            let normDir = normalizeProjectKey(dir)
-            return normDir == normClean
+        var candidateDirs: [(path: String, mtime: Date)] = []
+        for cacheBase in allCacheBaseDirectories() {
+            let slidesCacheBase = (cacheBase as NSString).appendingPathComponent("keynote_slides")
+            guard fm.fileExists(atPath: slidesCacheBase),
+                  let subdirs = try? fm.contentsOfDirectory(atPath: slidesCacheBase) else {
+                continue
+            }
+            for dir in subdirs {
+                let baseDirName = dir.replacingOccurrences(of: "_offline", with: "")
+                let normDir = normalizeProjectKey(baseDirName)
+                if normDir == normClean {
+                    let fullDir = (slidesCacheBase as NSString).appendingPathComponent(dir)
+                    let mtime = (try? fm.attributesOfItem(atPath: fullDir)[.modificationDate] as? Date) ?? Date.distantPast
+                    candidateDirs.append((path: fullDir, mtime: mtime))
+                }
+            }
         }
 
-        let sortedDirs = matchedDirs.sorted { d1, d2 in
-            let p1 = (slidesCacheBase as NSString).appendingPathComponent(d1)
-            let p2 = (slidesCacheBase as NSString).appendingPathComponent(d2)
-            let m1 = (try? fm.attributesOfItem(atPath: p1)[.modificationDate] as? Date) ?? Date.distantPast
-            let m2 = (try? fm.attributesOfItem(atPath: p2)[.modificationDate] as? Date) ?? Date.distantPast
-            return m1 > m2
-        }
+        let sortedDirs = candidateDirs.sorted { $0.mtime > $1.mtime }
 
-        for dir in sortedDirs {
-            let fullDir = (slidesCacheBase as NSString).appendingPathComponent(dir)
-            guard let files = try? fm.contentsOfDirectory(atPath: fullDir) else { continue }
+        for entry in sortedDirs {
+            guard let files = try? fm.contentsOfDirectory(atPath: entry.path) else { continue }
             for pattern in idxPatterns {
                 if let matchedFile = files.first(where: { $0.contains(pattern) }) {
-                    let fullPath = (fullDir as NSString).appendingPathComponent(matchedFile)
+                    let fullPath = (entry.path as NSString).appendingPathComponent(matchedFile)
                     if fm.fileExists(atPath: fullPath) {
                         return fullPath
                     }

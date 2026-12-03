@@ -47,34 +47,54 @@ public final class SlideRecognitionService: ObservableObject {
     @Published public var loadedProjectName: String = "交換夫婦（21.22話目）"
 
     private var videoAssetsPath: String {
-        let docPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用"
-        if FileManager.default.fileExists(atPath: docPath) {
-            return docPath
+        let fm = FileManager.default
+        for candidate in AppState.allVideoAssetDirectories() {
+            if fm.fileExists(atPath: candidate) {
+                return candidate
+            }
         }
-        return "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用"
+        return "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用"
     }
     private let programsExtractorScriptPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Slide&ScenarioMarker/Programs/keynote_extractor.py"
     private let primaryExtractorScriptPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Slide&ScenarioMarker/Scripts/keynote_extractor.py"
     private let legacyExtractorScriptPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Scripts/keynote_extractor.py"
 
     private var resolvedExtractorScriptPath: String {
-        if FileManager.default.fileExists(atPath: programsExtractorScriptPath) {
-            return programsExtractorScriptPath
-        }
-        if FileManager.default.fileExists(atPath: primaryExtractorScriptPath) {
-            return primaryExtractorScriptPath
-        }
-        if FileManager.default.fileExists(atPath: legacyExtractorScriptPath) {
-            return legacyExtractorScriptPath
-        }
-        if let bundlePath = Bundle.main.path(forResource: "keynote_extractor", ofType: "py") {
-            return bundlePath
-        }
-        let inBundle = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/keynote_extractor.py").path
-        if FileManager.default.fileExists(atPath: inBundle) {
-            return inBundle
+        let fm = FileManager.default
+        let appDir = Bundle.main.bundleURL.deletingLastPathComponent().path
+        let appRepoRoot = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().path
+
+        let candidates: [String] = [
+            // 1. 実行中アプリバンドル同梱の最新スクリプトを最優先（ZSSD未接続・HD-SHARE環境でも確実に最新版を使用）
+            Bundle.main.path(forResource: "keynote_extractor", ofType: "py") ?? "",
+            Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/keynote_extractor.py").path,
+            // 2. アプリ近傍および外付けHDD（HD-SHARE）の Resource/Scripts
+            (appDir as NSString).appendingPathComponent("Resource/Scripts/keynote_extractor.py"),
+            (appRepoRoot as NSString).appendingPathComponent("Application/Resource/Scripts/keynote_extractor.py"),
+            "/Volumes/HD-SHARE/Toho-Studio/Application/Resource/Scripts/keynote_extractor.py",
+            // 3. 開発環境 (ZSSD)
+            programsExtractorScriptPath,
+            primaryExtractorScriptPath,
+            legacyExtractorScriptPath
+        ]
+        for path in candidates where !path.isEmpty && fm.fileExists(atPath: path) {
+            return path
         }
         return programsExtractorScriptPath
+    }
+
+    private func resolvePython3Executable() -> URL {
+        let fm = FileManager.default
+        let candidates = [
+            "/usr/bin/python3",
+            "/opt/homebrew/bin/python3",
+            "/usr/local/bin/python3",
+            "/Library/Frameworks/Python.framework/Versions/Current/bin/python3"
+        ]
+        for p in candidates where fm.isExecutableFile(atPath: p) {
+            return URL(fileURLWithPath: p)
+        }
+        return URL(fileURLWithPath: "/usr/bin/python3")
     }
 
     private init() {}
@@ -350,8 +370,13 @@ public final class SlideRecognitionService: ObservableObject {
             let slideCount = recognizedSlides.count
 
             let renderedImageCount = recognizedSlides.filter { $0.slideImagePath != nil }.count
+            let offlineImageCount = recognizedSlides.filter { ($0.slideImagePath ?? "").contains("_offline") }.count
             if renderedImageCount > 0 {
-                self.appendLog(&logEntries, slide: 0, step: "スライド画面抽出", status: "SUCCESS", details: "Keynoteスライド画面そのもの(1920x1080)を全\(renderedImageCount)枚完全抽出・レンダリング同期完了")
+                if offlineImageCount > 0 {
+                    self.appendLog(&logEntries, slide: 0, step: "スライド画面生成(オフライン)", status: "SUCCESS", details: "Keynoteアプリ非依存モード：ネイティブIWA直接解析＋オフラインレンダリングで全\(renderedImageCount)枚のスライド画像を生成・表示同期完了")
+                } else {
+                    self.appendLog(&logEntries, slide: 0, step: "スライド画面抽出", status: "SUCCESS", details: "Keynoteスライド画面そのもの(1920x1080)を全\(renderedImageCount)枚完全抽出・レンダリング同期完了")
+                }
             }
 
             var bgMatches = 0
@@ -1089,8 +1114,11 @@ public final class SlideRecognitionService: ObservableObject {
             }
 
             let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+            process.executableURL = resolvePython3Executable()
             process.arguments = [scriptPath, actualKeynotePath, tempOutputURL.path]
+            var env = ProcessInfo.processInfo.environment
+            env["TOHOSTUDIO_CACHE_DIR"] = AppState.writableCacheBaseDirectory()
+            process.environment = env
             let errPipe = Pipe()
             process.standardOutput = FileHandle.nullDevice
             process.standardError = errPipe
@@ -1264,6 +1292,23 @@ public final class SlideRecognitionService: ObservableObject {
                                     items[i].slideImagePath = fresh
                                 }
                             }
+                        }
+
+                        // Keynoteアプリが存在しない環境など、スライド原画が未生成のスライドをオフライン合成レンダリング
+                        let hasMissingSlideImage = items.contains { s in
+                            guard let p = s.slideImagePath, !p.isEmpty else { return true }
+                            return !fileManager.fileExists(atPath: p)
+                        }
+                        if hasMissingSlideImage {
+                            let rendered = KeynoteOfflineSlideRenderer.renderMissingSlideImages(
+                                slides: items,
+                                sourceFilePath: actualKeynotePath,
+                                projectName: cleanBase
+                            )
+                            items = rendered.slides
+                        }
+
+                        for i in 0..<items.count {
                             if let imgPath = items[i].slideImagePath, let sz = AppState.getImagePixelSize(at: imgPath), sz.width > 0, sz.height > 0 {
                                 items[i].slideWidth = sz.width
                                 items[i].slideHeight = sz.height
