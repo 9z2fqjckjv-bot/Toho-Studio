@@ -2,7 +2,7 @@
 
 ![Toho-Studio](https://img.shields.io/badge/Platform-macOS%2013%2B-blue.svg)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange.svg)
-![Version](https://img.shields.io/badge/Version-v2.9.4-green.svg)
+![Version](https://img.shields.io/badge/Version-v2.9.5-green.svg)
 ![License](https://img.shields.io/badge/License-Touhou%20Project%20Guideline-red.svg)
 
 > **Powered By zuyasi & Nanndemoya**
@@ -35,7 +35,8 @@ Toho-Studio は、東方Projectの二次創作活動を総合的に支援する�
 
 4. **スライド＆シナリオメーカー (SlideScenarioMaker)** - *Googleスライド / Keynote 互換*
    - スライド編集と台本シナリオ（発表者ノート連動、セリフ文の後の()書きアニメーション表記UI自動除去・保持）
-   - **高精度スライド認識プログラム (精度99%規格)**: Keynoteスライドからオブジェクト・背景画像・キャラクター（動画用素材フォルダ自動照合）・アニメーション・テロップを7ステップで自動解析・紐付け
+   - **高精度スライド認識プログラム (精度99%規格・Keynote不要オフライン対応)**: Keynoteスライドから背景・立ち絵・オブジェクト・元スライドのアニメーション＆ビルド順・実座標付きテロップを高精度に自動解析・紐付け
+   - **リアルタイム アニメーション＆テロップ表示／再生**: Keynote未導入環境でもトランジション・バウンス・回転・フェード・スライド・ドロップ・タイプライター等をリアルタイム合成再生でき、右インスペクターでアニメーション＆ビルド順の詳細確認・追加・編集が可能
    - スライド3種分離（背景/立ち絵/テロップ）およびシナリオ文節分解
 
 5. **ゲームメーカー (GameMaker)** - *横長ワイド東方RPG / ノベルゲーム制作*
@@ -71,18 +72,21 @@ Toho-Studio は、東方Projectの二次創作活動を総合的に支援する�
 
 ### 統一配置先パス（ZSSD固定パス完全廃止）
 - **標準の統一保存先**: `/Volumes/Data/TohoStudio`（プログラム・リソース・キャッシュ・生成音声・AI生成物・バックアップを一元管理）
-- **保存先指定ポップアップ**: リソースのダウンロード／インストール時（`install_v2.9.4.command` / `scripts/build_and_install_v2.9.4.sh`）およびアプリ内ストアのダウンロード・初回起動時に保存先パスを指定できるポップアップが表示されます（設定画面「ストレージとパフォーマンス」からいつでも変更・散らばった既存データの自動集約が可能）。
+- **保存先指定ポップアップ**: リソースのダウンロード／インストール時（`install_v2.9.5.command` / `scripts/build_and_install_v2.9.5.sh`）およびアプリ内ストアのダウンロード・初回起動時に保存先パスを指定できるポップアップが表示されます（設定画面「ストレージとパフォーマンス」からいつでも変更・散らばった既存データの自動集約が可能）。
+- **v2.9.5 公式リソースページ**: [Documents/v2.9.5_resource_page.html](v2.9.5_resource_page.html) / [GitHub Release v2.9.5](https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v2.9.5)
 
 ### 構成
 - `Application/Toho-Studio.app`: macOS ネイティブアプリケーション（**Universal Binary: Apple Silicon `arm64` + Intel Mac `x86_64` 両対応**）
 - `Application/Toho-Studio-Intel.app`: **Intel Mac (`x86_64`) 専用** macOS ネイティブアプリケーション
-- `Application/TohoStudio/`: Swift Package ソースコード一式
+- `Application/TohoStudio/`: Swift Package ソースコード一式（v2.9.5 最新版）
 - `Application/AquesTalk/`: AquesTalk 音声ライブラリおよび辞書
-- `scripts/build_and_install_v2.9.4.sh` / `install_v2.9.4.command`: macOS向け v2.9.4 保存先指定ポップアップ付きインストーラー＆自動ビルドツール（`x86_64` / `arm64` / `universal` 対応・散在データ自動集約・標準配置先 `/Volumes/Data/TohoStudio`）
-- `DMG&ZIP/v2.9.4-intel.dmg`: **Intel Mac (`x86_64`) 専用** macOS インストーラーイメージ（v2.9.4）
-- `DMG&ZIP/v2.9.4-intel.zip`: **Intel Mac (`x86_64`) 専用** アーカイブ（v2.9.4 サニタイズ済み）
-- `DMG&ZIP/v2.9.4.dmg`: GitHub リリース公開用 macOS インストーラーイメージ（v2.9.4 **Universal Binary** 版：Intel Mac / Apple Silicon 両対応、`/Volumes/Data/TohoStudio` 統一配置＆ZSSD固定パス廃止＆リソースダウンロード時保存先ポップアップ対応、Keynote未インストール環境オフラインスライド認識・描画対応、専用AIメディアプロバイダー刷新＆Colab GPU廃止、Open Commonsデータベース＆ミニアプリストア基盤統合、東方恋愛シミュレーター同梱完全版）
-- `DMG&ZIP/v2.9.4.zip`: GitHub リリース公開用アーカイブ（v2.9.4 **Universal Binary**・AquesTalkライセンスキーを除去したサニタイズ済み完全版）
+- `scripts/build_and_install_v2.9.5.sh` / `install_v2.9.5.command`: macOS向け v2.9.5 保存先指定ポップアップ付きインストーラー＆自動ビルドツール（`x86_64` / `arm64` / `universal` 対応・散在データ自動集約・標準配置先 `/Volumes/Data/TohoStudio`）
+- `Documents/v2.9.5_resource_page.html`: Toho-Studio v2.9.5 リソースページ（ダウンロードリンク・導入コマンド・統一ディレクトリ仕様）
+- `DMG&ZIP/v2.9.5-intel.dmg`: **Intel Mac (`x86_64`) 専用** macOS インストーラーイメージ（v2.9.5）
+- `DMG&ZIP/v2.9.5-intel.zip`: **Intel Mac (`x86_64`) 専用** アーカイブ（v2.9.5 サニタイズ済み）
+- `DMG&ZIP/v2.9.5.dmg`: GitHub リリース公開用 macOS インストーラーイメージ（v2.9.5 **Universal Binary** 版：元スライドのアニメーション＆テロップ完全読み込み・リアルタイム再生、Keynote非搭載オフラインスライド描画、`/Volumes/Data/TohoStudio` 統一配置＆保存先指定ポップアップ、Intel Mac / Apple Silicon 両対応完全版）
+- `DMG&ZIP/v2.9.5.zip`: GitHub リリース公開用アーカイブ（v2.9.5 **Universal Binary**・AquesTalkライセンスキーを除去したサニタイズ済み完全版）
+- `DMG&ZIP/v2.9.4-intel.dmg` / `v2.9.4-intel.zip` / `v2.9.4.dmg` / `v2.9.4.zip`: v2.9.4 配布アーカイブ（`/Volumes/Data/TohoStudio` 統一配置・保存先ポップアップ・Keynote非搭載オフライン対応・Intel/Universal 初回版）
 - `DMG&ZIP/v2.9.3.dmg`: GitHub リリース公開用 macOS インストーラーイメージ（v2.9.3 アップデート版：アプリ起動バイナリ修復・ATSローカル通信対応、TohoAIStudio V3.0 パブリックゲートウェイ＆新料金プラン移行対応、外部API設定・選択モデルの永続化＆定額枠消費分離、仮想LinuxリアルタイムCPU/メモリ監視強化完全版）
 - `DMG&ZIP/v2.9.3.zip`: GitHub リリース公開用アーカイブ（AquesTalkライセンスキーを除去したサニタイズ済み完全版）
 - `DMG&ZIP/v2.9.2.dmg`: GitHub リリース公開用 macOS インストーラーイメージ（v2.9.2 アップデート版：新公式ロゴ・AppIcon.icns全面適用、CharacterStudio高度色調補正＆ネイティブ合成同期、Keynote元画像ファイル名抽出・話者解析最適化、サウンドメーカー音声タイミング解決・プロジェクト同期強化完全版）

@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toho-Studio v2.9.5 公式リソースページ</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --surface: #171d27;
+      --surface-alt: #1f2735;
+      --border: #2b3648;
+      --text: #eef2f7;
+      --muted: #9aa7bd;
+      --accent: #f59e0b;
+      --accent-2: #3b82f6;
+      --ok: #22c55e;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at top right, #1b2436 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+    header {
+      background: linear-gradient(135deg, #1d283a 0%, #151b26 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.35);
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .badge.version { background: rgba(34,197,94,0.18); color: #86efac; }
+    .badge.arch { background: rgba(59,130,246,0.18); color: #93c5fd; }
+    .badge.path { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .badge.keynote { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+    h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: 0.02em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 15px; }
+    h2 {
+      font-size: 20px;
+      margin: 30px 0 14px;
+      padding-left: 12px;
+      border-left: 4px solid var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: #fff;
+    }
+    .card p, .card li {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 6px 0;
+    }
+    .card ul { padding-left: 18px; margin: 8px 0 0; }
+    .dl-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .dl-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .dl-item .title { font-weight: 700; font-size: 15px; }
+    .dl-item .desc { font-size: 13px; color: var(--muted); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--accent-2);
+    }
+    .btn.secondary { background: #334155; }
+    .btn.orange { background: #d97706; }
+    pre {
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      color: #dbeafe;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(255,255,255,0.07);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+    pre code { background: none; padding: 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { background: var(--surface-alt); color: #fff; }
+    td { color: var(--muted); }
+    footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge version">Version v2.9.5</span>
+        <span class="badge arch">Universal Binary (Apple Silicon arm64 + Intel x86_64)</span>
+        <span class="badge keynote">Keynote不要・アニメ＆テロップ完全表示</span>
+        <span class="badge path">統一配置先: /Volumes/Data/TohoStudio</span>
+      </div>
+      <h1>Toho-Studio v2.9.5 リソースページ</h1>
+      <p class="subtitle">東方Project二次創作 統合クリエイティブスイート（macOS 13+）最新ソースコード・アプリ本体・配布リソース一式</p>
+    </header>
+
+    <h2>v2.9.5 の主な新機能・改善点</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. 元スライドのアニメーション＆テロップ完全読み込み・表示</h3>
+        <ul>
+          <li><code>keynote_extractor.py</code> の protobuf 解析を強化し、<code>SlideArchive</code> / <code>BuildChunkArchive</code> / <code>BuildArchive</code> / <code>StorageArchive</code> からのアニメーション・ビルド順・テロップ抽出精度を大幅向上。</li>
+          <li><code>TSWP.ShapeInfoArchive</code> 解析により元スライドのテロップ実座標（<code>telopX/Y/Width/Height</code>）およびテロップ対象アニメーションを正確に取得。</li>
+          <li>新設 <code>SlideLiveAnimationPreviewView</code> により、Keynote未導入環境でもトランジション・バウンス・回転・フェード・スライド・ドロップ・タイプライター等をリアルタイム再生。</li>
+          <li>スライド＆シナリオメーカー上に「テロップ表示」切替トグルと右インスペクター「アニメーション＆ビルド順」詳細管理パネルを追加。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>2. /Volumes/Data/TohoStudio 統一配置 &amp; 保存先ポップアップ</h3>
+        <ul>
+          <li>従来の <code>/Volumes/ZSSD/...</code> およびユーザー固有パス固定を完全廃止し、集中管理サービス <code>TohoStudioPaths</code> へ統一。</li>
+          <li>リソースダウンロード／インストール時（<code>install_v2.9.5.command</code> / <code>build_and_install_v2.9.5.sh</code>）およびアプリ内ストア・初回起動時に保存先を指定できるポップアップを表示。</li>
+          <li>散在していた生成音声・キャッシュ・AI出力・旧外付けHDDデータを安全に自動集約。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>3. Intel Mac &amp; Apple Silicon 両対応 + 7内蔵スイート統合</h3>
+        <ul>
+          <li>Universal Binary 版（<code>Toho-Studio.app</code>）および Intel Mac 専用版（<code>Toho-Studio-Intel.app</code>）を macOS ランナーで実機ビルド・署名検証済み。</li>
+          <li>ムービー / キャラクター / サウンド（AquesTalk）/ スライド＆シナリオ / ゲーム / 素材スタジオ / TohoAIStudio + 東方恋愛シミュレーター同梱。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>配布パッケージ・ダウンロード（GitHub Release v2.9.5）</h2>
+    <div class="dl-list">
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v2.9.5（Universal Binary）</div>
+          <div class="desc">Apple Silicon (M1/M2/M3/M4) および Intel Mac 両対応の標準版（AquesTalkライセンスキー除外サニタイズ済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v2.9.5/v2.9.5.dmg">v2.9.5.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v2.9.5/v2.9.5.zip">v2.9.5.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v2.9.5（Intel Mac 専用 x86_64）</div>
+          <div class="desc">Intel Mac（x86_64）向け軽量スタンドアロン版（ネイティブ署名検証済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn orange" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v2.9.5/v2.9.5-intel.dmg">v2.9.5-intel.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v2.9.5/v2.9.5-intel.zip">v2.9.5-intel.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">最新ソースコード＆リソース一式（GitHub）</div>
+          <div class="desc">SwiftUIソース、Keynote解析スクリプト、素材・ドキュメント、統一インストーラー一式</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v2.9.5">GitHub Release v2.9.5</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio">リポジトリを見る</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>macOS かんたん導入コマンド（保存先指定ポップアップ付き）</h2>
+    <p style="color: var(--muted); font-size: 14px;">以下のコマンドを macOS のターミナルで実行すると、最新の v2.9.5 ソース＆アプリを取得後、保存先パス指定ポップアップ（標準: <code>/Volumes/Data/TohoStudio</code>）が表示され、プログラム・リソース配置と散在データ集約を一括で完了します。</p>
+    <pre><code>rm -rf ~/Toho-Studio-v2.9.5 \
+  &amp;&amp; git clone --depth 1 -b main https://github.com/9z2fqjckjv-bot/Toho-Studio.git ~/Toho-Studio-v2.9.5 \
+  &amp;&amp; cd ~/Toho-Studio-v2.9.5 \
+  &amp;&amp; ./scripts/build_and_install_v2.9.5.sh --skip-build --skip-packages --sync-applications</code></pre>
+
+    <h2>統一ディレクトリ構成（標準: /Volumes/Data/TohoStudio）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>パス</th>
+          <th>格納内容</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>Application/Toho-Studio.app</code></td><td>macOS ネイティブアプリ本体（Universal Binary: arm64 + x86_64）</td></tr>
+        <tr><td><code>Application/Toho-Studio-Intel.app</code></td><td>Intel Mac 専用アプリ本体（x86_64）</td></tr>
+        <tr><td><code>Application/TohoStudio/</code></td><td>最新 Swift Package ソースコード一式（v2.9.5）</td></tr>
+        <tr><td><code>Application/Resource/</code></td><td>全ソフトのプロジェクト（.tspm/.tsvm/.tssm）・GeneratedAudio・TohoAIStudio出力・Backups・Scripts</td></tr>
+        <tr><td><code>Application/AquesTalk/</code></td><td>AquesTalk ゆっくり音声合成ライブラリ・辞書</td></tr>
+        <tr><td><code>.cache/</code></td><td>Keynote抽出素材・オフラインレンダリング済みスライド原画・立ち絵パーツキャッシュ</td></tr>
+        <tr><td><code>DMG&amp;ZIP/</code></td><td>配布パッケージ（v2.9.5.dmg / .zip / -intel.dmg / -intel.zip）</td></tr>
+        <tr><td><code>Documents/</code></td><td>README・v2.9.5 リソースページ・仕様書</td></tr>
+      </tbody>
+    </table>
+
+    <footer>
+      Toho-Studio v2.9.5 — Powered By zuyasi &amp; Nanndemoya ｜ 東方Project 二次創作ガイドライン準拠
+    </footer>
+  </div>
+</body>
+</html>

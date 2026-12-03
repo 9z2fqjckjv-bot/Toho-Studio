@@ -478,7 +478,7 @@ public final class AppState: ObservableObject {
         initializeSampleData()
         initializeVoiceTemplates()
         initializeAchievements()
-        addHistory("アプリケーション起動: Toho-Studio v2.9.4 正常起動")
+        addHistory("アプリケーション起動: Toho-Studio v2.9.5 正常起動")
         saveUndoSnapshot()
     }
 

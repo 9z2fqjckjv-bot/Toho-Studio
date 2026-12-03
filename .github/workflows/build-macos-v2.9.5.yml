@@ -1,0 +1,70 @@
+name: Build Toho-Studio v2.9.5 (Intel x86_64 & Universal)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - release/v2.9.5
+
+jobs:
+  build-macos:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Swift & Xcode toolchain
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          swift --version
+
+      - name: Build Universal (x86_64 + arm64) and Intel Mac (x86_64) apps & packages
+        run: |
+          chmod +x scripts/build_and_install_v2.9.5.sh scripts/generate_integrity_manifest.py
+          ./scripts/build_and_install_v2.9.5.sh \
+            --arch universal \
+            --build-intel-app \
+            --skip-install \
+            --no-prompt
+
+      - name: Verify built architectures, signatures, and sizes
+        run: |
+          echo "=== Toho-Studio.app (Universal) ==="
+          file Application/Toho-Studio.app/Contents/MacOS/TohoStudio
+          lipo -info Application/Toho-Studio.app/Contents/MacOS/TohoStudio
+          codesign --verify --deep --strict --verbose=2 Application/Toho-Studio.app
+
+          echo "=== Toho-Studio-Intel.app (Intel x86_64) ==="
+          file Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio
+          lipo -info Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio
+          codesign --verify --deep --strict --verbose=2 Application/Toho-Studio-Intel.app
+
+          echo "=== Artifact sizes ==="
+          ls -lh \
+            Application/Toho-Studio.app/Contents/MacOS/TohoStudio \
+            Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio \
+            DMG\&ZIP/v2.9.5.zip \
+            DMG\&ZIP/v2.9.5.dmg \
+            DMG\&ZIP/v2.9.5-intel.zip \
+            DMG\&ZIP/v2.9.5-intel.dmg
+
+      - name: Stage macOS build outputs into archive
+        run: |
+          mkdir -p build_outputs
+          ditto -c -k --sequesterRsrc --keepParent Application/Toho-Studio.app build_outputs/Toho-Studio-universal-app.zip
+          ditto -c -k --sequesterRsrc --keepParent Application/Toho-Studio-Intel.app build_outputs/Toho-Studio-Intel-app.zip
+          cp -f DMG\&ZIP/v2.9.5.zip build_outputs/v2.9.5.zip
+          cp -f DMG\&ZIP/v2.9.5.dmg build_outputs/v2.9.5.dmg
+          cp -f DMG\&ZIP/v2.9.5-intel.zip build_outputs/v2.9.5-intel.zip
+          cp -f DMG\&ZIP/v2.9.5-intel.dmg build_outputs/v2.9.5-intel.dmg
+          ls -lh build_outputs/
+
+      - name: Upload macOS Intel & Universal build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tohostudio-v2.9.5-macos-builds
+          path: build_outputs/
+          retention-days: 14

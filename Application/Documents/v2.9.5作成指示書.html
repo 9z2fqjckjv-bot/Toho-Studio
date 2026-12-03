@@ -1,0 +1,27 @@
+<h1>v2.9.5作成指示書</h1>
+<p>作成日：2026年12月3日</p>
+<h2>リソースの範囲</h2>
+<p>/Volumes/Data/TohoStudio/Application（標準統一配置先：/Volumes/Data/TohoStudio ※ダウンロード・インストール時およびアプリ内ポップアップで任意パスへ変更可能）</p>
+<h2>概要</h2>
+<p>現行の <code>Application/</code> 階層構造を維持したまま、これまでの全変更・最新ソースコードを集大成した v2.9.5 リソースおよびリソースページ。スライド＆シナリオメーカーでの元スライドのアニメーション情報・テロップ完全読み込み＆リアルタイム表示・再生、Keynote非搭載オフラインスライド描画、<code>/Volumes/Data/TohoStudio</code> 統一配置＆ZSSD固定パス完全廃止、リソースダウンロード時保存先指定ポップアップ、Intel Mac / Apple Silicon Universal Binary 化をすべて統合。</p>
+<ul>
+    <li>元スライドのアニメーション情報＆テロップ完全読み込み・リアルタイム表示対応：
+        <ul>
+            <li><code>keynote_extractor.py</code> の protobuf ワイヤータイプ解析（<code>wire==1</code> / <code>wire==5</code>）を修正し、<code>SlideArchive</code> / <code>BuildChunkArchive</code> / <code>BuildArchive</code> / <code>StorageArchive</code> からのアニメーション・ビルド順・テロップ取りこぼしを完全解消。</li>
+            <li><code>TSWP.ShapeInfoArchive</code>（<code>mtype=2002</code>）の解析を追加し、元スライドのテロップ枠実座標（<code>telopX</code> / <code>telopY</code> / <code>telopWidth</code> / <code>telopHeight</code>）およびテロップ対象アニメーション（タイプライター・ワイプ等）の正確な対象名解決に対応。</li>
+            <li><code>KeynoteOfflineSlideRenderer.swift</code> でタイトル＋サブタイトル／テロップの同時合成描画に対応。</li>
+            <li>新設 <code>SlideLiveAnimationPreviewView.swift</code> により、Keynoteアプリ未インストール環境や動画未記録スライドでも、元のスライドのトランジション・アニメーション（バウンス・回転・フェードイン/アウト・スライドイン/アウト・ドロップ・ズーム・シェイク・タイプライター等）・ビルド順・テロップをリアルタイム合成再生。</li>
+            <li>新設 <code>SlideAnimationInspectorSection.swift</code> を <code>SlideScenarioMakerView.swift</code> の右インスペクター（スクロール対応）へ統合し、テロップ枠座標表示・キャンバス上テロップ表示トグル・全アニメーション詳細一覧＆追加／削除・ワンクリック再生を実現。</li>
+        </ul>
+    </li>
+    <li>プログラム＆リソースの <code>/Volumes/Data/TohoStudio</code> 統一配置と ZSSD 固定パス完全廃止：集中管理サービス <code>TohoStudioPaths.swift</code> に統一し、生成音声・キャッシュ・AI生成物・ストア素材・バックアップをすべて統一フォルダへ集約。</li>
+    <li>リソースダウンロード時の保存先指定ポップアップ実装：macOSインストーラー（<code>install_v2.9.5.command</code> / <code>scripts/build_and_install_v2.9.5.sh</code>）およびアプリ内（<code>ResourcePathPickerSheet.swift</code>）の双方で保存先指定ポップアップ・<code>UserDefaults</code> 永続化・散在データ自動集約に対応。</li>
+    <li>Intel Mac（<code>x86_64</code>）＋Apple Silicon（<code>arm64</code>）両対応 Universal Binary 版 <code>Application/Toho-Studio.app</code>（<code>v2.9.5.dmg</code> / <code>v2.9.5.zip</code>）および Intel Mac 専用 <code>Application/Toho-Studio-Intel.app</code>（<code>v2.9.5-intel.dmg</code> / <code>v2.9.5-intel.zip</code>）を macOS ランナーで実機ビルド＆署名検証して同梱。</li>
+    <li>v2.9.5 リソースページ（<code>Documents/v2.9.5_resource_page.html</code> および GitHub Release <code>v2.9.5</code>）を作成し、最新ソースコード・配布パッケージ・導入手順を一元公開。</li>
+</ul>
+<p>有料機能、クラウド連携、アカウントログイン機能、全ての有料機能と有料機能の設定画面、ストアは、統一配置先パス配下の以下の画像を表示させて、利用者が使えないようにする。</p>
+<p>"&lt;TohoStudioBase&gt;/Application/機能停止中画面.jpg"（標準: "/Volumes/Data/TohoStudio/Application/機能停止中画面.jpg"）</p>
+<p>有料機能については、このリポジトリ内を分析し、該当する機能や仕様を判断する。</p>
+<p>上記画像パスのお問い合わせはアプリ内ブラウザで次のURLを開く：https://forms.gle/vNofNkf1WugvGNTe8</p>
+<h2>リソースバージョン</h2>
+<p>v2.9.5</p>

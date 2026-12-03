@@ -207,17 +207,19 @@ public enum KeynoteOfflineSlideRenderer {
 
     private static func drawTitleOrSectionOverlay(slide: SlideItem, in rect: CGRect) {
         let heading = slide.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let subText = slide.displayTelop.trimmingCharacters(in: .whitespacesAndNewlines)
+        let subText = (slide.displayTelop.isEmpty ? slide.telop : slide.displayTelop)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !heading.isEmpty || !subText.isEmpty else { return }
 
         let mainText = heading.isEmpty ? subText : heading
-        let fontSize = max(36.0, min(92.0, rect.height * 0.072))
+        let showSub = !heading.isEmpty && !subText.isEmpty && subText != heading
+        let fontSize = max(36.0, min(86.0, rect.height * 0.068))
         let font = japaneseFont(size: fontSize, bold: true)
 
         let para = NSMutableParagraphStyle()
         para.alignment = .center
         para.lineBreakMode = .byWordWrapping
-        para.lineSpacing = fontSize * 0.18
+        para.lineSpacing = fontSize * 0.16
 
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.85)
@@ -233,14 +235,29 @@ public enum KeynoteOfflineSlideRenderer {
             .strokeWidth: NSNumber(value: -2.5)
         ]
 
+        let subFontSize = max(24.0, min(46.0, rect.height * 0.036))
+        let subAttrs: [NSAttributedString.Key: Any] = [
+            .font: japaneseFont(size: subFontSize, bold: false),
+            .foregroundColor: NSColor(calibratedWhite: 0.94, alpha: 0.96),
+            .paragraphStyle: para,
+            .shadow: shadow
+        ]
+
         let textBoxW = rect.width * 0.84
-        let bounding = (mainText as NSString).boundingRect(
-            with: NSSize(width: textBoxW, height: rect.height * 0.55),
+        let mainBounding = (mainText as NSString).boundingRect(
+            with: NSSize(width: textBoxW, height: rect.height * 0.42),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
             attributes: attrs
         )
+        let subBounding = showSub ? (subText as NSString).boundingRect(
+            with: NSSize(width: textBoxW, height: rect.height * 0.28),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: subAttrs
+        ) : .zero
 
-        let bandH = min(rect.height * 0.65, bounding.height + 96.0)
+        let spacing: CGFloat = showSub ? 28.0 : 0.0
+        let totalTextH = mainBounding.height + spacing + subBounding.height
+        let bandH = min(rect.height * 0.78, totalTextH + 96.0)
         let bandRect = CGRect(
             x: rect.width * 0.05,
             y: (rect.height - bandH) * 0.5,
@@ -248,19 +265,30 @@ public enum KeynoteOfflineSlideRenderer {
             height: bandH
         )
         let bgPath = NSBezierPath(roundedRect: bandRect, xRadius: 20, yRadius: 20)
-        NSColor.black.withAlphaComponent(0.55).setFill()
+        NSColor.black.withAlphaComponent(0.58).setFill()
         bgPath.fill()
-        NSColor.white.withAlphaComponent(0.18).setStroke()
+        NSColor.white.withAlphaComponent(0.20).setStroke()
         bgPath.lineWidth = 2.0
         bgPath.stroke()
 
-        let drawRect = CGRect(
+        let startY = bandRect.midY - totalTextH * 0.5
+        let mainDrawRect = CGRect(
             x: (rect.width - textBoxW) * 0.5,
-            y: bandRect.midY - bounding.height * 0.5,
+            y: startY,
             width: textBoxW,
-            height: bounding.height + 12.0
+            height: mainBounding.height + 12.0
         )
-        (mainText as NSString).draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attrs)
+        (mainText as NSString).draw(with: mainDrawRect, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attrs)
+
+        if showSub {
+            let subDrawRect = CGRect(
+                x: (rect.width - textBoxW) * 0.5,
+                y: startY + mainBounding.height + spacing,
+                width: textBoxW,
+                height: subBounding.height + 12.0
+            )
+            (subText as NSString).draw(with: subDrawRect, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: subAttrs)
+        }
     }
 
     private static func drawTelopOverlay(slide: SlideItem, in rect: CGRect) {
@@ -454,7 +482,7 @@ public enum KeynoteOfflineSlideRenderer {
         let attrs = try? fm.attributesOfItem(atPath: sourceFilePath)
         let mtime = (attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0.0
         let size = (attrs?[.size] as? Int64) ?? 0
-        let seed = "offline_v1:\(sourceFilePath):\(mtime):\(size):\(slideCount)"
+        let seed = "offline_v2:\(sourceFilePath):\(mtime):\(size):\(slideCount)"
         let digest = SHA256.hash(data: Data(seed.utf8))
         return digest.prefix(5).map { String(format: "%02x", $0) }.joined()
     }

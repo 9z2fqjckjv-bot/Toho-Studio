@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "${SCRIPT_DIR}"
 
 echo "=================================================================="
-echo "  Toho-Studio v2.9.4 リソースダウンロード＆統一インストーラー"
+echo "  Toho-Studio v2.9.5 リソースダウンロード＆統一インストーラー"
 echo "  標準配置先: /Volumes/Data/TohoStudio（ポップアップで変更可能）"
 echo "=================================================================="
 echo ""
@@ -22,7 +22,7 @@ for arg in "$@"; do
     fi
 done
 
-bash "${SCRIPT_DIR}/scripts/build_and_install_v2.9.4.sh" "${EXTRA_ARGS[@]}" "${PASS_ARGS[@]}"
+bash "${SCRIPT_DIR}/scripts/build_and_install_v2.9.5.sh" "${EXTRA_ARGS[@]}" "${PASS_ARGS[@]}"
 
 echo ""
 read -r -p "完了しました。Enterキーを押してウィンドウを閉じてください..." _

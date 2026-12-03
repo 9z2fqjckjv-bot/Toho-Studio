@@ -678,7 +678,7 @@ public enum MovieExporter {
 
         let ymmpPayload: [String: Any] = [
             "AppName": "Toho-Studio",
-            "Version": "2.9.4",
+            "Version": "2.9.5",
             "ExportDate": ISO8601DateFormatter().string(from: Date()),
             "FPS": fps,
             "TotalFrames": currentFrame,
@@ -708,7 +708,7 @@ public enum MovieExporter {
 
         let container = ProjectExportContainer(
             appName: "TohoStudio",
-            version: "2.9.4",
+            version: "2.9.5",
             format: formatName,
             exportTimestamp: Date(),
             totalScenes: scenes.count,
