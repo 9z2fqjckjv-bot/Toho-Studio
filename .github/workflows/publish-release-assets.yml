@@ -1,0 +1,35 @@
+name: Publish Release Assets to GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag name (e.g. v2.9.5)"
+        required: true
+        default: "v2.9.5"
+
+permissions:
+  contents: write
+
+jobs:
+  upload-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Upload release assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          VER="${TAG#v}"
+          ASSETS=()
+          [[ -f "DMG&ZIP/v${VER}.dmg" ]] && ASSETS+=("DMG&ZIP/v${VER}.dmg#Toho-Studio v${VER} Universal Installer (.dmg)")
+          [[ -f "DMG&ZIP/v${VER}.zip" ]] && ASSETS+=("DMG&ZIP/v${VER}.zip#Toho-Studio v${VER} Universal App Archive (.zip)")
+          [[ -f "DMG&ZIP/v${VER}-intel.dmg" ]] && ASSETS+=("DMG&ZIP/v${VER}-intel.dmg#Toho-Studio v${VER} Intel Mac Installer (.dmg)")
+          [[ -f "DMG&ZIP/v${VER}-intel.zip" ]] && ASSETS+=("DMG&ZIP/v${VER}-intel.zip#Toho-Studio v${VER} Intel Mac App Archive (.zip)")
+          [[ -f "install_v${VER}.command" ]] && ASSETS+=("install_v${VER}.command#macOS Unified Installer Launcher (install_v${VER}.command)")
+          [[ -f "Documents/v${VER}_resource_page.html" ]] && ASSETS+=("Documents/v${VER}_resource_page.html#Toho-Studio v${VER} Resource Page HTML")
+          gh release upload "${TAG}" "${ASSETS[@]}" --clobber
+          gh release view "${TAG}" --json tagName,url,assets
