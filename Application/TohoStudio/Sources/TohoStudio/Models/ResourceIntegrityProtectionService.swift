@@ -25,7 +25,9 @@ public final class ResourceIntegrityProtectionService: ObservableObject {
     /// Authorized Developer Machine Hardware UUID
     public let developerMachineUUID = "3A659115-4453-5944-9084-B0C46DB9040A"
 
-    public let resourceRootPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource"
+    public var resourceRootPath: String {
+        return TohoStudioPaths.shared.resourceDir
+    }
     public var manifestPath: String {
         return "\(resourceRootPath)/Other/Info/Settings/integrity_manifest.json"
     }

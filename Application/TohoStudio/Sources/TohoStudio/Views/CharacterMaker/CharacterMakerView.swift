@@ -2122,7 +2122,7 @@ public struct CharacterMakerView: View {
         appState.loadCharacterPreset(name: "霧雨魔理沙")
         appState.saveUndoSnapshot()
         // 箒パーツがなければ探索して追加
-        let broomPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用/キャラクター/主人公たち/霧雨魔理沙/霧雨魔理沙（バトルっぽい）/箒.png"
+        let broomPath = "\(TohoStudioPaths.shared.basePath)/Documents/動画用/キャラクター/主人公たち/霧雨魔理沙/霧雨魔理沙（バトルっぽい）/箒.png"
         if !appState.currentCharacter.parts.contains(where: { $0.name.contains("箒") }) {
             let broomPart = CharacterPart(
                 name: "箒 (跨りアイテム)",
@@ -2142,7 +2142,7 @@ public struct CharacterMakerView: View {
     private func assembleKoishiEyePose() {
         appState.loadCharacterPreset(name: "古明地こいし")
         appState.saveUndoSnapshot()
-        let eyePath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用/手作り素材/psdtool/古明地姉妹/古明地こいし/帽子目なし目閉じ小口開け頬照り.png"
+        let eyePath = "\(TohoStudioPaths.shared.basePath)/Documents/動画用/手作り素材/psdtool/古明地姉妹/古明地こいし/帽子目なし目閉じ小口開け頬照り.png"
         if !appState.currentCharacter.parts.contains(where: { $0.name.contains("第3の目") }) {
             let eyePart = CharacterPart(
                 name: "第3の目 (開閉差分)",
@@ -2168,7 +2168,7 @@ public struct CharacterMakerView: View {
 
             VStack(spacing: 8) {
                 Button("🧹 箒パーツを追加 (魔理沙用アイテム)") {
-                    let broomPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用/キャラクター/主人公たち/霧雨魔理沙/霧雨魔理沙（バトルっぽい）/箒.png"
+                    let broomPath = "\(TohoStudioPaths.shared.basePath)/Documents/動画用/キャラクター/主人公たち/霧雨魔理沙/霧雨魔理沙（バトルっぽい）/箒.png"
                     let part = CharacterPart(name: "箒パーツ", assetPath: broomPath, offsetX: -20, offsetY: -30, scale: 1.0)
                     appState.currentCharacter.parts.append(part)
                     showAddPartDialog = false
@@ -2176,7 +2176,7 @@ public struct CharacterMakerView: View {
                 .buttonStyle(.bordered)
 
                 Button("🎩 帽子パーツを追加 (魔理沙)") {
-                    let hatPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用/キャラクター/主人公たち/霧雨魔理沙/霧雨魔理沙/霧雨魔理沙/帽子.png"
+                    let hatPath = "\(TohoStudioPaths.shared.basePath)/Documents/動画用/キャラクター/主人公たち/霧雨魔理沙/霧雨魔理沙/霧雨魔理沙/帽子.png"
                     let part = CharacterPart(name: "帽子パーツ", assetPath: hatPath, offsetX: 0, offsetY: 220, scale: 1.0)
                     appState.currentCharacter.parts.append(part)
                     showAddPartDialog = false
@@ -2184,7 +2184,7 @@ public struct CharacterMakerView: View {
                 .buttonStyle(.bordered)
 
                 Button("👁️ 第3の目パーツを追加 (こいし)") {
-                    let eyePath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用/手作り素材/psdtool/古明地姉妹/古明地こいし/帽子目なし目閉じ小口開け頬照り.png"
+                    let eyePath = "\(TohoStudioPaths.shared.basePath)/Documents/動画用/手作り素材/psdtool/古明地姉妹/古明地こいし/帽子目なし目閉じ小口開け頬照り.png"
                     let part = CharacterPart(name: "第3の目パーツ", assetPath: eyePath, offsetX: 90, offsetY: 60, scale: 0.5)
                     appState.currentCharacter.parts.append(part)
                     showAddPartDialog = false

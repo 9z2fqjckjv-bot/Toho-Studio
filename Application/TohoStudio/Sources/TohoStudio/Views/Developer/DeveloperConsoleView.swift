@@ -152,14 +152,16 @@ public struct DeveloperConsoleView: View {
 
             GroupBox(label: Text("公開リソース作成 (AquesTalkライセンスキー自動除外)")) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("仕様書補足事項に則り、安全に公開できるようにAquesTalkのライセンスキーを削除（サニタイズ）した状態で、/Volumes/ZSSD/GitHub/repository/TohoStudio（または /Volumes/HD-SHARE）配下に新配布パッケージ (v2.9.4.dmg / v2.9.4.zip) を書き出します。")
+                    Text("仕様書補足事項に則り、安全に公開できるようにAquesTalkのライセンスキーを削除（サニタイズ）した状態で、指定した保存先（現在: \(TohoStudioPaths.shared.basePath)）配下に新配布パッケージ (v2.9.4.dmg / v2.9.4.zip / v2.9.4-intel.dmg / v2.9.4-intel.zip) を書き出します。")
                         .font(.caption).foregroundColor(.secondary)
 
                     HStack {
                         Button(action: {
-                            appState.log("新バージョン公開リソース (v2.9.4) を生成しました")
+                            TohoStudioPaths.shared.requestResourceDownloadPath { selectedPath in
+                                appState.log("新バージョン公開リソース (v2.9.4) の保存先を \(selectedPath) に設定しました")
+                            }
                         }) {
-                            Label("新バージョンをリソースとして書き出し", systemImage: "shippingbox.fill")
+                            Label("保存先を指定してリソースを書き出し", systemImage: "shippingbox.fill")
                         }
                         .buttonStyle(.borderedProminent)
                     }

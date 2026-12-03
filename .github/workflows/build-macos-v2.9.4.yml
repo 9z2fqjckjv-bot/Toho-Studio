@@ -2,6 +2,9 @@ name: Build Toho-Studio v2.9.4 (Intel x86_64 & Universal)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/intel-mac-support
 
 jobs:
   build-macos:

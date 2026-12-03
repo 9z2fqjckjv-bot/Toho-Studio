@@ -45,9 +45,10 @@ public class PSDToolService: NSObject, ObservableObject {
     }
 
     public static func resolveRepoRoot() -> String {
-        let explicit = "/Volumes/ZSSD/GitHub/repository/TohoStudio"
-        if FileManager.default.fileExists(atPath: explicit) {
-            return explicit
+        for candidate in TohoStudioPaths.shared.allCandidateRoots() {
+            if FileManager.default.fileExists(atPath: candidate) {
+                return candidate
+            }
         }
         var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         for _ in 0..<8 {
@@ -58,7 +59,7 @@ public class PSDToolService: NSObject, ObservableObject {
             }
             dir = dir.deletingLastPathComponent()
         }
-        return explicit
+        return TohoStudioPaths.shared.basePath
     }
 
     // MARK: - リポジトリ内の PSD ファイル探索
@@ -83,12 +84,9 @@ public class PSDToolService: NSObject, ObservableObject {
             ("SinGyoku (女ver)", "SinGyoku", "陰陽玉・神玉", "キャラクター/主人公たち/SinGyoku/SinGyoku/シンギョク（女）.psd")
         ]
 
-        let baseRoots = [
-            "\(repo)/New/Application/Documents/参考資料/動画用",
-            "\(repo)/Documents/動画用",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/参考資料/動画用",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用"
-        ]
+        var baseRoots = TohoStudioPaths.shared.allVideoAssetDirectories()
+        baseRoots.append("\(repo)/New/Application/Documents/参考資料/動画用")
+        baseRoots.append("\(repo)/Documents/動画用")
 
         var found: [PSDToolPreset] = []
         for p in relativePresets {
@@ -138,14 +136,13 @@ public class PSDToolService: NSObject, ObservableObject {
             sourceDir = sourceDir.deletingLastPathComponent()
         }
 
-        // 2. リポジトリの絶対パス
-        let standardRepoPaths = [
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/PSDTool.html",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Documents/PSDTool.html"
-        ]
-        for path in standardRepoPaths {
-            if FileManager.default.fileExists(atPath: path) {
-                return URL(fileURLWithPath: path)
+        // 2. 統一配置先および候補ルート
+        for root in TohoStudioPaths.shared.allCandidateRoots() {
+            for rel in ["Documents/PSDTool.html", "Application/Documents/PSDTool.html"] {
+                let path = (root as NSString).appendingPathComponent(rel)
+                if FileManager.default.fileExists(atPath: path) {
+                    return URL(fileURLWithPath: path)
+                }
             }
         }
 

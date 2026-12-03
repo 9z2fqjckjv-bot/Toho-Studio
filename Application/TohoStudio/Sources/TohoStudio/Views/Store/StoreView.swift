@@ -201,8 +201,10 @@ public struct StoreView: View {
                     .foregroundColor(.secondary)
                 Spacer()
                 Button("入手") {
-                    commons.checkoutAndDownloadItem(item, userID: appState.userName) { _, msg in
-                        actionFeedback = msg
+                    TohoStudioPaths.shared.requestResourceDownloadPath { _ in
+                        commons.checkoutAndDownloadItem(item, userID: appState.userName) { _, msg in
+                            actionFeedback = msg
+                        }
                     }
                 }
                 .buttonStyle(.borderedProminent)

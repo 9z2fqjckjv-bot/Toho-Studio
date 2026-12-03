@@ -379,7 +379,7 @@ public struct AIChatProgramView: View {
             title: "AI生成シナリオ_\(Int(Date().timeIntervalSince1970))",
             type: "シナリオ",
             category: "台本",
-            filePath: "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/TohoAIStudio/Programs/AI_Generated.txt",
+            filePath: "\(TohoStudioPaths.shared.tohoAIStudioDir)/Programs/AI_Generated.txt",
             fileSize: Int64(text.utf8.count),
             createdAt: Date()
         )

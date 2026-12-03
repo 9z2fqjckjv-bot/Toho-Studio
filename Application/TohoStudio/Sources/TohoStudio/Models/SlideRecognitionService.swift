@@ -48,39 +48,35 @@ public final class SlideRecognitionService: ObservableObject {
 
     private var videoAssetsPath: String {
         let fm = FileManager.default
-        for candidate in AppState.allVideoAssetDirectories() {
+        for candidate in TohoStudioPaths.shared.allVideoAssetDirectories() {
             if fm.fileExists(atPath: candidate) {
                 return candidate
             }
         }
-        return "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/動画用"
+        return "\(TohoStudioPaths.shared.basePath)/Documents/動画用"
     }
-    private let programsExtractorScriptPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Slide&ScenarioMarker/Programs/keynote_extractor.py"
-    private let primaryExtractorScriptPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Slide&ScenarioMarker/Scripts/keynote_extractor.py"
-    private let legacyExtractorScriptPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Scripts/keynote_extractor.py"
 
     private var resolvedExtractorScriptPath: String {
         let fm = FileManager.default
         let appDir = Bundle.main.bundleURL.deletingLastPathComponent().path
-        let appRepoRoot = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().path
+        let appRepoRoot = TohoStudioPaths.appNeighborRootDir
+        let base = TohoStudioPaths.shared.basePath
 
         let candidates: [String] = [
-            // 1. 実行中アプリバンドル同梱の最新スクリプトを最優先（ZSSD未接続・HD-SHARE環境でも確実に最新版を使用）
+            // 1. 実行中アプリバンドル同梱の最新スクリプトを最優先
             Bundle.main.path(forResource: "keynote_extractor", ofType: "py") ?? "",
             Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/keynote_extractor.py").path,
-            // 2. アプリ近傍および外付けHDD（HD-SHARE）の Resource/Scripts
+            // 2. 統一配置先（標準: /Volumes/Data/TohoStudio）およびアプリ近傍
+            "\(base)/Application/Resource/Slide&ScenarioMarker/Programs/keynote_extractor.py",
+            "\(base)/Application/Resource/Slide&ScenarioMarker/Scripts/keynote_extractor.py",
+            "\(base)/Application/Resource/Scripts/keynote_extractor.py",
             (appDir as NSString).appendingPathComponent("Resource/Scripts/keynote_extractor.py"),
-            (appRepoRoot as NSString).appendingPathComponent("Application/Resource/Scripts/keynote_extractor.py"),
-            "/Volumes/HD-SHARE/Toho-Studio/Application/Resource/Scripts/keynote_extractor.py",
-            // 3. 開発環境 (ZSSD)
-            programsExtractorScriptPath,
-            primaryExtractorScriptPath,
-            legacyExtractorScriptPath
+            (appRepoRoot as NSString).appendingPathComponent("Application/Resource/Scripts/keynote_extractor.py")
         ]
         for path in candidates where !path.isEmpty && fm.fileExists(atPath: path) {
             return path
         }
-        return programsExtractorScriptPath
+        return "\(base)/Application/Resource/Scripts/keynote_extractor.py"
     }
 
     private func resolvePython3Executable() -> URL {
@@ -169,7 +165,7 @@ public final class SlideRecognitionService: ObservableObject {
             .replacingOccurrences(of: "　", with: "")
 
         var searchDirs = [
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Slide&ScenarioMarker"
+            TohoStudioPaths.shared.slideScenarioDir
         ]
         let parentDir = URL(fileURLWithPath: projectPathOrName).deletingLastPathComponent().path
         if !parentDir.isEmpty && parentDir != "/" && fm.fileExists(atPath: parentDir) {
@@ -215,7 +211,7 @@ public final class SlideRecognitionService: ObservableObject {
 
     /// Returns all available Keynote presentation files located in the repository
     public func getAvailableKeynoteProjects() -> [KeynoteProjectItem] {
-        let slidesBase = "/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/参考資料/Slides"
+        let slidesBase = "\(TohoStudioPaths.shared.basePath)/New/Application/Documents/参考資料/Slides"
         var projects: [KeynoteProjectItem] = []
         var addedPaths = Set<String>()
 
@@ -301,10 +297,7 @@ public final class SlideRecognitionService: ObservableObject {
         )
 
         // Slides ディレクトリ配下の全 Keynote ファイルを動的にスキャンして追加
-        let searchRoots = [
-            slidesBase,
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/Slides"
-        ]
+        let searchRoots = TohoStudioPaths.shared.allSlideReferenceDirectories()
         let fm = FileManager.default
         for root in searchRoots where fm.fileExists(atPath: root) {
             if let enumerator = fm.enumerator(atPath: root) {
@@ -674,8 +667,15 @@ public final class SlideRecognitionService: ObservableObject {
             clips.append(contentsOf: existingBGMs)
         } else {
             // 動画用音楽フォルダから東方アレンジBGMを自動検出
-            let bgmPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/動画用/音楽/BGM/nc252690_少女綺想曲_Capriccio__【東方アレンジ】.mp3"
-            let hasBgmFile = FileManager.default.fileExists(atPath: bgmPath)
+            let bgmFileName = "nc252690_少女綺想曲_Capriccio__【東方アレンジ】.mp3"
+            let bgmCandidates = TohoStudioPaths.shared.allVideoAssetDirectories().flatMap { dir in
+                [
+                    (dir as NSString).appendingPathComponent("音楽/BGM/\(bgmFileName)"),
+                    (dir as NSString).appendingPathComponent("素材/BGM/\(bgmFileName)"),
+                    (dir as NSString).appendingPathComponent("音楽/\(bgmFileName)")
+                ]
+            }
+            let bgmPath = bgmCandidates.first(where: { FileManager.default.fileExists(atPath: $0) })
             clips.append(SoundClip(
                 name: "BGM: 少女綺想曲",
                 type: "BGM",
@@ -685,7 +685,7 @@ public final class SlideRecognitionService: ObservableObject {
                 trackId: "track_bgm",
                 colorHex: "#9B59B6",
                 isLooping: true,
-                audioFilePath: hasBgmFile ? bgmPath : nil
+                audioFilePath: bgmPath
             ))
         }
 
@@ -1016,12 +1016,7 @@ public final class SlideRecognitionService: ObservableObject {
         let cleanBase = SlideRecognitionService.cleanProjectBaseName(from: path)
         let fileName = URL(fileURLWithPath: path).lastPathComponent
 
-        let searchDirs = [
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/参考資料/Slides",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/Slides",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Slide&ScenarioMarker",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Documents/仕様書関連"
-        ]
+        let searchDirs = TohoStudioPaths.shared.allSlideReferenceDirectories()
 
         let normName = fileName.precomposedStringWithCanonicalMapping
         let normBase = cleanBase.precomposedStringWithCanonicalMapping
@@ -1117,7 +1112,8 @@ public final class SlideRecognitionService: ObservableObject {
             process.executableURL = resolvePython3Executable()
             process.arguments = [scriptPath, actualKeynotePath, tempOutputURL.path]
             var env = ProcessInfo.processInfo.environment
-            env["TOHOSTUDIO_CACHE_DIR"] = AppState.writableCacheBaseDirectory()
+            env["TOHOSTUDIO_BASE_PATH"] = TohoStudioPaths.shared.basePath
+            env["TOHOSTUDIO_CACHE_DIR"] = TohoStudioPaths.shared.writableCacheBaseDirectory()
             process.environment = env
             let errPipe = Pipe()
             process.standardOutput = FileHandle.nullDevice

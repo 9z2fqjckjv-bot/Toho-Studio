@@ -11,7 +11,9 @@ public final class CharacterImageService: ObservableObject {
     private let imageCache = NSCache<NSString, NSImage>()
     private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
 
-    private let repoRoot = "/Volumes/ZSSD/GitHub/repository/TohoStudio"
+    private var repoRoot: String {
+        TohoStudioPaths.shared.basePath
+    }
     private var charBaseDir: String {
         let preferred = "\(repoRoot)/New/Application/Documents/参考資料/動画用/キャラクター"
         if FileManager.default.fileExists(atPath: preferred) {
@@ -29,7 +31,7 @@ public final class CharacterImageService: ObservableObject {
     }
 
     private var cachePartsDir: String {
-        let path = "\(repoRoot)/.cache/character_parts"
+        let path = TohoStudioPaths.shared.characterPartsCacheDir
         try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         return path
     }

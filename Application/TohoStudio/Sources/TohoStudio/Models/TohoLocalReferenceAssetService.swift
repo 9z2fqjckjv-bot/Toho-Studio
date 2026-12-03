@@ -4,7 +4,7 @@ import CoreGraphics
 
 /// 東方動画制作用 参考資料アーカイブ素材自動探索＆合成サービス
 /// ユーザーのプロンプトからキャラクターや施設（背景）のキーワードを抽出し、
-/// `/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/参考資料/動画用`
+/// 統一保存先（標準: `/Volumes/Data/TohoStudio/New/Application/Documents/参考資料/動画用`）
 /// などのローカル参考資料フォルダを最優先で探索。
 /// 見つかった場合は高品質な立ち絵・背景・演出効果（汗たらたら等）を合成して生成します。
 public final class TohoLocalReferenceAssetService {
@@ -20,23 +20,20 @@ public final class TohoLocalReferenceAssetService {
         public let description: String
     }
 
-    // 優先探索ディレクトリ候補
-    private let primaryRootPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/参考資料/動画用"
-
     private init() {}
 
     // MARK: - ルートディレクトリ解決
     public func locateReferenceRootDirectory() -> URL? {
         let fm = FileManager.default
-        let candidates: [String] = [
-            primaryRootPath,
+        var candidates: [String] = TohoStudioPaths.shared.allVideoAssetDirectories()
+        candidates.append(contentsOf: [
             fm.currentDirectoryPath + "/New/Application/Documents/参考資料/動画用",
             fm.currentDirectoryPath + "/Documents/参考資料/動画用",
             fm.currentDirectoryPath + "/../../New/Application/Documents/参考資料/動画用",
             Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("New/Application/Documents/参考資料/動画用").path,
             NSHomeDirectory() + "/Documents/参考資料/動画用",
             NSHomeDirectory() + "/New/Application/Documents/参考資料/動画用"
-        ]
+        ])
 
         for path in candidates {
             var isDir: ObjCBool = false

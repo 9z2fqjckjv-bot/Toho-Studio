@@ -26,7 +26,9 @@ public struct GoogleUserProfile: Codable {
 public final class GoogleAuthService: ObservableObject {
     public static let shared = GoogleAuthService()
 
-    public let secretConfigPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/client_secret_2_350116167508-9vgdh4q57udsvu194vdamds13gnsn9q3.apps.googleusercontent.com.json"
+    public var secretConfigPath: String {
+        TohoStudioPaths.shared.googleClientSecretPath
+    }
 
     @Published public var clientConfig: GoogleClientConfig? = nil
     @Published public var isAuthenticated: Bool = false

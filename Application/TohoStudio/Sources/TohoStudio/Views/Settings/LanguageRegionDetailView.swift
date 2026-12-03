@@ -7,7 +7,7 @@ public struct LanguageRegionDetailView: View {
     @State private var selectedRegionOption: RegionOption = .gensokyoMap
 
     // Map image state (仕様書補足事項 527行目)
-    @State private var mapImagePath: String = "/Volumes/ZSSD/GitHub/repository/TohoStudio/幻想郷マップ.jpeg"
+    @State private var mapImagePath: String = TohoStudioPaths.shared.gensokyoMapPath
 
     public enum SubCategory: String, CaseIterable {
         case language = "言語"
@@ -362,7 +362,7 @@ public struct LanguageRegionDetailView: View {
 
                 HStack(spacing: 20) {
                     Button("デフォルトに戻す") {
-                        mapImagePath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/幻想郷マップ.jpeg"
+                        mapImagePath = TohoStudioPaths.shared.gensokyoMapPath
                     }
                     .buttonStyle(.bordered)
 

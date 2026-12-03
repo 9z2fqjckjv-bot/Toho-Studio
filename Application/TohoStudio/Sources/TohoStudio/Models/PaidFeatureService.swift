@@ -27,7 +27,9 @@ public struct PaidFeatureItem: Identifiable, Codable {
 public final class PaidFeatureService: ObservableObject {
     public static let shared = PaidFeatureService()
 
-    public let paidDir = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Other/Info/Settings/Paid"
+    public var paidDir: String {
+        TohoStudioPaths.shared.paidDir
+    }
 
     @Published public var featureItems: [PaidFeatureItem] = []
     @Published public var categories: [String] = []

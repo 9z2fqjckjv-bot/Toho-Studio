@@ -2,12 +2,12 @@ import SwiftUI
 import AppKit
 
 /// 有料機能、クラウド連携、アカウントログイン機能、有料機能設定、ストア等の利用制限時に表示する画面
-/// 指示書: "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/機能停止中画面.jpg"
+/// 指示書: "<TohoStudioBase>/Application/機能停止中画面.jpg"（標準: /Volumes/Data/TohoStudio/Application/機能停止中画面.jpg）
 public struct UnavailableFeatureView: View {
     @ObservedObject var appState = AppState.shared
     public var onBack: (() -> Void)? = nil
 
-    private let imagePath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/機能停止中画面.jpg"
+    private var imagePath: String { TohoStudioPaths.shared.unavailableFeatureImagePath }
     private let contactURL = URL(string: "https://forms.gle/vNofNkf1WugvGNTe8")!
 
     @State private var isHoveringBack: Bool = false

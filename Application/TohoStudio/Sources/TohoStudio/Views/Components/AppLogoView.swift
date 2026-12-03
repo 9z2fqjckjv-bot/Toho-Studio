@@ -5,8 +5,8 @@ public struct AppLogoView: View {
     public let size: CGFloat
     public let cornerRadius: CGFloat
 
-    public static let logoPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/アプリケーションロゴ.png"
-    public static let resourceLogoPath = "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/logo.png"
+    public static var logoPath: String { TohoStudioPaths.shared.officialLogoPath }
+    public static var resourceLogoPath: String { TohoStudioPaths.shared.resourceLogoPath }
 
     public static func loadOfficialLogoImage() -> NSImage? {
         let candidates = [

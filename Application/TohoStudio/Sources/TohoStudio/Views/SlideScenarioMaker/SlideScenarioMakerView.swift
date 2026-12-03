@@ -19,7 +19,7 @@ public struct SlideScenarioMakerView: View {
     @State private var canvasViewMode: CanvasViewMode = .slideOriginal
     @State private var showCanvasOverlay: Bool = true
     @State private var showUnifiedModal: Bool = false
-    @State private var selectedFilePath: String = "/Volumes/ZSSD/GitHub/repository/TohoStudio/交換夫婦/交換夫婦（21.22話目）.key"
+    @State private var selectedFilePath: String = "\(TohoStudioPaths.shared.basePath)/New/Application/Documents/参考資料/Slides/交換夫婦/交換夫婦（21.22話目）.key"
     @State private var syncMovieMaker: Bool = true
     @State private var syncGameMaker: Bool = true
     @State private var syncSoundMaker: Bool = true
@@ -1562,11 +1562,12 @@ public struct SlideScenarioMakerView: View {
     }
 
     private var defaultSlidesDirectoryURL: URL {
-        let slidesDir = "/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/参考資料/Slides"
-        if FileManager.default.fileExists(atPath: slidesDir) {
-            return URL(fileURLWithPath: slidesDir)
+        for dir in TohoStudioPaths.shared.allSlideReferenceDirectories() {
+            if FileManager.default.fileExists(atPath: dir) {
+                return URL(fileURLWithPath: dir)
+            }
         }
-        return URL(fileURLWithPath: "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/Resource/Slide&ScenarioMarker")
+        return URL(fileURLWithPath: TohoStudioPaths.shared.slideScenarioDir)
     }
 
     private func selectFileViaOpenPanel() {

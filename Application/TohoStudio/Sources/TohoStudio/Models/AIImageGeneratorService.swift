@@ -905,7 +905,7 @@ public final class AIImageGeneratorService: ObservableObject {
     }
 
     private func renderFallbackMP4VideoSync(completion: @escaping (NSImage?, URL?, String) -> Void) {
-        let outputDir = FileManager.default.temporaryDirectory.appendingPathComponent("TohoAI_Videos", isDirectory: true)
+        let outputDir = URL(fileURLWithPath: TohoStudioPaths.shared.aiVideosDir, isDirectory: true)
         try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         let fileURL = outputDir.appendingPathComponent("TohoAI_Anim_\(Int(Date().timeIntervalSince1970)).mp4")
         try? FileManager.default.removeItem(at: fileURL)

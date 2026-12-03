@@ -67,9 +67,9 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
         let fm = FileManager.default
         let appParentDir = Bundle.main.bundleURL.deletingLastPathComponent().path
         let candidates = [
+            TohoStudioPaths.shared.aquesTalkDir,
             "\(appParentDir)/AquesTalk",
-            "/Volumes/HD-SHARE/Toho-Studio/Application/AquesTalk",
-            "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/AquesTalk",
+            "\(TohoStudioPaths.defaultBasePath)/Application/AquesTalk",
             "\(fm.currentDirectoryPath)/Application/AquesTalk"
         ]
         for path in candidates {
@@ -78,7 +78,7 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
                 return path
             }
         }
-        return "/Volumes/ZSSD/GitHub/repository/TohoStudio/Application/AquesTalk"
+        return TohoStudioPaths.shared.aquesTalkDir
     }
 
     public func loadLibraries() {
