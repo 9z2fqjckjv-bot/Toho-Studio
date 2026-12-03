@@ -9,7 +9,7 @@ public struct SlideScenarioMakerView: View {
 
     public enum CanvasViewMode: String, CaseIterable, Identifiable {
         case slideOriginal = "スライド原画"
-        case animationVideo = "🎬 アニメ動画"
+        case animationVideo = "🎬 アニメ再生"
         case elementLayers = "レイヤー分解"
         public var id: String { rawValue }
     }
@@ -18,6 +18,7 @@ public struct SlideScenarioMakerView: View {
     @State private var selectedSlideIdx: Int = 0
     @State private var canvasViewMode: CanvasViewMode = .slideOriginal
     @State private var showCanvasOverlay: Bool = true
+    @State private var showTelopOnCanvas: Bool = true
     @State private var showUnifiedModal: Bool = false
     @State private var selectedFilePath: String = "\(TohoStudioPaths.shared.basePath)/New/Application/Documents/参考資料/Slides/交換夫婦/交換夫婦（21.22話目）.key"
     @State private var syncMovieMaker: Bool = true
@@ -374,570 +375,16 @@ public struct SlideScenarioMakerView: View {
             if selectedSlideIdx < appState.slides.count {
                 let slide = appState.slides[selectedSlideIdx]
 
-                // Mode Selector & Status Header Bar
-                HStack(spacing: 12) {
-                    Picker("", selection: $canvasViewMode) {
-                        ForEach(CanvasViewMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 290)
-
-                    if let videoPath = slide.animationVideoPath, FileManager.default.fileExists(atPath: videoPath) {
-                        Button(action: {
-                            canvasViewMode = (canvasViewMode == .animationVideo) ? .slideOriginal : .animationVideo
-                        }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: canvasViewMode == .animationVideo ? "photo" : "play.circle.fill")
-                                Text(canvasViewMode == .animationVideo ? "原画に戻す" : "🎬 アニメ再生")
-                                    .bold()
-                            }
-                            .font(.caption2)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(canvasViewMode == .animationVideo ? Color.blue : Color.orange)
-                            .foregroundColor(.white)
-                            .cornerRadius(4)
-                        }
-                        .buttonStyle(.plain)
-
-                        if canvasViewMode == .animationVideo {
-                            Button(action: {
-                                let cur = canvasViewMode
-                                canvasViewMode = .slideOriginal
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                                    canvasViewMode = cur
-                                }
-                            }) {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "arrow.counterclockwise")
-                                    Text("最初から再生")
-                                        .bold()
-                                }
-                                .font(.caption2)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Color.purple)
-                                .foregroundColor(.white)
-                                .cornerRadius(4)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    if canvasViewMode == .slideOriginal {
-                        Toggle("情報オーバーレイ", isOn: $showCanvasOverlay)
-                            .toggleStyle(.checkbox)
-                            .font(.caption)
-
-                        Spacer()
-
-                        let activeSlideImgPath = currentSlideImagePath(for: slide)
-                        if let sPath = activeSlideImgPath, resolveImage(path: sPath, name: nil, subfolder: nil) != nil {
-                            let isOfflineRendered = sPath.contains("_offline")
-                            HStack(spacing: 4) {
-                                Image(systemName: "photo.badge.checkmark.fill")
-                                    .foregroundColor(.green)
-                                Text(isOfflineRendered
-                                    ? "ネイティブIWA合成表示中 (\(Int(slide.slideWidth))×\(Int(slide.slideHeight)))"
-                                    : "Keynote原画表示中 (\(Int(slide.slideWidth))×\(Int(slide.slideHeight)))")
-                                    .font(.caption)
-                                    .bold()
-                                    .foregroundColor(.green)
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.green.opacity(0.12))
-                            .cornerRadius(4)
-                        } else {
-                            HStack(spacing: 4) {
-                                Image(systemName: "exclamationmark.triangle")
-                                    .foregroundColor(.orange)
-                                Text("レイヤー自動描画中 (原画抽出前)")
-                                    .font(.caption)
-                                    .foregroundColor(.orange)
-                            }
-                        }
-                    } else if canvasViewMode == .animationVideo {
-                        Spacer()
-                        HStack(spacing: 4) {
-                            Image(systemName: "film.fill")
-                                .foregroundColor(.orange)
-                            Text("🎬 Keynoteアニメーション動画再生中")
-                                .font(.caption)
-                                .bold()
-                                .foregroundColor(.orange)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.orange.opacity(0.12))
-                        .cornerRadius(4)
-                    } else {
-                        Spacer()
-                        Text("各要素の個別レイヤー・相対座標プレビューモード")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .padding(.horizontal, 4)
+                canvasHeaderBar(for: slide)
 
                 VStack(spacing: 6) {
-                    // Visual Canvas with exact relative coordinates (aspectRatio maintained)
-                    GeometryReader { geo in
-                        let availW = geo.size.width
-                        let availH = geo.size.height
-                        let origW = max(slide.slideWidth, 1.0)
-                        let origH = max(slide.slideHeight, 1.0)
-                        let targetRatio = origW / origH
-                        let (canvasW, canvasH): (CGFloat, CGFloat) = {
-                            if availW / availH > targetRatio {
-                                let h = max(availH, 40.0)
-                                return (h * targetRatio, h)
-                            } else {
-                                let w = max(availW, 40.0)
-                                return (w, w / targetRatio)
-                            }
-                        }()
-                        let scaleX = canvasW / origW
-                        let scaleY = canvasH / origH
+                    slideCanvasGeometryView(for: slide)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                        VStack(alignment: .center) {
-                            Spacer(minLength: 0)
-                            HStack {
-                                Spacer(minLength: 0)
-                                ZStack(alignment: .topLeading) {
-                                    // 1. Base Canvas Background
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(Color.black)
-                                        .frame(width: canvasW, height: canvasH)
+                    canvasBottomInspectorBar(for: slide)
 
-                            // 2. Main Visual Render
-                            if canvasViewMode == .animationVideo {
-                                if let videoPath = slide.animationVideoPath, FileManager.default.fileExists(atPath: videoPath) {
-                                    // 🌟 アニメーション動画再生 (Keynote Native Recorded Movie) 🌟
-                                    SlideVideoPlayerView(videoPath: videoPath)
-                                        .id(videoPath)
-                                        .frame(width: canvasW, height: canvasH)
-                                        .cornerRadius(8)
-                                } else {
-                                    VStack(spacing: 12) {
-                                        Image(systemName: "video.slash")
-                                            .font(.system(size: 36))
-                                            .foregroundColor(.secondary)
-                                        Text("このスライドにはアニメーション動画がありません")
-                                            .font(.subheadline)
-                                            .foregroundColor(.secondary)
-                                        Text("Keynote内でアニメーション設定があるスライドが自動で動画記録されます。")
-                                            .font(.caption2)
-                                            .foregroundColor(.secondary)
-                                        Button("スライド原画に戻す") {
-                                            canvasViewMode = .slideOriginal
-                                        }
-                                        .buttonStyle(.bordered)
-                                    }
-                                    .frame(width: canvasW, height: canvasH)
-                                    .background(Color.black.opacity(0.85))
-                                }
-                            } else if canvasViewMode == .slideOriginal,
-                               let slidePath = currentSlideImagePath(for: slide),
-                               let slideOriginalImg = resolveImage(path: slidePath, name: nil, subfolder: nil) {
-                                // 🌟 スライド画面そのものの完全レンダリング画像 (Keynote Native) 🌟
-                                ZStack {
-                                    Image(nsImage: slideOriginalImg)
-                                        .resizable()
-                                        .aspectRatio(contentMode: .fit)
-                                        .frame(width: canvasW, height: canvasH)
-                                        .clipped()
-
-                                    // Keynote原画自体にテロップ枠が描画されているためデフォルトでは二重表示を防止し、
-                                    // ムービーメーカー側で明示的に字幕オーバーレイがONにされた場合のみ重ねて表示する
-                                    let shouldOverlayTelop = (selectedSlideIdx < appState.movieScenes.count) ? appState.movieScenes[selectedSlideIdx].shouldRenderTelopOverlay : false
-                                    if shouldOverlayTelop && !slide.telop.isEmpty && slide.slideType != "sectionHeader" {
-                                        VStack {
-                                            Spacer()
-                                            HStack(alignment: .center, spacing: 6) {
-                                                if !slide.characterName.isEmpty && slide.characterName != "ナレーション" {
-                                                    Text("【\(slide.characterName)】")
-                                                        .font(.system(size: max(canvasH * 0.034, 11), weight: .heavy))
-                                                        .foregroundColor(.yellow)
-                                                }
-                                                Text(slide.displayTelop.isEmpty ? slide.telop : slide.displayTelop)
-                                                    .font(.system(size: max(canvasH * 0.040, 12), weight: .medium))
-                                                    .foregroundColor(.white)
-                                                    .lineLimit(2)
-                                                    .multilineTextAlignment(.leading)
-                                                Spacer()
-                                            }
-                                            .padding(.horizontal, 14)
-                                            .padding(.vertical, 8)
-                                            .background(Color.black.opacity(0.85))
-                                            .cornerRadius(6)
-                                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.2), lineWidth: 0.5))
-                                            .padding(.horizontal, 16)
-                                            .padding(.bottom, 12)
-                                        }
-                                        .frame(width: canvasW, height: canvasH)
-                                    }
-                                }
-                            } else {
-                                // --- 要素レイヤー分解表示 (編集プレビュー / フォールバック) ---
-                                // A. Slide Background Image Layer
-                                if slide.backgroundName != "単色背景" && !slide.backgroundName.isEmpty,
-                                   let bgImg = resolveImage(path: slide.backgroundImagePath, name: slide.backgroundName, subfolder: "背景") {
-                                    Image(nsImage: bgImg)
-                                        .resizable()
-                                        .aspectRatio(contentMode: .fill)
-                                        .frame(width: canvasW, height: canvasH)
-                                        .clipped()
-                                } else {
-                                    // Default Gradient Background
-                                    LinearGradient(
-                                        colors: slide.slideType == "sectionHeader" ?
-                                            [Color(red: 0.05, green: 0.1, blue: 0.25), Color(red: 0.02, green: 0.05, blue: 0.15)] :
-                                            [Color(red: 0.08, green: 0.09, blue: 0.13), Color(red: 0.03, green: 0.04, blue: 0.06)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                    .frame(width: canvasW, height: canvasH)
-                                }
-
-                                // B. Other Slide Objects Layer (Props, Effects, Graphics, Pager)
-                                ForEach(slide.objects) { obj in
-                                    let ox = obj.x * scaleX
-                                    let oy = obj.y * scaleY
-                                    let ow = max(obj.width * scaleX, 10.0)
-                                    let oh = max(obj.height * scaleY, 10.0)
-
-                                    Group {
-                                        if let oImg = resolveImage(path: obj.imagePath, name: obj.name, subfolder: nil) {
-                                            Image(nsImage: oImg)
-                                                .resizable()
-                                                .aspectRatio(contentMode: .fit)
-                                        } else {
-                                            RoundedRectangle(cornerRadius: 4)
-                                                .stroke(Color.yellow.opacity(0.6), lineWidth: 1)
-                                                .background(Color.yellow.opacity(0.15))
-                                                .overlay(
-                                                    Text(obj.name)
-                                                        .font(.system(size: 9))
-                                                        .foregroundColor(.white)
-                                                        .lineLimit(1)
-                                                )
-                                        }
-                                    }
-                                    .frame(width: ow, height: oh)
-                                    .position(x: ox + ow / 2, y: oy + oh / 2)
-                                }
-
-                                // C. Character Standing Portrait Layer
-                                let charImg = resolveImage(path: slide.characterImagePath, name: slide.characterName, subfolder: "キャラクター")
-                                let cx = (slide.characterX ?? (origW * 0.6)) * scaleX
-                                let cy = (slide.characterY ?? (origH * 0.05)) * scaleY
-                                let cw = max((slide.characterWidth ?? (origW * 0.35)) * scaleX, 20.0)
-                                let ch = max((slide.characterHeight ?? (origH * 0.9)) * scaleY, 20.0)
-
-                                if let charImage = charImg {
-                                    Image(nsImage: charImage)
-                                        .resizable()
-                                        .aspectRatio(contentMode: .fit)
-                                        .frame(width: cw, height: ch)
-                                        .position(x: cx + cw / 2, y: cy + ch / 2)
-                                        .shadow(color: .black.opacity(0.35), radius: 6, x: 2, y: 3)
-                                } else if !slide.characterName.isEmpty && slide.characterName != "ナレーション" && slide.slideType == "content" && canvasViewMode == .elementLayers {
-                                    VStack(spacing: 4) {
-                                        Image(systemName: "person.crop.rectangle.fill")
-                                            .font(.system(size: min(cw, ch) * 0.35))
-                                            .foregroundColor(.accentColor.opacity(0.85))
-                                        Text(slide.characterName)
-                                            .font(.system(size: 11, weight: .bold))
-                                            .foregroundColor(.white)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(Color.black.opacity(0.65))
-                                            .cornerRadius(4)
-                                    }
-                                    .frame(width: cw, height: ch)
-                                    .position(x: cx + cw / 2, y: cy + ch / 2)
-                                }
-
-                                // D. Section Header Center Text
-                                if slide.slideType == "sectionHeader" {
-                                    VStack {
-                                        Text(slide.title)
-                                            .font(.system(size: max(canvasH * 0.065, 16), weight: .bold))
-                                            .foregroundColor(.white)
-                                            .shadow(color: .blue.opacity(0.8), radius: 8, x: 0, y: 0)
-                                    }
-                                    .frame(width: canvasW, height: canvasH, alignment: .center)
-                                }
-
-                                // E. Accurate Telop Layer (Subtitles / Dialogues)
-                                let tx = (slide.telopX ?? 0.0) * scaleX
-                                let ty = (slide.telopY ?? (origH * 0.79)) * scaleY
-                                let tw = max((slide.telopWidth ?? origW) * scaleX, 50.0)
-                                let th = max((slide.telopHeight ?? (origH * 0.21)) * scaleY, 25.0)
-
-                                if !slide.telop.isEmpty && slide.slideType != "sectionHeader" {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        if !slide.characterName.isEmpty && slide.characterName != "ナレーション" {
-                                            Text("【\(slide.characterName)】")
-                                                .font(.system(size: max(canvasH * 0.035, 10), weight: .heavy))
-                                                .foregroundColor(.yellow)
-                                        }
-                                        Text(slide.displayTelop.isEmpty ? slide.telop : slide.displayTelop)
-                                            .font(.system(size: max(canvasH * 0.042, 11), weight: .medium))
-                                            .foregroundColor(.white)
-                                            .lineSpacing(2)
-                                            .multilineTextAlignment(.leading)
-                                    }
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .frame(width: tw, height: th, alignment: .topLeading)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 6)
-                                            .fill(Color.black.opacity(0.78))
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 6)
-                                                    .stroke(Color.white.opacity(0.2), lineWidth: 0.8)
-                                            )
-                                    )
-                                    .position(x: tx + tw / 2, y: ty + th / 2)
-                                }
-                            }
-
-                            // 3. Information & Metadata Overlay (Top Bar)
-                            if showCanvasOverlay || canvasViewMode == .elementLayers {
-                                HStack {
-                                    Text("#\(slide.slideIndex): \(slide.title)")
-                                        .font(.caption2)
-                                        .bold()
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 3)
-                                        .background(Color.black.opacity(0.75))
-                                        .foregroundColor(.white)
-                                        .cornerRadius(4)
-
-                                    // Slide Type
-                                    Text(slide.slideType == "title" ? "タイトル" : (slide.slideType == "sectionHeader" ? "中扉" : "通常"))
-                                        .font(.caption2)
-                                        .bold()
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 3)
-                                        .background(slide.slideType == "title" ? Color.blue : (slide.slideType == "sectionHeader" ? Color.purple : Color.green))
-                                        .foregroundColor(.white)
-                                        .cornerRadius(4)
-
-                                    if canvasViewMode == .slideOriginal && currentSlideImagePath(for: slide) != nil {
-                                        Text("原画")
-                                            .font(.system(size: 9, weight: .bold))
-                                            .padding(.horizontal, 5)
-                                            .padding(.vertical, 2)
-                                            .background(Color.green)
-                                            .foregroundColor(.white)
-                                            .cornerRadius(3)
-                                    }
-
-                                    Spacer()
-
-                                    HStack(spacing: 4) {
-                                        Text("表示: \(String(format: "%.1f", slide.duration))秒")
-                                            .font(.caption2)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 3)
-                                            .background(Color.black.opacity(0.75))
-                                            .foregroundColor(.white)
-                                            .cornerRadius(4)
-
-                                        if !slide.animations.isEmpty {
-                                            Text("\(slide.animations.count)アニメ")
-                                                .font(.caption2)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 3)
-                                                .background(Color.orange.opacity(0.85))
-                                                .foregroundColor(.white)
-                                                .cornerRadius(4)
-
-                                            if slide.animationVideoPath != nil {
-                                                Button(action: {
-                                                    canvasViewMode = (canvasViewMode == .animationVideo) ? .slideOriginal : .animationVideo
-                                                }) {
-                                                    HStack(spacing: 3) {
-                                                        Image(systemName: canvasViewMode == .animationVideo ? "photo" : "film.fill")
-                                                        Text(canvasViewMode == .animationVideo ? "原画" : "🎬 動画確認")
-                                                            .font(.system(size: 9, weight: .bold))
-                                                    }
-                                                    .padding(.horizontal, 6)
-                                                    .padding(.vertical, 3)
-                                                    .background(canvasViewMode == .animationVideo ? Color.blue : Color.purple)
-                                                    .foregroundColor(.white)
-                                                    .cornerRadius(4)
-                                                }
-                                                .buttonStyle(.plain)
-                                            }
-                                        }
-                                    }
-                                }
-                                .padding(8)
-                                .frame(width: canvasW, alignment: .top)
-                            }
-                        }
-                        .frame(width: canvasW, height: canvasH)
-                        .clipped()
-                        .cornerRadius(8)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(Color.secondary.opacity(0.3), lineWidth: 1)
-                        )
-                        .shadow(color: Color.black.opacity(0.4), radius: 6, x: 0, y: 3)
-                        Spacer(minLength: 0)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .frame(width: availW, height: availH)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                    // Elements & Layout Details Inspector Bar
-                    HStack(spacing: 8) {
-                        Text("スライド \(selectedSlideIdx + 1) / \(appState.slides.count)")
-                            .font(.caption)
-                            .bold()
-
-                        Divider().frame(height: 12)
-
-                        // Duration Inspector
-                        HStack(spacing: 4) {
-                            Text("表示時間:").font(.caption2).foregroundColor(.secondary)
-                            Text("\(String(format: "%.1f", slide.duration))秒")
-                                .font(.caption2)
-                                .bold()
-                                .foregroundColor(.accentColor)
-                        }
-
-                        Divider().frame(height: 12)
-
-                        // Transition Inspector
-                        HStack(spacing: 4) {
-                            Text("トランジション:").font(.caption2).foregroundColor(.secondary)
-                            if slide.transitionEffect != "なし" && !slide.transitionEffect.isEmpty {
-                                HStack(spacing: 3) {
-                                    Image(systemName: "sparkles")
-                                    Text("\(slide.transitionEffect) (\(String(format: "%.1f", slide.transitionDuration))秒, \(slide.transitionTrigger))")
-                                }
-                                .font(.caption2)
-                                .bold()
-                                .foregroundColor(.purple)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1.5)
-                                .background(Color.purple.opacity(0.12))
-                                .cornerRadius(4)
-                            } else {
-                                Text("なし")
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-
-                        Divider().frame(height: 12)
-
-                        // Objects count
-                        if !slide.objects.isEmpty {
-                            HStack(spacing: 4) {
-                                Text("オブジェクト:").font(.caption2).foregroundColor(.secondary)
-                                Text("\(slide.objects.count)件")
-                                    .font(.caption2)
-                                    .bold()
-                            }
-                            Divider().frame(height: 12)
-                        }
-
-                        // Animation count
-                        if !slide.animations.isEmpty {
-                            HStack(spacing: 6) {
-                                HStack(spacing: 4) {
-                                    Text("アニメーション:").font(.caption2).foregroundColor(.secondary)
-                                    Text("\(slide.animations.count)件 (順序: \(slide.buildOrder.count)件)")
-                                        .font(.caption2)
-                                        .bold()
-                                        .foregroundColor(.orange)
-                                }
-
-                                if let vPath = slide.animationVideoPath, FileManager.default.fileExists(atPath: vPath) {
-                                    Button(action: {
-                                        canvasViewMode = (canvasViewMode == .animationVideo) ? .slideOriginal : .animationVideo
-                                    }) {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: canvasViewMode == .animationVideo ? "photo" : "play.fill")
-                                            Text(canvasViewMode == .animationVideo ? "スライド原画に戻す" : "🎬 アニメーション動画を確認")
-                                                .bold()
-                                        }
-                                        .font(.caption2)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 3)
-                                        .background(canvasViewMode == .animationVideo ? Color.blue : Color.orange)
-                                        .foregroundColor(.white)
-                                        .cornerRadius(4)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-
-                        Spacer()
-
-                        Button(action: {
-                            appState.log("スライド #\(slide.slideIndex) を背景・立ち絵・テロップの3種素材に分解して素材スタジオに登録しました")
-                        }) {
-                            Label("3種素材に分割保存", systemImage: "square.split.3x1")
-                                .font(.caption2)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                    }
-                    .padding(.horizontal, 4)
-                    .padding(.top, 4)
-
-                    // アニメーション＆ビルド順の詳細一覧バー
                     if !slide.animations.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(slide.animations) { anim in
-                                    HStack(spacing: 4) {
-                                        Text("#\(anim.order)")
-                                            .font(.system(size: 9, weight: .bold))
-                                            .foregroundColor(.white)
-                                            .padding(.horizontal, 4)
-                                            .background(Color.orange)
-                                            .cornerRadius(2)
-                                        Text("\(anim.targetObjectName):")
-                                            .font(.system(size: 10, weight: .medium))
-                                        Text(anim.effect)
-                                            .font(.system(size: 10, weight: .bold))
-                                            .foregroundColor(.orange)
-                                        Text("(\(String(format: "%.1f", anim.duration))s)")
-                                            .font(.system(size: 9))
-                                            .foregroundColor(.secondary)
-                                        if let b = anim.bounceCount {
-                                            Text("\(b)回バウンス")
-                                                .font(.system(size: 9))
-                                                .foregroundColor(.purple)
-                                        }
-                                        if let r = anim.rotationAngle {
-                                            Text("\(Int(r))°回転")
-                                                .font(.system(size: 9))
-                                                .foregroundColor(.blue)
-                                        }
-                                    }
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 3)
-                                    .background(Color.secondary.opacity(0.12))
-                                    .cornerRadius(4)
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
+                        animationPillsBar(for: slide)
                     }
                 }
             } else {
@@ -955,6 +402,663 @@ public struct SlideScenarioMakerView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+
+    @ViewBuilder
+    private func canvasHeaderBar(for slide: SlideItem) -> some View {
+        let hasRecordedMovie: Bool = {
+            guard let p = slide.animationVideoPath else { return false }
+            return FileManager.default.fileExists(atPath: p)
+        }()
+        let hasAnyAnimationOrTransition: Bool = !slide.animations.isEmpty
+            || (slide.transitionEffect != "なし" && !slide.transitionEffect.isEmpty)
+            || hasRecordedMovie
+
+        HStack(spacing: 12) {
+            Picker("", selection: $canvasViewMode) {
+                ForEach(CanvasViewMode.allCases) { mode in
+                    Text(mode.rawValue).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 290)
+
+            if hasAnyAnimationOrTransition {
+                Button(action: {
+                    canvasViewMode = (canvasViewMode == .animationVideo) ? .slideOriginal : .animationVideo
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: canvasViewMode == .animationVideo ? "photo" : "play.circle.fill")
+                        Text(canvasViewMode == .animationVideo ? "原画に戻す" : "🎬 アニメ再生")
+                            .bold()
+                    }
+                    .font(.caption2)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(canvasViewMode == .animationVideo ? Color.blue : Color.orange)
+                    .foregroundColor(.white)
+                    .cornerRadius(4)
+                }
+                .buttonStyle(.plain)
+
+                if canvasViewMode == .animationVideo {
+                    Button(action: {
+                        let cur = canvasViewMode
+                        canvasViewMode = .slideOriginal
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                            canvasViewMode = cur
+                        }
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.counterclockwise")
+                            Text("最初から再生")
+                                .bold()
+                        }
+                        .font(.caption2)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.purple)
+                        .foregroundColor(.white)
+                        .cornerRadius(4)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if canvasViewMode == .slideOriginal {
+                Toggle("情報オーバーレイ", isOn: $showCanvasOverlay)
+                    .toggleStyle(.checkbox)
+                    .font(.caption)
+
+                Toggle("テロップ表示", isOn: $showTelopOnCanvas)
+                    .toggleStyle(.checkbox)
+                    .font(.caption)
+
+                Spacer()
+
+                let activeSlideImgPath = currentSlideImagePath(for: slide)
+                if let sPath = activeSlideImgPath, resolveImage(path: sPath, name: nil, subfolder: nil) != nil {
+                    let isOfflineRendered = sPath.contains("_offline")
+                    HStack(spacing: 4) {
+                        Image(systemName: "photo.badge.checkmark.fill")
+                            .foregroundColor(.green)
+                        Text(isOfflineRendered
+                            ? "ネイティブIWA合成表示中 (\(Int(slide.slideWidth))×\(Int(slide.slideHeight)))"
+                            : "Keynote原画表示中 (\(Int(slide.slideWidth))×\(Int(slide.slideHeight)))")
+                            .font(.caption)
+                            .bold()
+                            .foregroundColor(.green)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.green.opacity(0.12))
+                    .cornerRadius(4)
+                } else {
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .foregroundColor(.orange)
+                        Text("レイヤー自動描画中 (原画抽出前)")
+                            .font(.caption)
+                            .foregroundColor(.orange)
+                    }
+                }
+            } else if canvasViewMode == .animationVideo {
+                Spacer()
+                HStack(spacing: 4) {
+                    Image(systemName: hasRecordedMovie ? "film.fill" : "sparkles.tv")
+                        .foregroundColor(.orange)
+                    Text(hasRecordedMovie ? "🎬 Keynoteアニメーション動画再生中" : "✨ リアルタイム アニメーション＆テロップ再生中")
+                        .font(.caption)
+                        .bold()
+                        .foregroundColor(.orange)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.orange.opacity(0.12))
+                .cornerRadius(4)
+            } else {
+                Spacer()
+                Text("各要素の個別レイヤー・相対座標プレビューモード")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func slideCanvasGeometryView(for slide: SlideItem) -> some View {
+        GeometryReader { geo in
+            let availW = geo.size.width
+            let availH = geo.size.height
+            let origW = CGFloat(max(slide.slideWidth, 1.0))
+            let origH = CGFloat(max(slide.slideHeight, 1.0))
+            let targetRatio = origW / origH
+            let (canvasW, canvasH): (CGFloat, CGFloat) = {
+                if availW / max(availH, 1.0) > targetRatio {
+                    let h = max(availH, 40.0)
+                    return (h * targetRatio, h)
+                } else {
+                    let w = max(availW, 40.0)
+                    return (w, w / targetRatio)
+                }
+            }()
+            let scaleX = canvasW / origW
+            let scaleY = canvasH / origH
+
+            VStack(alignment: .center) {
+                Spacer(minLength: 0)
+                HStack {
+                    Spacer(minLength: 0)
+                    ZStack(alignment: .topLeading) {
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color.black)
+                            .frame(width: canvasW, height: canvasH)
+
+                        slideMainVisualLayer(
+                            slide: slide,
+                            origW: origW,
+                            origH: origH,
+                            canvasW: canvasW,
+                            canvasH: canvasH,
+                            scaleX: scaleX,
+                            scaleY: scaleY
+                        )
+
+                        if showCanvasOverlay || canvasViewMode == .elementLayers {
+                            slideCanvasTopOverlay(slide: slide, canvasW: canvasW)
+                        }
+                    }
+                    .frame(width: canvasW, height: canvasH)
+                    .clipped()
+                    .cornerRadius(8)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color.secondary.opacity(0.3), lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.4), radius: 6, x: 0, y: 3)
+                    Spacer(minLength: 0)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(width: availW, height: availH)
+        }
+    }
+
+    @ViewBuilder
+    private func slideMainVisualLayer(
+        slide: SlideItem,
+        origW: CGFloat,
+        origH: CGFloat,
+        canvasW: CGFloat,
+        canvasH: CGFloat,
+        scaleX: CGFloat,
+        scaleY: CGFloat
+    ) -> some View {
+        if canvasViewMode == .animationVideo {
+            if let videoPath = slide.animationVideoPath, FileManager.default.fileExists(atPath: videoPath) {
+                SlideVideoPlayerView(videoPath: videoPath)
+                    .id(videoPath)
+                    .frame(width: canvasW, height: canvasH)
+                    .cornerRadius(8)
+            } else {
+                SlideLiveAnimationPreviewView(
+                    slide: slide,
+                    canvasW: canvasW,
+                    canvasH: canvasH,
+                    resolveImage: { p, n, sub in
+                        resolveImage(path: p, name: n, subfolder: sub)
+                    }
+                )
+                .id(slide.id)
+                .frame(width: canvasW, height: canvasH)
+                .cornerRadius(8)
+            }
+        } else if canvasViewMode == .slideOriginal,
+                  let slidePath = currentSlideImagePath(for: slide),
+                  let slideOriginalImg = resolveImage(path: slidePath, name: nil, subfolder: nil) {
+            slideOriginalWithTelopView(
+                slide: slide,
+                slideOriginalImg: slideOriginalImg,
+                origW: origW,
+                origH: origH,
+                canvasW: canvasW,
+                canvasH: canvasH,
+                scaleX: scaleX,
+                scaleY: scaleY
+            )
+        } else {
+            slideElementLayersView(
+                slide: slide,
+                origW: origW,
+                origH: origH,
+                canvasW: canvasW,
+                canvasH: canvasH,
+                scaleX: scaleX,
+                scaleY: scaleY
+            )
+        }
+    }
+
+    private func slideOriginalWithTelopView(
+        slide: SlideItem,
+        slideOriginalImg: NSImage,
+        origW: CGFloat,
+        origH: CGFloat,
+        canvasW: CGFloat,
+        canvasH: CGFloat,
+        scaleX: CGFloat,
+        scaleY: CGFloat
+    ) -> some View {
+        let explicitMovieTelop = (selectedSlideIdx < appState.movieScenes.count)
+            ? appState.movieScenes[selectedSlideIdx].shouldRenderTelopOverlay
+            : false
+        let telopText = (slide.displayTelop.isEmpty ? slide.telop : slide.displayTelop)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let rawX = CGFloat(slide.telopX ?? 0.0) * scaleX
+        let rawY = CGFloat(slide.telopY ?? Double(origH * 0.79)) * scaleY
+        let rawW = max(CGFloat(slide.telopWidth ?? Double(origW)) * scaleX, 60.0)
+        let rawH = max(CGFloat(slide.telopHeight ?? Double(origH * 0.21)) * scaleY, 28.0)
+
+        let boxW = min(rawW, max(canvasW - 12.0, 40.0))
+        let boxH = min(rawH, max(canvasH * 0.34, 28.0))
+        let halfW = boxW * 0.5
+        let halfH = boxH * 0.5
+        let posX = min(max(rawX + halfW, halfW + 6.0), max(halfW + 6.0, canvasW - halfW - 6.0))
+        let posY = min(max(rawY + halfH, halfH + 6.0), max(halfH + 6.0, canvasH - halfH - 6.0))
+
+        return ZStack(alignment: .topLeading) {
+            Image(nsImage: slideOriginalImg)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: canvasW, height: canvasH)
+                .clipped()
+
+            if (showTelopOnCanvas || explicitMovieTelop) && !telopText.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    if !slide.characterName.isEmpty && slide.characterName != "ナレーション" && slide.slideType == "content" {
+                        Text("【\(slide.characterName)】")
+                            .font(.system(size: max(canvasH * 0.032, 10), weight: .heavy))
+                            .foregroundColor(.yellow)
+                    }
+                    Text(telopText)
+                        .font(.system(size: max(canvasH * 0.038, 11), weight: .medium))
+                        .foregroundColor(.white)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .frame(width: boxW, height: boxH, alignment: .topLeading)
+                .background(Color.black.opacity(0.82))
+                .cornerRadius(6)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.24), lineWidth: 0.8))
+                .position(x: posX, y: posY)
+            }
+        }
+        .frame(width: canvasW, height: canvasH)
+    }
+
+    @ViewBuilder
+    private func slideElementLayersView(
+        slide: SlideItem,
+        origW: CGFloat,
+        origH: CGFloat,
+        canvasW: CGFloat,
+        canvasH: CGFloat,
+        scaleX: CGFloat,
+        scaleY: CGFloat
+    ) -> some View {
+        // A. Slide Background Image Layer
+        if slide.backgroundName != "単色背景" && !slide.backgroundName.isEmpty,
+           let bgImg = resolveImage(path: slide.backgroundImagePath, name: slide.backgroundName, subfolder: "背景") {
+            Image(nsImage: bgImg)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: canvasW, height: canvasH)
+                .clipped()
+        } else {
+            LinearGradient(
+                colors: slide.slideType == "sectionHeader"
+                    ? [Color(red: 0.05, green: 0.1, blue: 0.25), Color(red: 0.02, green: 0.05, blue: 0.15)]
+                    : [Color(red: 0.08, green: 0.09, blue: 0.13), Color(red: 0.03, green: 0.04, blue: 0.06)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .frame(width: canvasW, height: canvasH)
+        }
+
+        // B. Other Slide Objects Layer
+        ForEach(slide.objects) { obj in
+            let ox = CGFloat(obj.x) * scaleX
+            let oy = CGFloat(obj.y) * scaleY
+            let ow = max(CGFloat(obj.width) * scaleX, 10.0)
+            let oh = max(CGFloat(obj.height) * scaleY, 10.0)
+
+            Group {
+                if let oImg = resolveImage(path: obj.imagePath, name: obj.name, subfolder: nil) {
+                    Image(nsImage: oImg)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                } else {
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(Color.yellow.opacity(0.6), lineWidth: 1)
+                        .background(Color.yellow.opacity(0.15))
+                        .overlay(
+                            Text(obj.name)
+                                .font(.system(size: 9))
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                        )
+                }
+            }
+            .frame(width: ow, height: oh)
+            .position(x: ox + ow * 0.5, y: oy + oh * 0.5)
+        }
+
+        // C. Character Standing Portrait Layer
+        let charImg = resolveImage(path: slide.characterImagePath, name: slide.characterName, subfolder: "キャラクター")
+        let cx = CGFloat(slide.characterX ?? Double(origW * 0.6)) * scaleX
+        let cy = CGFloat(slide.characterY ?? Double(origH * 0.05)) * scaleY
+        let cw = max(CGFloat(slide.characterWidth ?? Double(origW * 0.35)) * scaleX, 20.0)
+        let ch = max(CGFloat(slide.characterHeight ?? Double(origH * 0.9)) * scaleY, 20.0)
+
+        if let charImage = charImg {
+            Image(nsImage: charImage)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: cw, height: ch)
+                .position(x: cx + cw * 0.5, y: cy + ch * 0.5)
+                .shadow(color: .black.opacity(0.35), radius: 6, x: 2, y: 3)
+        } else if !slide.characterName.isEmpty && slide.characterName != "ナレーション" && slide.slideType == "content" && canvasViewMode == .elementLayers {
+            VStack(spacing: 4) {
+                Image(systemName: "person.crop.rectangle.fill")
+                    .font(.system(size: min(cw, ch) * 0.35))
+                    .foregroundColor(.accentColor.opacity(0.85))
+                Text(slide.characterName)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.black.opacity(0.65))
+                    .cornerRadius(4)
+            }
+            .frame(width: cw, height: ch)
+            .position(x: cx + cw * 0.5, y: cy + ch * 0.5)
+        }
+
+        // D. Section Header Center Text
+        if slide.slideType == "sectionHeader" {
+            VStack {
+                Text(slide.title)
+                    .font(.system(size: max(canvasH * 0.065, 16), weight: .bold))
+                    .foregroundColor(.white)
+                    .shadow(color: .blue.opacity(0.8), radius: 8, x: 0, y: 0)
+            }
+            .frame(width: canvasW, height: canvasH, alignment: .center)
+        }
+
+        // E. Accurate Telop Layer
+        let tx = CGFloat(slide.telopX ?? 0.0) * scaleX
+        let ty = CGFloat(slide.telopY ?? Double(origH * 0.79)) * scaleY
+        let tw = max(CGFloat(slide.telopWidth ?? Double(origW)) * scaleX, 50.0)
+        let th = max(CGFloat(slide.telopHeight ?? Double(origH * 0.21)) * scaleY, 25.0)
+
+        if !slide.telop.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                if !slide.characterName.isEmpty && slide.characterName != "ナレーション" && slide.slideType == "content" {
+                    Text("【\(slide.characterName)】")
+                        .font(.system(size: max(canvasH * 0.035, 10), weight: .heavy))
+                        .foregroundColor(.yellow)
+                }
+                Text(slide.displayTelop.isEmpty ? slide.telop : slide.displayTelop)
+                    .font(.system(size: max(canvasH * 0.042, 11), weight: .medium))
+                    .foregroundColor(.white)
+                    .lineSpacing(2)
+                    .multilineTextAlignment(.leading)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(width: tw, height: th, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.black.opacity(0.78))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.2), lineWidth: 0.8))
+            )
+            .position(x: tx + tw * 0.5, y: ty + th * 0.5)
+        }
+    }
+
+    private func slideCanvasTopOverlay(slide: SlideItem, canvasW: CGFloat) -> some View {
+        HStack {
+            Text("#\(slide.slideIndex): \(slide.title)")
+                .font(.caption2)
+                .bold()
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(Color.black.opacity(0.75))
+                .foregroundColor(.white)
+                .cornerRadius(4)
+
+            Text(slide.slideType == "title" ? "タイトル" : (slide.slideType == "sectionHeader" ? "中扉" : "通常"))
+                .font(.caption2)
+                .bold()
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(slide.slideType == "title" ? Color.blue : (slide.slideType == "sectionHeader" ? Color.purple : Color.green))
+                .foregroundColor(.white)
+                .cornerRadius(4)
+
+            if canvasViewMode == .slideOriginal && currentSlideImagePath(for: slide) != nil {
+                Text("原画")
+                    .font(.system(size: 9, weight: .bold))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Color.green)
+                    .foregroundColor(.white)
+                    .cornerRadius(3)
+            }
+
+            Spacer()
+
+            HStack(spacing: 4) {
+                Text("表示: \(String(format: "%.1f", slide.duration))秒")
+                    .font(.caption2)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Color.black.opacity(0.75))
+                    .foregroundColor(.white)
+                    .cornerRadius(4)
+
+                if !slide.animations.isEmpty {
+                    Text("\(slide.animations.count)アニメ")
+                        .font(.caption2)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Color.orange.opacity(0.85))
+                        .foregroundColor(.white)
+                        .cornerRadius(4)
+
+                    Button(action: {
+                        canvasViewMode = (canvasViewMode == .animationVideo) ? .slideOriginal : .animationVideo
+                    }) {
+                        HStack(spacing: 3) {
+                            Image(systemName: canvasViewMode == .animationVideo ? "photo" : "play.fill")
+                            Text(canvasViewMode == .animationVideo ? "原画" : "🎬 アニメ再生")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(canvasViewMode == .animationVideo ? Color.blue : Color.purple)
+                        .foregroundColor(.white)
+                        .cornerRadius(4)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(8)
+        .frame(width: canvasW, alignment: .top)
+    }
+
+    private func canvasBottomInspectorBar(for slide: SlideItem) -> some View {
+        HStack(spacing: 8) {
+            Text("スライド \(selectedSlideIdx + 1) / \(appState.slides.count)")
+                .font(.caption)
+                .bold()
+
+            Divider().frame(height: 12)
+
+            HStack(spacing: 4) {
+                Text("表示時間:").font(.caption2).foregroundColor(.secondary)
+                Text("\(String(format: "%.1f", slide.duration))秒")
+                    .font(.caption2)
+                    .bold()
+                    .foregroundColor(.accentColor)
+            }
+
+            Divider().frame(height: 12)
+
+            HStack(spacing: 4) {
+                Text("トランジション:").font(.caption2).foregroundColor(.secondary)
+                if slide.transitionEffect != "なし" && !slide.transitionEffect.isEmpty {
+                    HStack(spacing: 3) {
+                        Image(systemName: "sparkles")
+                        Text("\(slide.transitionEffect) (\(String(format: "%.1f", slide.transitionDuration))秒, \(slide.transitionTrigger))")
+                    }
+                    .font(.caption2)
+                    .bold()
+                    .foregroundColor(.purple)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(Color.purple.opacity(0.12))
+                    .cornerRadius(4)
+                } else {
+                    Text("なし")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+            }
+
+            Divider().frame(height: 12)
+
+            if !slide.objects.isEmpty {
+                HStack(spacing: 4) {
+                    Text("オブジェクト:").font(.caption2).foregroundColor(.secondary)
+                    Text("\(slide.objects.count)件")
+                        .font(.caption2)
+                        .bold()
+                }
+                Divider().frame(height: 12)
+            }
+
+            if !slide.animations.isEmpty {
+                HStack(spacing: 6) {
+                    HStack(spacing: 4) {
+                        Text("アニメーション:").font(.caption2).foregroundColor(.secondary)
+                        Text("\(slide.animations.count)件 (順序: \(slide.buildOrder.count)件)")
+                            .font(.caption2)
+                            .bold()
+                            .foregroundColor(.orange)
+                    }
+
+                    Button(action: {
+                        canvasViewMode = (canvasViewMode == .animationVideo) ? .slideOriginal : .animationVideo
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: canvasViewMode == .animationVideo ? "photo" : "play.fill")
+                            Text(canvasViewMode == .animationVideo ? "スライド原画に戻す" : "🎬 アニメ再生")
+                                .bold()
+                        }
+                        .font(.caption2)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(canvasViewMode == .animationVideo ? Color.blue : Color.orange)
+                        .foregroundColor(.white)
+                        .cornerRadius(4)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Spacer()
+
+            Button(action: {
+                appState.log("スライド #\(slide.slideIndex) を背景・立ち絵・テロップの3種素材に分解して素材スタジオに登録しました")
+            }) {
+                Label("3種素材に分割保存", systemImage: "square.split.3x1")
+                    .font(.caption2)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 4)
+    }
+
+    private func animationPillsBar(for slide: SlideItem) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(slide.animations.enumerated()), id: \.element.id) { aIdx, anim in
+                    animationPillItem(slide: slide, index: aIdx, anim: anim)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func animationPillItem(slide: SlideItem, index: Int, anim: SlideAnimationItem) -> some View {
+        let bo = slide.buildOrder.first(where: { $0.order == anim.order })
+            ?? (index < slide.buildOrder.count ? slide.buildOrder[index] : nil)
+        let kindLabel = anim.animationKind.lowercased().contains("in")
+            ? "ビルドイン"
+            : (anim.animationKind.lowercased().contains("out") ? "ビルドアウト" : "アクション")
+        let triggerNote: String = {
+            guard let bo = bo else { return "" }
+            return bo.delay > 0
+                ? "[\(bo.trigger) +\(String(format: "%.1f", bo.delay))s]"
+                : "[\(bo.trigger)]"
+        }()
+
+        return HStack(spacing: 4) {
+            Text("#\(anim.order)")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(.white)
+                .padding(.horizontal, 4)
+                .background(Color.orange)
+                .cornerRadius(2)
+            Text(kindLabel)
+                .font(.system(size: 8.5, weight: .bold))
+                .foregroundColor(.secondary)
+            Text("\(anim.targetObjectName):")
+                .font(.system(size: 10, weight: .medium))
+            Text(anim.effect)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(.orange)
+            Text("(\(String(format: "%.1f", anim.duration))s)")
+                .font(.system(size: 9))
+                .foregroundColor(.secondary)
+            if !triggerNote.isEmpty {
+                Text(triggerNote)
+                    .font(.system(size: 8.5))
+                    .foregroundColor(.secondary)
+            }
+            if let b = anim.bounceCount {
+                Text("\(b)回バウンス")
+                    .font(.system(size: 9))
+                    .foregroundColor(.purple)
+            }
+            if let r = anim.rotationAngle {
+                Text("\(Int(r))°回転")
+                    .font(.system(size: 9))
+                    .foregroundColor(.blue)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(Color.secondary.opacity(0.12))
+        .cornerRadius(4)
     }
 
     private func currentSlideImagePath(for slide: SlideItem) -> String? {
@@ -1013,6 +1117,7 @@ public struct SlideScenarioMakerView: View {
 
     // MARK: - Scenario Notes View
     private var scenarioNotesView: some View {
+        ScrollView(.vertical, showsIndicators: true) {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("台本シナリオ＆演出ノート")
@@ -1054,7 +1159,17 @@ public struct SlideScenarioMakerView: View {
                     ))
                     .textFieldStyle(.roundedBorder)
 
-                    Text("テロップ / セリフ入力:").font(.caption).foregroundColor(.secondary)
+                    HStack {
+                        Text("元のスライド テロップ / セリフ:").font(.caption).foregroundColor(.secondary)
+                        Spacer()
+                        let txVal = Int(slide.telopX ?? 0)
+                        let tyVal = Int(slide.telopY ?? 855)
+                        let twVal = Int(slide.telopWidth ?? slide.slideWidth)
+                        let thVal = Int(slide.telopHeight ?? 225)
+                        Text("枠: (\(txVal),\(tyVal)) \(twVal)×\(thVal)")
+                            .font(.system(size: 8.5, design: .monospaced))
+                            .foregroundColor(.secondary)
+                    }
                     TextEditor(text: Binding(
                         get: { slide.displayTelop.isEmpty ? slide.telop : slide.displayTelop },
                         set: {
@@ -1225,6 +1340,19 @@ public struct SlideScenarioMakerView: View {
 
                     Divider()
 
+                    // MARK: - アニメーション＆ビルド順インスペクター
+                    SlideAnimationInspectorSection(
+                        slide: $appState.slides[selectedSlideIdx],
+                        onPlayAnimation: {
+                            canvasViewMode = .animationVideo
+                        },
+                        onModified: {
+                            handleSlideModified(at: selectedSlideIdx)
+                        }
+                    )
+
+                    Divider()
+
                     // MARK: - 素材・ファイル情報設定（選択・コピー対応）
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
@@ -1374,6 +1502,7 @@ public struct SlideScenarioMakerView: View {
             Spacer()
         }
         .padding()
+        }
     }
 
     // MARK: - Unified Slide Load & Recognition Modal View (指示書 Slide 14 統合モーダル)

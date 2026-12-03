@@ -79,7 +79,7 @@ public struct AppInfoView: View {
             HStack(spacing: 16) {
                 AppLogoView(size: 56, cornerRadius: 10)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Toho-Studio Ver. 2.9.4 (Release)")
+                    Text("Toho-Studio Ver. 2.9.5 (Release)")
                     .font(.title3)
                     .bold()
                 Text(updateStatusMessage)
@@ -98,7 +98,7 @@ public struct AppInfoView: View {
                         isCheckingUpdate = true
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                             isCheckingUpdate = false
-                            updateStatusMessage = "最新バージョンです。(v2.9.4)"
+                            updateStatusMessage = "最新バージョンです。(v2.9.5)"
                                 appState.log("GitHub上のリソースを確認し、最新であることを検証しました")
                             }
                         }) {

@@ -1290,7 +1290,13 @@ def extract_slide_texts_and_note(decomp):
             while p < l_body:
                 tw, p = parse_varint(mbody, p)
                 wire = tw & 7; tag = tw >> 3
-                if wire == 2:
+                if wire == 0:
+                    _, p = parse_varint(mbody, p)
+                elif wire == 1:
+                    p += 8
+                elif wire == 5:
+                    p += 4
+                elif wire == 2:
                     l, p = parse_varint(mbody, p)
                     if p + l > l_body: break
                     sub = mbody[p:p+l]
@@ -1306,6 +1312,14 @@ def extract_slide_texts_and_note(decomp):
                             elif (stw & 7) == 2:
                                 sl, sp = parse_varint(sub, sp)
                                 sp += sl
+                            elif (stw & 7) == 1:
+                                sp += 8
+                            elif (stw & 7) == 5:
+                                sp += 4
+                            else:
+                                break
+                else:
+                    break
 
     note_text = ""
     telop_texts = []
@@ -1321,6 +1335,10 @@ def extract_slide_texts_and_note(decomp):
                 wire = tw & 7; tag = tw >> 3
                 if wire == 0:
                     _, p = parse_varint(mbody, p)
+                elif wire == 1:
+                    p += 8
+                elif wire == 5:
+                    p += 4
                 elif wire == 2:
                     l, p = parse_varint(mbody, p)
                     if p + l > l_body: break
@@ -1334,6 +1352,8 @@ def extract_slide_texts_and_note(decomp):
                                 txt_parts.append(clean_sub)
                         except Exception:
                             pass
+                else:
+                    break
             if txt_parts:
                 t = "\n".join(txt_parts).strip()
                 if t:
@@ -1343,6 +1363,236 @@ def extract_slide_texts_and_note(decomp):
                         telop_texts.append(t)
 
     return telop_texts, note_text
+
+
+def _parse_drawable_geometry_bytes(drawable_bytes):
+    """TSD.DrawableArchive のバイト列から (x, y, width, height) を抽出する"""
+    p = 0
+    ld = len(drawable_bytes)
+    while p < ld:
+        tw, p = parse_varint(drawable_bytes, p)
+        t = tw >> 3; w = tw & 7
+        if w == 2:
+            l, p = parse_varint(drawable_bytes, p)
+            if p + l > ld:
+                break
+            sub = drawable_bytes[p:p+l]; p += l
+            if t == 1:  # GeometryArchive
+                gp = 0; gx = None; gy = None; gw = None; gh = None
+                while gp < len(sub):
+                    gtw, gp = parse_varint(sub, gp)
+                    gt = gtw >> 3; gwt = gtw & 7
+                    if gwt == 2:
+                        gl, gp = parse_varint(sub, gp)
+                        if gp + gl > len(sub):
+                            break
+                        gsub = sub[gp:gp+gl]; gp += gl
+                        if gt in (1, 2):
+                            sp = 0; v1 = 0.0; v2 = 0.0
+                            while sp < len(gsub):
+                                stw, sp = parse_varint(gsub, sp)
+                                st = stw >> 3; sw = stw & 7
+                                if sw == 5 and sp + 4 <= len(gsub):
+                                    fv = struct.unpack("<f", gsub[sp:sp+4])[0]; sp += 4
+                                    if st == 1:
+                                        v1 = float(fv)
+                                    elif st == 2:
+                                        v2 = float(fv)
+                                elif sw == 0:
+                                    _, sp = parse_varint(gsub, sp)
+                                elif sw == 2:
+                                    sl, sp = parse_varint(gsub, sp); sp += sl
+                                elif sw == 1:
+                                    sp += 8
+                                else:
+                                    break
+                            if gt == 1:
+                                gx, gy = v1, v2
+                            elif gt == 2:
+                                gw, gh = v1, v2
+                    elif gwt == 0:
+                        _, gp = parse_varint(sub, gp)
+                    elif gwt == 5:
+                        gp += 4
+                    elif gwt == 1:
+                        gp += 8
+                    else:
+                        break
+                if gw is not None and gh is not None and gw > 1.0 and gh > 1.0:
+                    return (round(gx or 0.0, 2), round(gy or 0.0, 2), round(gw, 2), round(gh, 2))
+        elif w == 0:
+            _, p = parse_varint(drawable_bytes, p)
+        elif w == 5:
+            p += 4
+        elif w == 1:
+            p += 8
+        else:
+            break
+    return None
+
+
+def extract_text_drawables_from_decomp(decomp):
+    """
+    TSWP.ShapeInfoArchive (mtype=2002) と StorageArchive (mtype=2001) の参照関係を解析し、
+    各テキストボックスの (archive_id, text, geom) リストと、
+    アニメーション対象解決用の object_id -> ラベル名マップを返す。
+    """
+    if not decomp:
+        return [], {}
+
+    archives = {}
+    cp = 0
+    l_decomp = len(decomp)
+    ignored = {"メディア", "テキスト", "タイトル", "キャプション", "本文", "ヘッダ", "フッタ", "Slide", "Theme", "Shape"}
+
+    while cp < l_decomp:
+        h_len, cp = parse_varint(decomp, cp)
+        if h_len <= 0 or cp + h_len > l_decomp:
+            break
+        h_bytes = decomp[cp:cp+h_len]
+        cp += h_len
+        hp = 0
+        archive_id = 0
+        messages = []
+        l_h = len(h_bytes)
+        while hp < l_h:
+            tw, hp = parse_varint(h_bytes, hp)
+            wire = tw & 7; tag = tw >> 3
+            if wire == 0:
+                v, hp = parse_varint(h_bytes, hp)
+                if tag == 1:
+                    archive_id = v
+            elif wire == 2:
+                l, hp = parse_varint(h_bytes, hp)
+                if hp + l > l_h:
+                    break
+                val_bytes = h_bytes[hp:hp+l]
+                hp += l
+                if tag == 2:
+                    mp = 0; m_type = 0; m_len = 0
+                    l_val = len(val_bytes)
+                    while mp < l_val:
+                        mtw, mp = parse_varint(val_bytes, mp)
+                        mwire = mtw & 7; mtag = mtw >> 3
+                        if mwire == 0:
+                            v, mp = parse_varint(val_bytes, mp)
+                            if mtag == 1: m_type = v
+                            elif mtag == 3: m_len = v
+                        elif mwire == 2:
+                            ml, mp = parse_varint(val_bytes, mp)
+                            mp += ml
+                        elif mwire == 1:
+                            mp += 8
+                        elif mwire == 5:
+                            mp += 4
+                        else:
+                            break
+                    messages.append((m_type, m_len))
+            elif wire == 1:
+                hp += 8
+            elif wire == 5:
+                hp += 4
+            else:
+                break
+        for m_type, m_len in messages:
+            if cp + m_len > l_decomp:
+                break
+            archives[archive_id] = (m_type, decomp[cp:cp+m_len])
+            cp += m_len
+
+    storage_texts = {}
+    for aid, (mtype, mbody) in archives.items():
+        if mtype == 2001:
+            p = 0; parts = []
+            while p < len(mbody):
+                tw, p = parse_varint(mbody, p)
+                w = tw & 7; t = tw >> 3
+                if w == 0:
+                    _, p = parse_varint(mbody, p)
+                elif w == 1:
+                    p += 8
+                elif w == 5:
+                    p += 4
+                elif w == 2:
+                    l, p = parse_varint(mbody, p)
+                    if p + l > len(mbody): break
+                    sub = mbody[p:p+l]; p += l
+                    if t == 3:
+                        try:
+                            s = unicodedata.normalize("NFC", sub.decode("utf-8").replace("\ufffc", "").strip())
+                            if s and s not in ignored and s not in parts:
+                                parts.append(s)
+                        except Exception:
+                            pass
+                else:
+                    break
+            if parts:
+                storage_texts[aid] = "\n".join(parts).strip()
+
+    text_drawables = []
+    text_obj_map = {}
+
+    for aid, (mtype, mbody) in archives.items():
+        if mtype in (2002, 3004):  # TSWP.ShapeInfoArchive / TSD.ShapeArchive
+            p = 0
+            geom = None
+            storage_ref = None
+            while p < len(mbody):
+                tw, p = parse_varint(mbody, p)
+                w = tw & 7; t = tw >> 3
+                if w == 0:
+                    _, p = parse_varint(mbody, p)
+                elif w == 1:
+                    p += 8
+                elif w == 5:
+                    p += 4
+                elif w == 2:
+                    l, p = parse_varint(mbody, p)
+                    if p + l > len(mbody): break
+                    sub = mbody[p:p+l]; p += l
+                    if t == 1:
+                        # ShapeInfoArchive.super -> TSD.ShapeArchive -> field 1 is TSD.DrawableArchive
+                        sp = 0
+                        while sp < len(sub):
+                            stw, sp = parse_varint(sub, sp)
+                            sw = stw & 7; st = stw >> 3
+                            if sw == 2:
+                                sl, sp = parse_varint(sub, sp)
+                                if sp + sl > len(sub): break
+                                ssub = sub[sp:sp+sl]; sp += sl
+                                if st == 1:
+                                    geom = _parse_drawable_geometry_bytes(ssub) or _parse_drawable_geometry_bytes(sub)
+                                    if geom:
+                                        break
+                            elif sw == 0:
+                                _, sp = parse_varint(sub, sp)
+                            elif sw == 1:
+                                sp += 8
+                            elif sw == 5:
+                                sp += 4
+                            else:
+                                break
+                        if geom is None:
+                            geom = _parse_drawable_geometry_bytes(sub)
+                    elif t == 2 and len(sub) >= 2 and sub[0] == 0x08:
+                        storage_ref, _ = parse_varint(sub, 1)
+                else:
+                    break
+
+            if storage_ref and storage_ref in storage_texts:
+                txt = storage_texts[storage_ref]
+                text_drawables.append({
+                    "archiveId": aid,
+                    "storageId": storage_ref,
+                    "text": txt,
+                    "geom": geom,
+                })
+                short_txt = txt.replace("\n", " ").strip()
+                if len(short_txt) > 14:
+                    short_txt = short_txt[:14] + "…"
+                text_obj_map[aid] = f"テロップ ({short_txt})" if short_txt else "テロップ"
+
+    return text_drawables, text_obj_map
 
 def detect_slide_type(slide_idx, texts, slide_name, note_text=""):
     combined = "\n".join(texts)
@@ -1638,6 +1888,125 @@ EFFECT_DEFINITIONS = {
         "default_target": "character",
         "default_duration": 0.8,
         "direction": "right"
+    },
+    "apple:move-in": {
+        "kind": "buildIn",
+        "name": "ムーブイン",
+        "default_target": "character",
+        "default_duration": 1.0,
+        "direction": "left"
+    },
+    "apple:move-out": {
+        "kind": "buildOut",
+        "name": "ムーブアウト",
+        "default_target": "character",
+        "default_duration": 1.0,
+        "direction": "right"
+    },
+    "apple:dissolve-out": {
+        "kind": "buildOut",
+        "name": "ディゾルブアウト",
+        "default_target": "character",
+        "default_duration": 0.8,
+        "direction": "none"
+    },
+    "apple:pop-in": {
+        "kind": "buildIn",
+        "name": "ポップイン",
+        "default_target": "character",
+        "default_duration": 0.8,
+        "direction": "center"
+    },
+    "apple:pop-out": {
+        "kind": "buildOut",
+        "name": "ポップアウト",
+        "default_target": "character",
+        "default_duration": 0.8,
+        "direction": "center"
+    },
+    "apple:action-move": {
+        "kind": "action",
+        "name": "移動",
+        "default_target": "character",
+        "default_duration": 1.0,
+        "direction": "none"
+    },
+    "apple:action-scale": {
+        "kind": "action",
+        "name": "拡大・縮小",
+        "default_target": "character",
+        "default_duration": 1.0,
+        "direction": "center"
+    },
+    "apple:action-opacity": {
+        "kind": "action",
+        "name": "不透明度",
+        "default_target": "character",
+        "default_duration": 1.0,
+        "direction": "none"
+    },
+    "apple:action-blink": {
+        "kind": "action",
+        "name": "ブリンク",
+        "default_target": "object_or_char",
+        "default_duration": 1.0,
+        "direction": "none"
+    },
+    "apple:sparkle": {
+        "kind": "buildIn",
+        "name": "スパークル",
+        "default_target": "object_or_char",
+        "default_duration": 1.0,
+        "direction": "none"
+    },
+    "apple:anvil": {
+        "kind": "buildIn",
+        "name": "アンビル",
+        "default_target": "object_or_char",
+        "default_duration": 1.0,
+        "direction": "down"
+    },
+    "apple:comet": {
+        "kind": "buildIn",
+        "name": "コメット",
+        "default_target": "object_or_char",
+        "default_duration": 1.0,
+        "direction": "left"
+    },
+    "apple:flame": {
+        "kind": "buildIn",
+        "name": "フレーム",
+        "default_target": "object_or_char",
+        "default_duration": 1.0,
+        "direction": "none"
+    },
+    "apple:iris": {
+        "kind": "buildIn",
+        "name": "アイリス",
+        "default_target": "object_or_char",
+        "default_duration": 1.0,
+        "direction": "center"
+    },
+    "apple:scale-big": {
+        "kind": "buildIn",
+        "name": "スケール（拡大）",
+        "default_target": "character",
+        "default_duration": 1.0,
+        "direction": "center"
+    },
+    "apple:swoosh": {
+        "kind": "buildIn",
+        "name": "スウォッシュ",
+        "default_target": "character",
+        "default_duration": 0.8,
+        "direction": "left"
+    },
+    "apple:twirl": {
+        "kind": "buildIn",
+        "name": "回転出現",
+        "default_target": "character",
+        "default_duration": 1.0,
+        "direction": "none"
     },
 }
 
@@ -1972,18 +2341,43 @@ def extract_animations_from_decomp(decomp, objects, texts, slide_type, char_name
                 wire = tw & 7
                 if tag == 43 and wire == 2:
                     l, bp = parse_varint(sbody, bp)
+                    if bp + l > l_b: break
                     v = sbody[bp:bp+l]
                     bp += l
-                    cid, _ = parse_varint(v[1:], 0)
-                    chunk_order.append(cid)
+                    if len(v) >= 2:
+                        cid, _ = parse_varint(v[1:], 0)
+                        chunk_order.append(cid)
                 elif wire == 2:
                     l, bp = parse_varint(sbody, bp)
+                    if bp + l > l_b: break
                     bp += l
                 elif wire == 0:
                     _, bp = parse_varint(sbody, bp)
+                elif wire == 1:
+                    bp += 8
+                elif wire == 5:
+                    bp += 4
+                else:
+                    break
 
         if not chunk_order and chunk_archs:
             chunk_order = list(chunk_archs.keys())
+
+        def _resolve_effect_name(eff_key, raw_kind):
+            info = EFFECT_DEFINITIONS.get(eff_key)
+            if not info:
+                lower_key = eff_key.lower()
+                for k, v in EFFECT_DEFINITIONS.items():
+                    if k.lower() == lower_key or lower_key.endswith(k.split(":")[-1].lower()):
+                        info = v
+                        break
+            if info:
+                return info, info["name"], info["kind"]
+            short_key = eff_key.replace("apple:", "").split(".")[-1]
+            mapped_jp = map_transition_effect_name(short_key)
+            eff_name = mapped_jp if mapped_jp != "なし" else short_key
+            anim_kind = "action" if raw_kind == "Action" else ("buildIn" if raw_kind == "BuildIn" else "buildOut")
+            return {}, eff_name, anim_kind
 
         if chunk_order:
             for idx, cid in enumerate(chunk_order):
@@ -1994,7 +2388,7 @@ def extract_animations_from_decomp(decomp, objects, texts, slide_type, char_name
                 l_b = len(cbody)
                 ref_bid = None
                 delay = 0.0
-                dur = 3.0
+                dur = 0.0
                 trigger_code = 0
                 while bp < l_b:
                     tw, bp = parse_varint(cbody, bp)
@@ -2002,26 +2396,36 @@ def extract_animations_from_decomp(decomp, objects, texts, slide_type, char_name
                     wire = tw & 7
                     if tag == 1 and wire == 2:
                         l, bp = parse_varint(cbody, bp)
+                        if bp + l > l_b: break
                         val = cbody[bp:bp+l]
                         bp += l
-                        ref_bid, _ = parse_varint(val[1:], 0)
-                    elif tag == 3 and wire == 1:
+                        if len(val) >= 2:
+                            ref_bid, _ = parse_varint(val[1:], 0)
+                    elif tag == 3 and wire == 1 and bp + 8 <= l_b:
                         delay = struct.unpack("<d", cbody[bp:bp+8])[0]
                         bp += 8
-                    elif tag == 4 and wire == 1:
+                    elif tag == 4 and wire == 1 and bp + 8 <= l_b:
                         dur = struct.unpack("<d", cbody[bp:bp+8])[0]
                         bp += 8
                     elif tag == 5 and wire == 0:
                         trigger_code, bp = parse_varint(cbody, bp)
                     elif wire == 2:
                         l, bp = parse_varint(cbody, bp)
+                        if bp + l > l_b: break
                         bp += l
                     elif wire == 0:
                         _, bp = parse_varint(cbody, bp)
+                    elif wire == 1:
+                        bp += 8
+                    elif wire == 5:
+                        bp += 4
+                    else:
+                        break
 
                 target_obj_id = None
                 eff_key = "apple:action-bounce"
                 raw_kind = "Action"
+                attr_dur = None
 
                 if ref_bid and ref_bid in build_archs:
                     bbody = build_archs[ref_bid]
@@ -2033,32 +2437,54 @@ def extract_animations_from_decomp(decomp, objects, texts, slide_type, char_name
                         wire = tw & 7
                         if tag == 1 and wire == 2:
                             l, bp = parse_varint(bbody, bp)
+                            if bp + l > l_b: break
                             val = bbody[bp:bp+l]
                             bp += l
-                            target_obj_id, _ = parse_varint(val[1:], 0)
+                            if len(val) >= 2:
+                                target_obj_id, _ = parse_varint(val[1:], 0)
                         elif tag == 4 and wire == 2:
                             l, bp = parse_varint(bbody, bp)
+                            if bp + l > l_b: break
                             val = bbody[bp:bp+l]
                             bp += l
-                            m = re.search(rb"\n(.)(Action|BuildIn|BuildOut)\x12(.)([a-zA-Z0-9_\-:]+)", val)
+                            m = re.search(rb"\n(.)(Action|BuildIn|BuildOut)\x12(.)([a-zA-Z0-9_\-:\.]+)", val)
                             if m:
-                                raw_kind = m.group(2).decode("utf-8")
-                                eff_key = m.group(4).decode("utf-8")
+                                raw_kind = m.group(2).decode("utf-8", errors="ignore")
+                                eff_key = m.group(4).decode("utf-8", errors="ignore")
+                                end_p = m.end()
+                                if end_p + 9 <= len(val) and val[end_p:end_p+1] == b"\x19":
+                                    try:
+                                        dv = struct.unpack("<d", val[end_p+1:end_p+9])[0]
+                                        if 0.05 <= dv <= 120.0:
+                                            attr_dur = dv
+                                    except Exception:
+                                        pass
                         elif wire == 2:
                             l, bp = parse_varint(bbody, bp)
+                            if bp + l > l_b: break
                             bp += l
                         elif wire == 0:
                             _, bp = parse_varint(bbody, bp)
+                        elif wire == 1:
+                            bp += 8
+                        elif wire == 5:
+                            bp += 4
+                        else:
+                            break
+
+                info, eff_name, anim_kind = _resolve_effect_name(eff_key, raw_kind)
 
                 target_name = (obj_to_img.get(target_obj_id) if obj_to_img else None)
                 if not target_name:
-                    target_name = char_name if (char_name and char_name != "ナレーション") else "キャラクター立ち絵"
-                else:
+                    default_tgt = info.get("default_target", "character") if info else "character"
+                    if default_tgt == "telop":
+                        target_name = "テロップ"
+                    else:
+                        target_name = char_name if (char_name and char_name != "ナレーション") else "キャラクター立ち絵"
+                elif not target_name.startswith("テロップ"):
                     target_name = clean_image_name(target_name)
 
-                info = EFFECT_DEFINITIONS.get(eff_key, {})
-                eff_name = info.get("name", eff_key.replace("apple:", ""))
-                anim_kind = info.get("kind", ("action" if raw_kind == "Action" else ("buildIn" if raw_kind == "BuildIn" else "buildOut")))
+                effective_dur = dur if dur > 0.0 else (attr_dur if attr_dur else info.get("default_duration", 1.5))
                 trigger_str = "クリック時" if trigger_code == 0 else ("前のアニメーションと同時" if trigger_code == 1 else "前のアニメーションの後")
 
                 anim_item = {
@@ -2066,7 +2492,7 @@ def extract_animations_from_decomp(decomp, objects, texts, slide_type, char_name
                     "targetObjectName": target_name,
                     "animationType": anim_kind,
                     "effect": eff_name,
-                    "duration": round(dur, 2) if dur > 0 else 3.0,
+                    "duration": round(effective_dur, 2),
                     "direction": info.get("direction", "none")
                 }
                 if "bounces" in info:
@@ -2084,7 +2510,7 @@ def extract_animations_from_decomp(decomp, objects, texts, slide_type, char_name
                     "targetObjectName": target_name,
                     "effect": eff_name,
                     "trigger": trigger_str,
-                    "delay": round(delay, 2)
+                    "delay": round(max(0.0, delay), 2)
                 })
 
             if animations:
@@ -2095,9 +2521,9 @@ def extract_animations_from_decomp(decomp, objects, texts, slide_type, char_name
     # 2. フォールバック: 生バイナリ内に known effect が含まれているかチェック
     seen_keys = set()
     anim_idx = 1
-    for m in re.finditer(rb'\n(.)(Action|BuildIn|BuildOut)\x12(.)([a-zA-Z0-9_\-:]+)', decomp):
-        raw_kind = m.group(2).decode("utf-8")
-        eff_key = m.group(4).decode("utf-8")
+    for m in re.finditer(rb'\n(.)(Action|BuildIn|BuildOut)\x12(.)([a-zA-Z0-9_\-:\.]+)', decomp):
+        raw_kind = m.group(2).decode("utf-8", errors="ignore")
+        eff_key = m.group(4).decode("utf-8", errors="ignore")
         dedup_key = (raw_kind.lower(), eff_key)
         if dedup_key in seen_keys:
             continue
@@ -2107,7 +2533,7 @@ def extract_animations_from_decomp(decomp, objects, texts, slide_type, char_name
         anim_type = info["kind"] if info else (
             "action" if raw_kind == "Action" else ("buildIn" if raw_kind == "BuildIn" else "buildOut")
         )
-        effect_name = info["name"] if info else eff_key.replace("apple:", "")
+        effect_name = info["name"] if info else eff_key.replace("apple:", "").split(".")[-1]
         default_dur = info["default_duration"] if info else 1.5
 
         end_pos = m.end()
@@ -2115,7 +2541,7 @@ def extract_animations_from_decomp(decomp, objects, texts, slide_type, char_name
         if end_pos + 9 <= len(decomp) and decomp[end_pos:end_pos+1] == b'\x19':
             try:
                 val = struct.unpack("<d", decomp[end_pos+1:end_pos+9])[0]
-                if 0.1 <= val <= 60.0:
+                if 0.05 <= val <= 120.0:
                     parsed_dur = round(val, 2)
             except Exception:
                 pass
@@ -2577,8 +3003,12 @@ def extract_via_direct_iwa(filepath, project_name):
                 has_transparent_bg = True
 
             slide_drawables, slide_obj_to_img = extract_slide_image_drawables(decomp)
+            text_drawables, text_obj_map = extract_text_drawables_from_decomp(decomp)
             merged_obj_to_img = dict(obj_to_img)
             merged_obj_to_img.update(slide_obj_to_img)
+            for t_aid, t_label in text_obj_map.items():
+                if t_aid not in merged_obj_to_img:
+                    merged_obj_to_img[t_aid] = t_label
 
             slide_image_entries = []
             seen_img_keys = set()
@@ -2785,13 +3215,17 @@ def extract_via_direct_iwa(filepath, project_name):
                             title = f"{c_label}（{r_label}）"
                         else:
                             title = f"{c_label or r_label}（{telop_texts[1][:18]}…）"
+                        telop = telop_texts[1].strip()
                     else:
                         title = telop_texts[0]
                         if title in ("?", "？") and len(telop_texts) >= 2:
                             title = f"{title} ({telop_texts[1][:18]}…)"
+                        telop = "\n".join(telop_texts[1:]).strip() if len(telop_texts) >= 2 else ""
                 elif txts:
                     title = txts[0]
-                telop = ""
+                    telop = "\n".join(txts[1:]).strip() if len(txts) >= 2 else ""
+                else:
+                    telop = ""
             else:
                 if telop_texts:
                     # スライド上に複数のテキストボックス（例: セリフ枠＋オープニングクレジット枠「東方Project二次創作作品」「作成者：zuyasi」等）
@@ -2937,11 +3371,40 @@ def extract_via_direct_iwa(filepath, project_name):
                 (720.0, 30.0, 480.0, 850.0) if char_img_path else (None, None, None, None)
             )
 
+            # 元のスライド上のテロップ枠座標を text_drawables から精密解決（取得できない場合は標準下帯位置）
+            cleaned_telop_str = clean_dialogue_text(telop)
+            telop_geom = None
+            if text_drawables and cleaned_telop_str:
+                telop_norm = re.sub(r'\s+', '', cleaned_telop_str)
+                for td in text_drawables:
+                    if td.get("geom"):
+                        td_norm = re.sub(r'\s+', '', clean_dialogue_text(td.get("text", "")))
+                        if td_norm and (td_norm == telop_norm or td_norm in telop_norm or telop_norm in td_norm):
+                            telop_geom = td["geom"]
+                            break
+                if telop_geom is None:
+                    # 画面下部に配置された最大幅のテキストボックスをテロップ候補として採用
+                    lower_boxes = [td["geom"] for td in text_drawables if td.get("geom") and td["geom"][1] >= doc_h * 0.45]
+                    if lower_boxes:
+                        telop_geom = max(lower_boxes, key=lambda g: g[2] * g[3])
+
+            if telop_geom:
+                tx_p, ty_p, tw_p, th_p = telop_geom
+                tx_p = max(0.0, min(doc_w - 100.0, tx_p))
+                ty_p = max(0.0, min(doc_h - 60.0, ty_p))
+                tw_p = max(200.0, min(doc_w - tx_p, tw_p))
+                th_p = max(80.0, min(doc_h - ty_p, th_p))
+            else:
+                tx_p = 0.0
+                ty_p = doc_h * (855.0 / 1080.0) if doc_h > 0 else 855.0
+                tw_p = doc_w
+                th_p = doc_h * (225.0 / 1080.0) if doc_h > 0 else 225.0
+
             parsed_slides.append({
                 "slideIndex": s_idx,
                 "slideType": stype,
                 "title": title,
-                "telop": clean_dialogue_text(telop),
+                "telop": cleaned_telop_str,
                 "presenterNote": presenter_note,
                 "rawPresenterNote": raw_presenter_note,
                 "duration": duration,
@@ -2965,10 +3428,10 @@ def extract_via_direct_iwa(filepath, project_name):
                 "characterY": cy_p,
                 "characterWidth": cw_p,
                 "characterHeight": ch_p,
-                "telopX": 0.0,
-                "telopY": 855.0,
-                "telopWidth": doc_w,
-                "telopHeight": doc_h * (225.0 / 1080.0) if doc_h > 0 else 225.0,
+                "telopX": round(tx_p, 2),
+                "telopY": round(ty_p, 2),
+                "telopWidth": round(tw_p, 2),
+                "telopHeight": round(th_p, 2),
                 "objects": objects,
                 "detectedObjects": detected_names if detected_names else ["演出枠"],
                 "animationTag": anims[0]["effect"] if anims else "なし",

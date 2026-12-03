@@ -478,7 +478,7 @@ public final class AppState: ObservableObject {
         initializeSampleData()
         initializeVoiceTemplates()
         initializeAchievements()
-        addHistory("アプリケーション起動: Toho-Studio v2.9.4 正常起動")
+        addHistory("アプリケーション起動: Toho-Studio v2.9.5 正常起動")
         saveUndoSnapshot()
     }
 
@@ -3284,7 +3284,6 @@ public final class AppState: ObservableObject {
         guard !movieScenes.isEmpty else { return }
         let fm = FileManager.default
         let slideMap = Dictionary(uniqueKeysWithValues: slides.map { ($0.slideIndex, $0) })
-        let slidesCacheBase = TohoStudioPaths.shared.keynoteSlidesCacheDir
 
         let cleanProject = SlideRecognitionService.cleanProjectBaseName(from: currentProjectName)
 

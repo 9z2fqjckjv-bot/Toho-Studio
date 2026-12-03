@@ -127,7 +127,7 @@ public struct DeveloperConsoleView: View {
                 let recentLogs = appState.logs.prefix(5).map({ "[\($0.level)] \($0.message)" }).joined(separator: "\n")
                 generatedBugfixPrompt = """
                 【Toho-Studio エラー修正プロンプト】
-                現在のバージョン: v2.9.4
+                現在のバージョン: v2.9.5
                 OS: macOS (Swift 6.0 / Native)
                 直近のシステムログ:
                 \(recentLogs)
@@ -152,13 +152,13 @@ public struct DeveloperConsoleView: View {
 
             GroupBox(label: Text("公開リソース作成 (AquesTalkライセンスキー自動除外)")) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("仕様書補足事項に則り、安全に公開できるようにAquesTalkのライセンスキーを削除（サニタイズ）した状態で、指定した保存先（現在: \(TohoStudioPaths.shared.basePath)）配下に新配布パッケージ (v2.9.4.dmg / v2.9.4.zip / v2.9.4-intel.dmg / v2.9.4-intel.zip) を書き出します。")
+                    Text("仕様書補足事項に則り、安全に公開できるようにAquesTalkのライセンスキーを削除（サニタイズ）した状態で、指定した保存先（現在: \(TohoStudioPaths.shared.basePath)）配下に新配布パッケージ (v2.9.5.dmg / v2.9.5.zip / v2.9.5-intel.dmg / v2.9.5-intel.zip) を書き出します。")
                         .font(.caption).foregroundColor(.secondary)
 
                     HStack {
                         Button(action: {
                             TohoStudioPaths.shared.requestResourceDownloadPath { selectedPath in
-                                appState.log("新バージョン公開リソース (v2.9.4) の保存先を \(selectedPath) に設定しました")
+                                appState.log("新バージョン公開リソース (v2.9.5) の保存先を \(selectedPath) に設定しました")
                             }
                         }) {
                             Label("保存先を指定してリソースを書き出し", systemImage: "shippingbox.fill")
@@ -218,7 +218,8 @@ public struct DeveloperConsoleView: View {
 
             Text("コミュニティ・開発者向け掲示板:").font(.subheadline).bold()
             List {
-                Text("【お知らせ】Toho-Studio v2.9.4 がリリースされました。専用AIメディアプロバイダー刷新（Colab GPU廃止）、Open Commonsデータベース＆ミニアプリストア基盤統合、東方恋愛シミュレーター同梱、Keynote話者マッピング＆UI改善、および外付けHDD（HD-SHARE）向けビルド・インストール自動化に対応した最新版です。")
+                Text("【お知らせ】Toho-Studio v2.9.5 がリリースされました。スライド＆シナリオメーカーでの元スライドのアニメーション＆テロップ完全読み込み・リアルタイム再生、Keynote非搭載オフラインスライド対応、/Volumes/Data/TohoStudio 統一配置＆保存先指定ポップアップ、Intel Mac / Apple Silicon 両対応 Universal Binary を搭載した最新版です。")
+                Text("【お知らせ】Toho-Studio v2.9.4 がリリースされました。専用AIメディアプロバイダー刷新（Colab GPU廃止）、Open Commonsデータベース＆ミニアプリストア基盤統合、東方恋愛シミュレーター同梱、Keynote話者マッピング＆UI改善、および統一配置・Intel Mac対応を反映した版です。")
                 Text("【お知らせ】Toho-Studio v2.9.3 がリリースされました。TohoAIStudio V3.0 パブリックゲートウェイ＆新料金プラン移行対応、外部API設定・モデル選択の永続化と定額枠消費分離、アプリケーション実行バイナリ復旧・ATSローカル通信対応を反映した最新版です。")
                 Text("【お知らせ】Toho-Studio v2.9.2 がリリースされました。新デザインの公式ロゴ・アプリアイコン（AppIcon.icns）を全面適用し、CharacterStudioの高度色調補正・ネイティブ合成連携、Keynote元画像ファイル名抽出・話者解析最適化、サウンドメーカーのタイミング同期強化を反映した最新版です。")
                 Text("【お知らせ】Toho-Studio v2.9.1 がリリースされました。東方キャラ立絵スタジオ（CharacterStudio）のキャンバス枠およびビューポート表示フィット・はみ出し防止処理を強化し、先代の巫女（女性1・速度130%・音程115）の音声テンプレート・ボイス自動割当に対応した最新版です。")
