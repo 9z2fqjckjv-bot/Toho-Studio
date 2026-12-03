@@ -358,7 +358,7 @@ public struct RootView: View {
                 .font(.caption2)
                 .foregroundColor(.secondary)
 
-            Text("バージョン: v2.9.3")
+            Text("バージョン: v2.9.4")
                 .font(.caption2)
                 .foregroundColor(.secondary)
         }
