@@ -3284,7 +3284,6 @@ public final class AppState: ObservableObject {
         guard !movieScenes.isEmpty else { return }
         let fm = FileManager.default
         let slideMap = Dictionary(uniqueKeysWithValues: slides.map { ($0.slideIndex, $0) })
-        let slidesCacheBase = TohoStudioPaths.shared.keynoteSlidesCacheDir
 
         let cleanProject = SlideRecognitionService.cleanProjectBaseName(from: currentProjectName)
 
