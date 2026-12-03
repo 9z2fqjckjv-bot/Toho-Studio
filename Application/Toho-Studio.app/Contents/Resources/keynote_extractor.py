@@ -130,14 +130,17 @@ def _snappy_uncompress(chunk):
 
 
 def _resolve_repo_and_cache_roots():
+    env_base = os.environ.get("TOHOSTUDIO_BASE_PATH", "").strip()
     env_cache = os.environ.get("TOHOSTUDIO_CACHE_DIR", "").strip()
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    repo_candidates = [
-        "/Volumes/ZSSD/GitHub/repository/TohoStudio",
-        "/Volumes/HD-SHARE/Toho-Studio",
+    repo_candidates = []
+    if env_base:
+        repo_candidates.append(env_base)
+    repo_candidates.extend([
+        "/Volumes/Data/TohoStudio",
         os.path.abspath(os.path.join(script_dir, "../../..")),
         os.path.abspath(os.path.join(script_dir, "../../../..")),
-    ]
+    ])
 
     chosen_repo = next((p for p in repo_candidates if os.path.isdir(p)), repo_candidates[0])
 
