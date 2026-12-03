@@ -1097,6 +1097,16 @@ public struct BugReportModalView: View {
     @State private var isGeneratingAiPrompt: Bool = false
     @State private var generatedPrompt: String = ""
 
+    private static var currentArchitectureLabel: String {
+        #if arch(x86_64)
+        return "Intel x86_64"
+        #elseif arch(arm64)
+        return "Apple Silicon arm64"
+        #else
+        return "macOS"
+        #endif
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("エラー・不具合バグレポート＆AI修正プロンプト")
@@ -1109,7 +1119,7 @@ public struct BugReportModalView: View {
 
             GroupBox(label: Text("実行環境自動取得")) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("OS: macOS (Darwin \(ProcessInfo.processInfo.operatingSystemVersionString)) | Apple Silicon arm64")
+                    Text("OS: macOS (Darwin \(ProcessInfo.processInfo.operatingSystemVersionString)) | \(Self.currentArchitectureLabel)")
                     Text("アプリバージョン: Toho-Studio v2.9.4 | アクティブソフト: \(appState.currentModule.rawValue)")
                     Text("直近ログ: \(appState.logs.first?.message ?? "正常稼働中")")
                 }
