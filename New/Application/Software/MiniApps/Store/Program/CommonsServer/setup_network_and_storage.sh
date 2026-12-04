@@ -7,7 +7,7 @@ set -euo pipefail
 # ============================================================================
 # Usage on MacMini (root):
 #   sudo bash setup_network_and_storage.sh --enable-nordvpn-pbr
-#   sudo bash setup_network_and_storage.sh --setup-caddy db.nanndemoya.net
+#   sudo bash setup_network_and_storage.sh --setup-caddy [db.nanndemoya.net] [ai.nanndemoya.net]
 #   sudo bash setup_network_and_storage.sh --partition-24tb /dev/sdX
 # ============================================================================
 
@@ -42,16 +42,29 @@ NFTEOF
     ;;
 
   --setup-caddy)
-    DOMAIN="${2:-db.nanndemoya.net}"
-    echo "=== Writing Caddyfile for ${DOMAIN} -> 127.0.0.1:8097 (Admin 8098 NOT exposed) ==="
+    DB_DOMAIN="${2:-db.nanndemoya.net}"
+    AI_DOMAIN="${3:-ai.nanndemoya.net}"
+    echo "=== Writing Caddyfile for ${DB_DOMAIN} -> 127.0.0.1:8097 & ${AI_DOMAIN} -> 127.0.0.1:8095 ==="
+    echo "    (Commons Admin 8098 and LLM /v1/admin/* are NOT exposed externally)"
     sudo tee /etc/caddy/Caddyfile >/dev/null <<CADDYEOF
-${DOMAIN} {
+${DB_DOMAIN} {
     request_body {
         max_size 20MB
     }
     reverse_proxy 127.0.0.1:8097
 }
+
+${AI_DOMAIN} {
+    @admin path /v1/admin/*
+    respond @admin 403
+
+    reverse_proxy 127.0.0.1:8095
+}
 CADDYEOF
+    if command -v caddy >/dev/null 2>&1; then
+      sudo caddy validate --config /etc/caddy/Caddyfile
+    fi
+    sudo systemctl enable caddy || true
     sudo systemctl reload caddy || sudo systemctl restart caddy
     ;;
 
@@ -76,8 +89,8 @@ CADDYEOF
 
   *)
     echo "Options:"
-    echo "  --enable-nordvpn-pbr          Allow direct router TCP 80/443 inbound while NordVPN is active"
-    echo "  --setup-caddy <domain>        Configure automatic Let's Encrypt HTTPS for 127.0.0.1:8097"
-    echo "  --partition-24tb /dev/sdX     Create isolated Quarantine / Vault / Backup / 4TB TimeMachine LVM volumes"
+    echo "  --enable-nordvpn-pbr                          Allow direct router TCP 80/443 inbound while NordVPN is active"
+    echo "  --setup-caddy [db_domain] [ai_domain]         Configure automatic Let's Encrypt HTTPS for Commons (8097) & LLM Gateway (8095)"
+    echo "  --partition-24tb /dev/sdX                     Create isolated Quarantine / Vault / Backup / 4TB TimeMachine LVM volumes"
     ;;
 esac

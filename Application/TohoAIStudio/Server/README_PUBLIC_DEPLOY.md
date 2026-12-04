@@ -87,3 +87,25 @@ ssh macmini '/opt/tohostudio-llm-gateway/venv/bin/python3 /opt/tohostudio-llm-ga
    sudo systemctl enable --now cloudflared
    ```
 4. 一般配布時は TohoAIStudio 内の **「ゲートウェイ通信確認」** タブ（または `CloudVirtualLinuxService.swift` の初期URL）を `https://ai.nanndemoya.net` に設定するだけで、全国のユーザー端末からHTTPS暗号化通信で即座に利用可能になります。
+
+---
+
+## 4. Cloudflare を介さず MacMini から直接 HTTPS 公開する手順（Caddy）
+
+外部サービスを介さず、自宅の光ルーター（`192.168.3.1`）と MacMini 上の **Caddy**（Let's Encrypt 自動証明書取得）で `https://ai.nanndemoya.net` と `https://db.nanndemoya.net` を同時に直接公開する手順です。
+
+1. **光ルーター（`192.168.3.1`）のポート転送設定**:
+   - MacMini の LAN 内 IP アドレスを固定し、外部 **TCP `80`** および **TCP `443`** を MacMini の `80` / `443` 番へ転送します（`8095` 番自体は直接開放しません）。
+   - Xserver DNS の `ai.nanndemoya.net` Aレコードを自宅回線のグローバルIPへ向けます。
+2. **MacMini で Caddy 設定・NordVPN PBR を適用**:
+   ```bash
+   # db.nanndemoya.net (8097) と ai.nanndemoya.net (8095) を同時構成（/v1/admin/* は外部403遮断）
+   sudo bash /opt/tohostudio-commons/setup_network_and_storage.sh --setup-caddy db.nanndemoya.net ai.nanndemoya.net
+
+   # NordVPN を併用している場合（着信 80/443 応答の返送ルーティングを有効化）
+   sudo bash /opt/tohostudio-commons/setup_network_and_storage.sh --enable-nordvpn-pbr
+   ```
+3. **疎通確認**:
+   - 外部回線から `https://ai.nanndemoya.net/health` へアクセスし、`"status": "OPERATIONAL"` が返ることを確認してください。
+   - 公開前に `/opt/tohostudio-llm-gateway/.env` の `TOHO_ADMIN_TOKEN` は必ずデフォルト値から推測不可能な値へ変更してください。
+
