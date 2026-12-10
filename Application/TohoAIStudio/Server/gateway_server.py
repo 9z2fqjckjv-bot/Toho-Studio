@@ -44,6 +44,7 @@ DB_PATH = os.path.join(DATA_DIR, "gateway.db")
 
 PORT = int(os.environ.get("TOHO_GATEWAY_PORT", "8095"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+MEDIA_WORKER_URL = os.environ.get("TOHO_MEDIA_WORKER_URL", "http://127.0.0.1:8099")
 DEFAULT_LOCAL_MODEL = os.environ.get("DEFAULT_LOCAL_MODEL", "qwen2.5:3b")
 ADMIN_TOKEN = os.environ.get("TOHO_ADMIN_TOKEN", "toho-nanndemoya-admin-2026")
 
@@ -715,6 +716,38 @@ class AdminIssueLicenseRequest(BaseModel):
     note: Optional[str] = None
 
 
+class MediaImageRequest(BaseModel):
+    prompt: str
+    negative_prompt: str = "lowres, bad anatomy, blurry, text, watermark"
+    model_id: str = "sd15-lcm"
+    width: int = 768
+    height: int = 512
+    seed: int = -1
+    user_id: str = "local_user_default"
+    nanndemoya_license_key: Optional[str] = None
+
+
+class MediaAudioRequest(BaseModel):
+    prompt: str
+    model_id: str = "musicgen-small"
+    duration_seconds: float = 8.0
+    seed: int = -1
+    user_id: str = "local_user_default"
+    nanndemoya_license_key: Optional[str] = None
+
+
+class MediaVideoRequest(BaseModel):
+    prompt: str
+    negative_prompt: str = "lowres, bad anatomy, blurry, text, watermark"
+    model_id: str = "keyframe-motion"
+    width: int = 512
+    height: int = 384
+    duration_seconds: float = 4.0
+    seed: int = -1
+    user_id: str = "local_user_default"
+    nanndemoya_license_key: Optional[str] = None
+
+
 # ==============================================================================
 # エンドポイント実装
 # ==============================================================================
@@ -1198,6 +1231,117 @@ def admin_list_nanndemoya_usage(x_admin_token: Optional[str] = Header(default=No
     with get_db() as conn:
         rows = conn.execute("SELECT * FROM nanndemoya_licenses ORDER BY created_at DESC").fetchall()
         return {"licenses": [dict(r) for r in rows]}
+
+
+# ==============================================================================
+# MacMini ローカルメディア生成プロキシ (/v1/media/*)
+# ==============================================================================
+def _forward_media_worker(path: str, payload: Optional[Dict[str, Any]] = None, timeout: int = 600) -> Dict[str, Any]:
+    url = f"{MEDIA_WORKER_URL.rstrip('/')}{path}"
+    try:
+        if payload is None:
+            resp = requests.get(url, timeout=15)
+        else:
+            resp = requests.post(url, json=payload, timeout=timeout)
+        if resp.status_code >= 400:
+            raise HTTPException(status_code=resp.status_code, detail=f"メディアワーカーエラー: {resp.text[:300]}")
+        return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"メディア生成ワーカー通信エラー: {str(e)}")
+
+
+def _record_media_usage(user_id: str, modality: str, model_id: str, elapsed_sec: float):
+    now_str = iso_utc(utc_now())
+    now_ep = int(time.time())
+    try:
+        with get_db() as conn:
+            ensure_and_refresh_user(conn, user_id, "NanndemoyaCloud")
+            conn.execute(
+                """
+                INSERT INTO usage_logs
+                (user_id, billing_mode, license_key, provider_used, model_used, task_type, prompt_tokens, completion_tokens, latency_ms, created_epoch, created_at)
+                VALUES (?, 'flat_rate', NULL, 'macmini_media', ?, ?, 0, 0, ?, ?, ?)
+                """,
+                (user_id, model_id, f"media_{modality}", round(elapsed_sec * 1000.0, 1), now_ep, now_str),
+            )
+    except Exception:
+        pass
+
+
+@app.get("/v1/media/models")
+def media_list_models():
+    return _forward_media_worker("/v1/models", payload=None, timeout=15)
+
+
+@app.post("/v1/media/image")
+def media_generate_image(req: MediaImageRequest):
+    res = _forward_media_worker(
+        "/v1/generate/image",
+        payload={
+            "prompt": req.prompt,
+            "negative_prompt": req.negative_prompt,
+            "model_id": req.model_id,
+            "width": req.width,
+            "height": req.height,
+            "seed": req.seed,
+        },
+        timeout=600,
+    )
+    _record_media_usage(req.user_id, "image", res.get("model_id", req.model_id), float(res.get("elapsed_seconds", 0.0)))
+    return res
+
+
+@app.post("/v1/media/bgm")
+def media_generate_bgm(req: MediaAudioRequest):
+    res = _forward_media_worker(
+        "/v1/generate/bgm",
+        payload={
+            "prompt": req.prompt,
+            "model_id": req.model_id,
+            "duration_seconds": req.duration_seconds,
+            "seed": req.seed,
+        },
+        timeout=600,
+    )
+    _record_media_usage(req.user_id, "bgm", res.get("model_id", req.model_id), float(res.get("elapsed_seconds", 0.0)))
+    return res
+
+
+@app.post("/v1/media/se")
+def media_generate_se(req: MediaAudioRequest):
+    res = _forward_media_worker(
+        "/v1/generate/se",
+        payload={
+            "prompt": req.prompt,
+            "model_id": req.model_id,
+            "duration_seconds": req.duration_seconds,
+            "seed": req.seed,
+        },
+        timeout=600,
+    )
+    _record_media_usage(req.user_id, "se", res.get("model_id", req.model_id), float(res.get("elapsed_seconds", 0.0)))
+    return res
+
+
+@app.post("/v1/media/video")
+def media_generate_video(req: MediaVideoRequest):
+    res = _forward_media_worker(
+        "/v1/generate/video",
+        payload={
+            "prompt": req.prompt,
+            "negative_prompt": req.negative_prompt,
+            "model_id": req.model_id,
+            "width": req.width,
+            "height": req.height,
+            "duration_seconds": req.duration_seconds,
+            "seed": req.seed,
+        },
+        timeout=900,
+    )
+    _record_media_usage(req.user_id, "video", res.get("model_id", req.model_id), float(res.get("elapsed_seconds", 0.0)))
+    return res
 
 
 if __name__ == "__main__":

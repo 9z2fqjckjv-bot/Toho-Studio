@@ -115,6 +115,9 @@ public struct AIImageGeneratorProgramView: View {
         if isLocal {
             badgeColor = .blue
             labelText = "内蔵オフラインモード (APIキー不要)"
+        } else if provider == .macMiniServer {
+            badgeColor = isReady ? .green : .orange
+            labelText = isReady ? "MacMini ゲートウェイ連携 (APIキー不要)" : "ゲートウェイURL未設定"
         } else if isReady {
             badgeColor = .green
             labelText = "APIキー有効・定額枠消費なし"

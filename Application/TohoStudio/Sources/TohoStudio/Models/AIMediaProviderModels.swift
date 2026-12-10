@@ -49,13 +49,14 @@ public enum AIMediaProviderType: String, CaseIterable, Identifiable, Codable {
     case grok = "xAI Grok API"
     case runway = "Runway API"
     case luma = "Luma Dream Machine API"
+    case macMiniServer = "MacMini ローカルAI (ゲートウェイ)"
     case localBuiltIn = "内蔵オフライン合成 / 参考資料"
 
     public var id: String { rawValue }
 
     /// APIキー登録を伴う外部プロバイダー一覧
     public static var externalProviders: [AIMediaProviderType] {
-        return allCases.filter { $0 != .localBuiltIn }
+        return allCases.filter { $0 != .localBuiltIn && $0 != .macMiniServer }
     }
 
     /// LLMプロバイダーとは独立して専用カードを持つメディア特化プロバイダー一覧
@@ -79,6 +80,7 @@ public enum AIMediaProviderType: String, CaseIterable, Identifiable, Codable {
         case .grok: return "bolt.horizontal.circle.fill"
         case .runway: return "film.circle.fill"
         case .luma: return "rays"
+        case .macMiniServer: return "server.rack"
         case .localBuiltIn: return "internaldrive.fill"
         }
     }
@@ -103,6 +105,8 @@ public enum AIMediaProviderType: String, CaseIterable, Identifiable, Codable {
             return "Runway Developer API (動画: Gen-4.5 / Gen-4 Turbo / Gen-3 Alpha Turbo)"
         case .luma:
             return "Luma Labs Dream Machine (動画: Ray 2 / 画像: Photon 1)"
+        case .macMiniServer:
+            return "MacMini (Debian) ゲートウェイ統合生成 (画像: SD1.5-LCM/SDXL / BGM: MusicGen / SE: AudioLDM / 動画: Motion/AnimateDiff)"
         case .localBuiltIn:
             return "APIキー不要 (東方公式参考資料アーカイブ・内蔵シンセ波形合成・プロシージャル演出動画)"
         }
@@ -119,6 +123,7 @@ public enum AIMediaProviderType: String, CaseIterable, Identifiable, Codable {
         case .grok: return "https://console.x.ai/"
         case .runway: return "https://dev.runwayml.com/"
         case .luma: return "https://lumalabs.ai/dream-machine/api/keys"
+        case .macMiniServer: return "https://ai.nanndemoya.net"
         case .localBuiltIn: return "https://www.nanndemoya.net/top"
         }
     }
@@ -134,6 +139,7 @@ public enum AIMediaProviderType: String, CaseIterable, Identifiable, Codable {
         case .grok: return [.image]
         case .runway: return [.video]
         case .luma: return [.image, .video]
+        case .macMiniServer: return [.image, .video, .bgm, .se]
         case .localBuiltIn: return [.image, .video, .bgm, .se]
         }
     }
@@ -269,6 +275,29 @@ public enum AIMediaProviderType: String, CaseIterable, Identifiable, Codable {
             return [
                 AIMediaModelSpec(id: "ray-2", displayName: "Luma Ray 2 (高精細モーション動画)", modality: .video, provider: .luma, summary: "Luma Ray 2 720p MP4動画生成"),
                 AIMediaModelSpec(id: "ray-flash-2", displayName: "Luma Ray Flash 2 (高速動画)", modality: .video, provider: .luma, summary: "Luma Ray Flash 2 高速動画生成")
+            ]
+
+        // --- MacMini (Debian) Gateway Media Models ---
+        case (.macMiniServer, .image):
+            return [
+                AIMediaModelSpec(id: "sd15-lcm", displayName: "SD 1.5 LCM (軽量・高速生成)", modality: .image, provider: .macMiniServer, summary: "MacMini CPU高速生成モデル (6ステップ)"),
+                AIMediaModelSpec(id: "sdxl-turbo", displayName: "SDXL Turbo (高精細・バランス品質)", modality: .image, provider: .macMiniServer, summary: "MacMini SDXL 4ステップ高精細生成"),
+                AIMediaModelSpec(id: "sdxl-base", displayName: "SDXL Base 1.0 (品質重視・低速)", modality: .image, provider: .macMiniServer, summary: "MacMini SDXL 18ステップ最高品質生成")
+            ]
+        case (.macMiniServer, .bgm):
+            return [
+                AIMediaModelSpec(id: "musicgen-small", displayName: "MusicGen Small (軽量・高速BGM)", modality: .bgm, provider: .macMiniServer, summary: "MacMini MusicGen 300M インストBGM作曲"),
+                AIMediaModelSpec(id: "musicgen-medium", displayName: "MusicGen Medium (品質重視BGM)", modality: .bgm, provider: .macMiniServer, summary: "MacMini MusicGen 1.5B 高品質BGM作曲")
+            ]
+        case (.macMiniServer, .se):
+            return [
+                AIMediaModelSpec(id: "audioldm-s", displayName: "AudioLDM Small (軽量・高速SE)", modality: .se, provider: .macMiniServer, summary: "MacMini AudioLDM 軽量効果音生成"),
+                AIMediaModelSpec(id: "audioldm2", displayName: "AudioLDM 2 (品質重視SE)", modality: .se, provider: .macMiniServer, summary: "MacMini AudioLDM 2 高品質効果音生成")
+            ]
+        case (.macMiniServer, .video):
+            return [
+                AIMediaModelSpec(id: "keyframe-motion", displayName: "Keyframe + Motion (軽量・高速MP4動画)", modality: .video, provider: .macMiniServer, summary: "SD1.5-LCMキーフレーム＋FFmpegモーション演出MP4"),
+                AIMediaModelSpec(id: "animatediff-lcm", displayName: "AnimateDiff LCM (AI動画生成・品質重視)", modality: .video, provider: .macMiniServer, summary: "AnimateDiffフレーム生成＋補間MP4動画")
             ]
 
         // --- Local Built-In Fallback ---
@@ -433,6 +462,19 @@ public final class ExternalMediaAPIClient {
         statusCallback: @escaping (String) -> Void,
         completion: @escaping (Result<(NSImage, URL, String), Error>) -> Void
     ) {
+        if provider == .macMiniServer {
+            generateMacMiniImage(
+                modelId: modelId,
+                prompt: prompt,
+                negativePrompt: negativePrompt,
+                aspectRatio: aspectRatio,
+                seed: seed,
+                statusCallback: statusCallback,
+                completion: completion
+            )
+            return
+        }
+
         let cleanKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanKey.isEmpty else {
             completion(.failure(MediaAPIError("[\(provider.rawValue)] のAPIキーが未登録です。「外部API・Nanndemoya認証」タブから設定してください。")))
@@ -470,6 +512,18 @@ public final class ExternalMediaAPIClient {
         statusCallback: @escaping (String) -> Void,
         completion: @escaping (Result<(NSImage, URL, String), Error>) -> Void
     ) {
+        if provider == .macMiniServer {
+            generateMacMiniVideo(
+                modelId: modelId,
+                prompt: prompt,
+                negativePrompt: negativePrompt,
+                aspectRatio: aspectRatio,
+                statusCallback: statusCallback,
+                completion: completion
+            )
+            return
+        }
+
         let cleanKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanKey.isEmpty else {
             completion(.failure(MediaAPIError("[\(provider.rawValue)] のAPIキーが未登録です。「外部API・Nanndemoya認証」タブから設定してください。")))
@@ -505,6 +559,18 @@ public final class ExternalMediaAPIClient {
         statusCallback: @escaping (String) -> Void,
         completion: @escaping (Result<(URL, String), Error>) -> Void
     ) {
+        if provider == .macMiniServer {
+            generateMacMiniAudio(
+                modality: modality,
+                modelId: modelId,
+                prompt: prompt,
+                durationSeconds: durationSeconds,
+                statusCallback: statusCallback,
+                completion: completion
+            )
+            return
+        }
+
         let cleanKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanKey.isEmpty else {
             completion(.failure(MediaAPIError("[\(provider.rawValue)] のAPIキーが未登録です。「外部API・Nanndemoya認証」タブから設定してください。")))
@@ -2195,6 +2261,160 @@ public final class ExternalMediaAPIClient {
         case 404: return "指定モデルまたはエンドポイントが見つかりません (HTTP 404)"
         case 429: return "APIレート制限または利用枠上限に達しました (HTTP 429)"
         default: return statusCode > 0 ? "HTTPステータス \(statusCode)" : "通信エラー"
+        }
+    }
+
+    // MARK: - MacMini (Debian) Gateway Local Media Generation
+    private func sendMacMiniMediaRequest(
+        endpointPath: String,
+        payload: [String: Any],
+        timeout: TimeInterval,
+        completion: @escaping (Result<[String: Any], Error>) -> Void
+    ) {
+        let base = CloudVirtualLinuxService.shared.serverBaseURL
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !base.isEmpty, let url = URL(string: "\(base)\(endpointPath)") else {
+            completion(.failure(MediaAPIError("MacMini ゲートウェイURLが未設定です。")))
+            return
+        }
+
+        var body = payload
+        body["user_id"] = CloudVirtualLinuxService.shared.currentUserId
+        let licKey = TohoAIService.shared.nanndemoyaConfig.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !licKey.isEmpty {
+            body["nanndemoya_license_key"] = licKey
+        }
+
+        var req = URLRequest(url: url, timeoutInterval: timeout)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+
+        URLSession.shared.dataTask(with: req) { data, res, err in
+            let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+            guard code == 200, let data = data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                let detail = Self.extractErrorText(data: data, statusCode: code, error: err)
+                completion(.failure(MediaAPIError("MacMiniメディア生成失敗: \(detail)")))
+                return
+            }
+            completion(.success(json))
+        }.resume()
+    }
+
+    private func generateMacMiniImage(
+        modelId: String,
+        prompt: String,
+        negativePrompt: String,
+        aspectRatio: AIImageGeneratorService.ImageAspectRatio,
+        seed: Int,
+        statusCallback: @escaping (String) -> Void,
+        completion: @escaping (Result<(NSImage, URL, String), Error>) -> Void
+    ) {
+        DispatchQueue.main.async {
+            statusCallback("MacMini (Debian) で画像を生成中 [\(modelId)]...")
+        }
+        let dims = aspectRatio.dimensions
+        let payload: [String: Any] = [
+            "prompt": prompt,
+            "negative_prompt": negativePrompt,
+            "model_id": modelId,
+            "width": dims.width,
+            "height": dims.height,
+            "seed": seed
+        ]
+        sendMacMiniMediaRequest(endpointPath: "/v1/media/image", payload: payload, timeout: 600) { result in
+            switch result {
+            case .success(let json):
+                guard let b64 = json["data_base64"] as? String,
+                      let imgData = Data(base64Encoded: b64),
+                      let saved = Self.saveImageData(imgData, prefix: "macmini_\(modelId)") else {
+                    completion(.failure(MediaAPIError("MacMiniから返却された画像データのデコードに失敗しました。")))
+                    return
+                }
+                let elapsed = json["elapsed_seconds"] as? Double ?? 0.0
+                let label = (json["display_name"] as? String) ?? modelId
+                completion(.success((saved.0, saved.1, "MacMini \(label) (\(String(format: "%.1f", elapsed))s)")))
+            case .failure(let err):
+                completion(.failure(err))
+            }
+        }
+    }
+
+    private func generateMacMiniVideo(
+        modelId: String,
+        prompt: String,
+        negativePrompt: String,
+        aspectRatio: AIImageGeneratorService.ImageAspectRatio,
+        statusCallback: @escaping (String) -> Void,
+        completion: @escaping (Result<(NSImage, URL, String), Error>) -> Void
+    ) {
+        DispatchQueue.main.async {
+            statusCallback("MacMini (Debian) でMP4動画を生成中 [\(modelId)]...")
+        }
+        let dims = aspectRatio.dimensions
+        let payload: [String: Any] = [
+            "prompt": prompt,
+            "negative_prompt": negativePrompt,
+            "model_id": modelId,
+            "width": dims.width,
+            "height": dims.height,
+            "duration_seconds": 4.0,
+            "seed": -1
+        ]
+        sendMacMiniMediaRequest(endpointPath: "/v1/media/video", payload: payload, timeout: 900) { result in
+            switch result {
+            case .success(let json):
+                guard let b64 = json["data_base64"] as? String,
+                      let vidData = Data(base64Encoded: b64),
+                      let saved = Self.saveVideoData(vidData, prefix: "macmini_\(modelId)") else {
+                    completion(.failure(MediaAPIError("MacMiniから返却された動画データのデコードに失敗しました。")))
+                    return
+                }
+                let elapsed = json["elapsed_seconds"] as? Double ?? 0.0
+                let label = (json["display_name"] as? String) ?? modelId
+                completion(.success((saved.0, saved.1, "MacMini \(label) (\(String(format: "%.1f", elapsed))s)")))
+            case .failure(let err):
+                completion(.failure(err))
+            }
+        }
+    }
+
+    private func generateMacMiniAudio(
+        modality: AIMediaModality,
+        modelId: String,
+        prompt: String,
+        durationSeconds: Double,
+        statusCallback: @escaping (String) -> Void,
+        completion: @escaping (Result<(URL, String), Error>) -> Void
+    ) {
+        let kind = modality == .bgm ? "BGM" : "効果音(SE)"
+        DispatchQueue.main.async {
+            statusCallback("MacMini (Debian) で\(kind)を生成中 [\(modelId)]...")
+        }
+        let endpoint = modality == .bgm ? "/v1/media/bgm" : "/v1/media/se"
+        let payload: [String: Any] = [
+            "prompt": prompt,
+            "model_id": modelId,
+            "duration_seconds": durationSeconds,
+            "seed": -1
+        ]
+        sendMacMiniMediaRequest(endpointPath: endpoint, payload: payload, timeout: 600) { result in
+            switch result {
+            case .success(let json):
+                guard let b64 = json["data_base64"] as? String,
+                      let wavData = Data(base64Encoded: b64),
+                      let saved = Self.saveAudioData(wavData, prefix: "macmini_\(modelId)", ext: "wav") else {
+                    completion(.failure(MediaAPIError("MacMiniから返却された音声データのデコードに失敗しました。")))
+                    return
+                }
+                let elapsed = json["elapsed_seconds"] as? Double ?? 0.0
+                let label = (json["display_name"] as? String) ?? modelId
+                completion(.success((saved, "MacMini \(label) (\(String(format: "%.1f", elapsed))s)")))
+            case .failure(let err):
+                completion(.failure(err))
+            }
         }
     }
 }

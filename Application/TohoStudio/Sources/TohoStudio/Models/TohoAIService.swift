@@ -725,6 +725,7 @@ public final class TohoAIService: ObservableObject {
         case .replicate: return replicateConfig
         case .runway: return runwayConfig
         case .luma: return lumaConfig
+        case .macMiniServer: return nil
         case .localBuiltIn: return nil
         }
     }
@@ -735,6 +736,9 @@ public final class TohoAIService: ObservableObject {
 
     public func isMediaProviderConfigured(_ provider: AIMediaProviderType) -> Bool {
         if provider == .localBuiltIn { return true }
+        if provider == .macMiniServer {
+            return !CloudVirtualLinuxService.shared.serverBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         guard let cfg = mediaConfig(for: provider) else { return false }
         return cfg.isEnabled && !cfg.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -869,6 +873,22 @@ public final class TohoAIService: ObservableObject {
                 if ok { self?.lumaConfig.isEnabled = true }
                 completion?(ok, ok ? "Luma Dream Machine 認証成功 (Ray 2 / Photon 1 利用可能)" : "Luma 認証失敗: \(errMsg)")
             }
+        case .macMiniServer:
+            let base = CloudVirtualLinuxService.shared.serverBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            guard !base.isEmpty, let url = URL(string: "\(base)/v1/media/models") else {
+                completion?(false, "MacMini ゲートウェイURLが未設定です")
+                return
+            }
+            var req = URLRequest(url: url, timeoutInterval: 10)
+            req.httpMethod = "GET"
+            URLSession.shared.dataTask(with: req) { data, res, err in
+                let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+                let ok = code == 200
+                let detail = ok ? "" : Self.extractProviderAPIError(from: data, statusCode: code, fallbackError: err)
+                DispatchQueue.main.async {
+                    completion?(ok, ok ? "MacMini メディア生成ワーカー接続成功 (\(base))" : "MacMini メディア生成接続失敗: \(detail)")
+                }
+            }.resume()
         case .localBuiltIn:
             completion?(true, "内蔵オフライン合成エンジンは常時利用可能です")
         }
