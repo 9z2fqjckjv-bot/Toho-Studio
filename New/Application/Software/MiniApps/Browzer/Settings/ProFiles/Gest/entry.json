@@ -1,0 +1,9 @@
+{
+  "schema": "tohostudio.v3.feature_entry",
+  "version": "3.0.0",
+  "feature_path": "MiniApps/Browzer/Settings/ProFiles/Gest",
+  "feature_name": "Gest",
+  "parent_program_dir": "MiniApps/Browzer/Program",
+  "guard_entrypoint": "MiniApps/Browzer/Program/program_guard.py",
+  "invocation_mode": "delegate_to_parent_program"
+}

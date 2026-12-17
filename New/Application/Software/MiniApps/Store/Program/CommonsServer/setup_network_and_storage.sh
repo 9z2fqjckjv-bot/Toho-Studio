@@ -6,6 +6,7 @@ set -euo pipefail
 # & 24TB CMR HDD LVM Partitioning + Time Machine 4TB Quota Setup Script
 # ============================================================================
 # Usage on MacMini (root):
+#   sudo bash setup_network_and_storage.sh --setup-wireguard-client /path/to/client_macmini.conf
 #   sudo bash setup_network_and_storage.sh --enable-nordvpn-pbr
 #   sudo bash setup_network_and_storage.sh --setup-caddy [db.nanndemoya.net] [ai.nanndemoya.net]
 #   sudo bash setup_network_and_storage.sh --partition-24tb /dev/sdX
@@ -13,8 +14,46 @@ set -euo pipefail
 
 PRIMARY_GW="${PRIMARY_GW:-192.168.3.1}"
 WAN_IFACE="${WAN_IFACE:-enp3s0f0}"
+GCP_WG_ENDPOINT="${GCP_WG_ENDPOINT:-104.197.53.125:51820}"
+GCP_WG_PUBKEY="${GCP_WG_PUBKEY:-BkDVPF35z2bS9NVdvDCbWo+0qEfsB+IB2mscy3pQnGY=}"
 
 case "${1:-help}" in
+  --setup-wireguard-client)
+    CONF_SRC="${2:-}"
+    echo "=== Configuring WireGuard Client (10.200.0.2/24 -> GCP VM ${GCP_WG_ENDPOINT}) ==="
+    if ! command -v wg >/dev/null 2>&1; then
+      sudo apt-get update -qq && sudo apt-get install -y wireguard
+    fi
+    if [ -n "${CONF_SRC}" ] && [ -f "${CONF_SRC}" ]; then
+      sudo install -m 600 "${CONF_SRC}" /etc/wireguard/wg0.conf
+    elif [ ! -f /etc/wireguard/wg0.conf ]; then
+      umask 077
+      PRIV_KEY="$(wg genkey)"
+      PUB_KEY="$(echo "${PRIV_KEY}" | wg pubkey)"
+      sudo tee /etc/wireguard/wg0.conf >/dev/null <<WGEOF
+[Interface]
+PrivateKey = ${PRIV_KEY}
+Address = 10.200.0.2/24
+
+[Peer]
+PublicKey = ${GCP_WG_PUBKEY}
+Endpoint = ${GCP_WG_ENDPOINT}
+AllowedIPs = 10.200.0.1/32
+PersistentKeepalive = 25
+WGEOF
+      sudo chmod 600 /etc/wireguard/wg0.conf
+      echo "Generated new MacMini WireGuard PublicKey: ${PUB_KEY}"
+      echo "Register this PublicKey on GCP VM (/etc/wireguard/wg0.conf) if not already registered."
+    fi
+    sudo systemctl enable wg-quick@wg0
+    sudo systemctl restart wg-quick@wg0
+    if command -v ufw >/dev/null 2>&1 && sudo ufw status | grep -q "Status: active"; then
+      sudo ufw allow in on wg0 to any port 8097 proto tcp || true
+      sudo ufw allow in on wg0 to any port 8095 proto tcp || true
+    fi
+    echo "Done: WireGuard tunnel active. Home router port forwarding is NOT required."
+    ;;
+
   --enable-nordvpn-pbr)
     echo "=== Configuring NordVPN Split Return Routing for Direct TCP 80/443 Inbound ==="
     if command -v nordvpn >/dev/null 2>&1; then
@@ -89,8 +128,9 @@ CADDYEOF
 
   *)
     echo "Options:"
-    echo "  --enable-nordvpn-pbr                          Allow direct router TCP 80/443 inbound while NordVPN is active"
-    echo "  --setup-caddy [db_domain] [ai_domain]         Configure automatic Let's Encrypt HTTPS for Commons (8097) & LLM Gateway (8095)"
+    echo "  --setup-wireguard-client [client_conf]        Configure WireGuard tunnel to GCP VM (104.197.53.125:51820) without opening home router ports"
+    echo "  --enable-nordvpn-pbr                          [Legacy direct-expose] Allow direct router TCP 80/443 inbound while NordVPN is active"
+    echo "  --setup-caddy [db_domain] [ai_domain]         [Legacy direct-expose] Configure local Let's Encrypt HTTPS for Commons (8097) & LLM Gateway (8095)"
     echo "  --partition-24tb /dev/sdX                     Create isolated Quarantine / Vault / Backup / 4TB TimeMachine LVM volumes"
     ;;
 esac

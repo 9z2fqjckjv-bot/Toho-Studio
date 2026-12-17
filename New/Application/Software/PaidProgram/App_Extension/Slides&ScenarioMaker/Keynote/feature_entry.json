@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "PaidProgram/App_Extension",
+  "feature_path": "Slides&ScenarioMaker/Keynote",
+  "program_dir": "../../Programs",
+  "integrity_guard": "../../Programs/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/PaidProgram/App_Extension/Slides&ScenarioMaker/Keynote",
+  "read_only_descriptor": true
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "MiniApps/Language&Area",
+  "feature_path": "Area/Country&Area",
+  "program_dir": "../../Program",
+  "integrity_guard": "../../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/MiniApps/Language&Area/Area/Country&Area",
+  "read_only_descriptor": true
+}

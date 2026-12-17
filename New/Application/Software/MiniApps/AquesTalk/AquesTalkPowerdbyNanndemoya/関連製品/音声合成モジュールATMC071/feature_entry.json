@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "MiniApps/AquesTalk",
+  "feature_path": "AquesTalkPowerdbyNanndemoya/関連製品/音声合成モジュールATMC071",
+  "program_dir": "../../../Program",
+  "integrity_guard": "../../../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/MiniApps/AquesTalk/AquesTalkPowerdbyNanndemoya/関連製品/音声合成モジュールATMC071",
+  "read_only_descriptor": true
+}

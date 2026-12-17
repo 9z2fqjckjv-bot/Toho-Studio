@@ -17,17 +17,34 @@ client_secret*.json
 *.keychain
 *.key
 
-# Large media & project resources (exceeding GitHub limits or managed separately)
+# Large media & legacy project resources (exceeding GitHub limits or managed separately)
 参考資料/
-Documents/
-*.key
+/Documents/
+Application/Documents/
 *.mp4
 *.mov
 *.wav
 Application/Resource/GeneratedAudio/
 Application/Resource/MaterialStudio/StoreDownloads/
-New/Application/Software/MiniApps/Store/Program/CommonsServer/storage/
+
+# Toho-Studio v3.0.0 user projects, exports, local assets, AI chats & private references
+New/Application/Software/*/Project/**
+New/Application/Software/AssetStudio/Asset/**
+New/Application/Software/AssetStudio/AppsExport/**
+New/Application/Software/MiniApps/TohoAIStudio/Chats/**
+New/Application/Software/MiniApps/TohoAIStudio/Memory/**
+New/Application/Software/MiniApps/TohoAIStudio/Library/**
+New/Application/Software/MiniApps/Store/Asset/**
+New/Application/Software/MiniApps/Store/Program/CommonsServer/storage/**
+New/Application/Software/MiniApps/CloudAlignment/StorageServer/storage/**
+New/Application/Documents/参考資料/
+New/Application/Documents/MaikingBook/Viewer/
+
+# Build caches & bytecode
 __pycache__/
+*.pyc
 .cache/
 .build/
+.swiftpm/
 Application/TohoStudio/.build
+New/Application/Software/.build

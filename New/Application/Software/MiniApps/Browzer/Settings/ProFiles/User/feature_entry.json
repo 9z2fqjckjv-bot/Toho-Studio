@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "MiniApps/Browzer",
+  "feature_path": "Settings/ProFiles/User",
+  "program_dir": "../../../Program",
+  "integrity_guard": "../../../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/MiniApps/Browzer/Settings/ProFiles/User",
+  "read_only_descriptor": true
+}

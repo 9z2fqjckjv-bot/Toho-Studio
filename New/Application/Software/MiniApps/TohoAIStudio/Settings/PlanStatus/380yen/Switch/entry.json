@@ -1,0 +1,9 @@
+{
+  "schema": "tohostudio.v3.feature_entry",
+  "version": "3.0.0",
+  "feature_path": "MiniApps/TohoAIStudio/Settings/PlanStatus/380yen/Switch",
+  "feature_name": "Switch",
+  "parent_program_dir": "MiniApps/TohoAIStudio/Programs",
+  "guard_entrypoint": "MiniApps/TohoAIStudio/Programs/program_guard.py",
+  "invocation_mode": "delegate_to_parent_program"
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "MiniApps/AquesTalk",
+  "feature_path": "Setting/Standard",
+  "program_dir": "../../Program",
+  "integrity_guard": "../../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/MiniApps/AquesTalk/Setting/Standard",
+  "read_only_descriptor": true
+}

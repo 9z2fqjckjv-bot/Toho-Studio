@@ -1,0 +1,9 @@
+{
+  "schema": "tohostudio.v3.feature_entry",
+  "version": "3.0.0",
+  "feature_path": "PaidProgram/ads/Processing/Year",
+  "feature_name": "Year",
+  "parent_program_dir": "PaidProgram/Program",
+  "guard_entrypoint": "PaidProgram/Program/program_guard.py",
+  "invocation_mode": "delegate_to_parent_program"
+}

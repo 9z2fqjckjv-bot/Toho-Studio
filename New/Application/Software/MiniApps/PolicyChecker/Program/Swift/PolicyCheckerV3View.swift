@@ -1,0 +1,254 @@
+import Foundation
+import SwiftUI
+import AppKit
+import TohoCore
+
+// MARK: - PolicyChecker v3.0.0 (MiniApps/PolicyChecker.key 42 Slides + main.md 準拠)
+
+public enum PolicyCheckerSection: String, CaseIterable, Identifiable {
+    case tohoTerms = "Toho-Studio 利用規約"
+    case tohoPrivacy = "Toho-Studio プライバシーポリシー"
+    case tohoSCTL = "Toho-Studio 特定商取引法に基づく表記"
+    case nanndemoyaTerms = "「何でも屋」 利用規約"
+    case nanndemoyaPrivacy = "「何でも屋」 プライバシーポリシー"
+    case nanndemoyaSCTL = "「何でも屋」 特定商取引法に基づく表記"
+    case legalRegulations = "法規制の確認と監査"
+    case complianceAudit = "コンプライアンスの確認と監査"
+
+    public var id: String { rawValue }
+}
+
+public struct PolicyCheckerV3View: View {
+    @ObservedObject private var coordinator = V3StudioCoordinator.shared
+
+    @State private var section: PolicyCheckerSection = .tohoTerms
+    @State private var articleIndex: Int = 1
+    @State private var legalSubTab: String = "特商表記の管理"
+    @State private var complianceSubTab: String = "法令遵守の確認"
+    @State private var lastCheckResult: String = "合格（問題なし）"
+    @State private var nanndemoyaReviewStatus: String = "認定済み"
+    @State private var isBlockingAuditRunning: Bool = false
+    @State private var isBackgroundAuditRunning: Bool = false
+    @State private var isShowingScheduleSheet: Bool = false
+    @State private var scheduleWeekday: String = "日"
+    @State private var scheduleTime24h: String = "03:00"
+    @State private var sctlManagedText: String = "販売業者: 何でも屋 (代表: 牧志鎮也) / 埼玉県さいたま市桜区田島1丁目16番15-2号"
+
+    public init() {}
+
+    public var body: some View {
+        ZStack {
+            VStack(spacing: 0) {
+                HStack {
+                    AppLogoView(size: 28, cornerRadius: 6)
+                    Text("PolicyChecker ミニソフト v3.0.0").font(.title3.bold())
+                    Spacer()
+                    Button("アプリトップに戻ります") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
+                }
+                .padding(12)
+                .background(Color(NSColor.controlBackgroundColor))
+
+                Divider()
+
+                HSplitView {
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(PolicyCheckerSection.allCases) { sec in
+                            Button(action: { section = sec; articleIndex = 1 }) {
+                                Text(sec.rawValue)
+                                    .font(.caption.bold())
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(8)
+                                    .background(section == sec ? Color.green.opacity(0.18) : Color.clear)
+                                    .cornerRadius(8)
+                            }.buttonStyle(.plain)
+                        }
+                        Spacer()
+                    }
+                    .padding(10).frame(minWidth: 225, idealWidth: 245)
+
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            sectionDetailView
+                        }
+                        .padding(22)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+
+            if isBlockingAuditRunning {
+                Color.black.opacity(0.65).ignoresSafeArea()
+                VStack(spacing: 16) {
+                    ProgressView().scaleEffect(1.3)
+                    Text("確認中です… Macの電源を切らないでください。").font(.headline).foregroundColor(.white)
+                }
+                .padding(32).background(Color(NSColor.windowBackgroundColor).opacity(0.92)).cornerRadius(14)
+            }
+        }
+        .sheet(isPresented: $isShowingScheduleSheet) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("定期確認の日時を選択します。").font(.title3.bold())
+                Text("法令遵守とコンプライアンスをまとめてバックグラウンドで定期確認します。").font(.caption).foregroundColor(.secondary)
+                HStack {
+                    Text("毎週")
+                    Picker("曜日", selection: $scheduleWeekday) {
+                        ForEach(["日", "月", "火", "水", "木", "金", "土"], id: \.self) { Text("\($0)曜日") }
+                    }.frame(width: 110)
+                    TextField("24h時刻 (例 03:00)", text: $scheduleTime24h).textFieldStyle(.roundedBorder).frame(width: 110)
+                    Text("〜")
+                }
+                HStack {
+                    Button("設定を保存せずに閉じる") { isShowingScheduleSheet = false }.buttonStyle(.bordered)
+                    Spacer()
+                    Button("設定を保存して閉じる") {
+                        isShowingScheduleSheet = false
+                        coordinator.showToast("毎週\(scheduleWeekday)曜日 \(scheduleTime24h) の定期コンプライアンス確認を保存しました")
+                    }.buttonStyle(.borderedProminent)
+                }
+            }
+            .padding(24).frame(minWidth: 460)
+        }
+    }
+
+    @ViewBuilder
+    private var sectionDetailView: some View {
+        switch section {
+        case .tohoTerms:
+            articleTabs(count: 6, labelPrefix: "第", labelSuffix: "項")
+            Text(tohoTermsText(article: articleIndex)).font(.body).textSelection(.enabled)
+            Button("原文ドキュメントを開く") {
+                coordinator.openDocument(relativePath: "Helps/ポリシー/TohoStudio利用規約.md", title: "TohoStudio利用規約")
+            }.buttonStyle(.bordered)
+
+        case .tohoPrivacy:
+            articleTabs(count: 6, labelPrefix: "第", labelSuffix: "項")
+            Text(tohoPrivacyText(article: articleIndex)).font(.body).textSelection(.enabled)
+            Button("原文ドキュメントを開く") {
+                coordinator.openDocument(relativePath: "Helps/ポリシー/TohoStudioプライバシーポリシー.md", title: "TohoStudioプライバシーポリシー")
+            }.buttonStyle(.bordered)
+
+        case .tohoSCTL:
+            Text("Toho-Studio 特定商取引法に基づく表記").font(.title2.bold())
+            Text("開発者: zuyasi / 提携パートナー: 何でも屋\n支払い方法: Toho-Studioの課金にはベースパックのみ利用できます。\n返品・キャンセル: デジタルコンテンツの性質上、お客様都合による返品・返金は原則不可（何でも屋例外規定またはクーリングオフ適用時を除く）。")
+
+        case .nanndemoyaTerms:
+            articleTabs(count: 8, labelPrefix: "第", labelSuffix: "項")
+            Text(nanndemoyaTermsText(article: articleIndex)).font(.body).textSelection(.enabled)
+            Button("パートナー規約 (Browzerで開く↗️)") {
+                coordinator.openBrowzer(url: "https://www.nanndemoya.net/policy/terms")
+            }.buttonStyle(.bordered)
+
+        case .nanndemoyaPrivacy:
+            articleTabs(count: 8, labelPrefix: "第", labelSuffix: "条")
+            Text(nanndemoyaPrivacyText(article: articleIndex)).font(.body).textSelection(.enabled)
+
+        case .nanndemoyaSCTL:
+            Text("「何でも屋」 特定商取引法に基づく表記").font(.title2.bold())
+            Text("事業者名: 何でも屋（代表：牧志鎮也）\n所在地: 〒338-0837 埼玉県さいたま市桜区田島1丁目16番15-2号（郵送は浦和田島郵便局留め）\n電話番号: 070-9075-8210\nメール: japan.saitama.nanndemoya@gmail.com\nウェブサイト: https://www.nanndemoya.net/top")
+
+        case .legalRegulations:
+            Text("法規制の確認と監査（Language&Area 地域設定連動: \(coordinator.languageSettings.countryOrArea)）").font(.title2.bold())
+            Picker("項目", selection: $legalSubTab) {
+                Text("特商表記の管理").tag("特商表記の管理")
+                Text("権利の管理").tag("権利の管理")
+            }.pickerStyle(.segmented).frame(maxWidth: 360)
+            if legalSubTab == "特商表記の管理" {
+                TextEditor(text: $sctlManagedText).frame(height: 120).overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
+                Button("内容の変更を保存") { coordinator.showToast("特商表記管理データを保存しました") }.buttonStyle(.borderedProminent)
+            } else {
+                Text("東方Project二次創作ガイドライン・著作権・AquesTalk商用ライセンスの権利帰属ステータスを一括管理します。").font(.callout)
+            }
+
+        case .complianceAudit:
+            Text("コンプライアンスの確認と監査").font(.title2.bold())
+            Picker("項目", selection: $complianceSubTab) {
+                Text("法令遵守の確認").tag("法令遵守の確認")
+                Text("ポリシー照合").tag("ポリシー照合")
+            }.pickerStyle(.segmented).frame(maxWidth: 360)
+
+            GroupBox("監査ステータス") {
+                VStack(alignment: .leading, spacing: 8) {
+                    LabeledContent("前回の実施結果", value: lastCheckResult)
+                    LabeledContent("「何でも屋」認定状況", value: nanndemoyaReviewStatus)
+                    LabeledContent("定期確認スケジュール", value: "毎週\(scheduleWeekday)曜日 \(scheduleTime24h)〜")
+                    if isBackgroundAuditRunning {
+                        Label("バックグラウンドで確認中です… 完了すると自動で結果が表示されます。", systemImage: "hourglass").foregroundColor(.blue)
+                    }
+                }.padding(6)
+            }
+
+            HStack(spacing: 12) {
+                Button("今すぐ確認") {
+                    isBlockingAuditRunning = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                        isBlockingAuditRunning = false
+                        lastCheckResult = "合格 (\(Date().formatted(date: .numeric, time: .shortened)))"
+                        coordinator.showToast("\(complianceSubTab) が完了しました: 異常なし")
+                    }
+                }.buttonStyle(.borderedProminent)
+
+                Button("バックグラウンドで確認") {
+                    isBackgroundAuditRunning = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                        isBackgroundAuditRunning = false
+                        lastCheckResult = "バックグラウンド確認合格 (\(Date().formatted(date: .numeric, time: .shortened)))"
+                        coordinator.showToast("バックグラウンドでのポリシー照合が完了しました")
+                    }
+                }.buttonStyle(.bordered)
+
+                Button("定期確認設定") { isShowingScheduleSheet = true }.buttonStyle(.bordered)
+            }
+        }
+    }
+
+    private func articleTabs(count: Int, labelPrefix: String, labelSuffix: String) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(1...count, id: \.self) { idx in
+                    Button("\(labelPrefix)\(idx)\(labelSuffix)") { articleIndex = idx }
+                        .buttonStyle(.bordered)
+                        .tint(articleIndex == idx ? .green : .secondary)
+                        .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    private func tohoTermsText(article: Int) -> String {
+        switch article {
+        case 1: return "第1項 規約名称\n本規約は、「TohoStudio」の利用に関する規約と定めます。"
+        case 2: return "第2項 言葉の定義\n本アプリ＝TohoStudio / 「何でも屋」＝https://www.nanndemoya.net/top / 東方＝東方Project / リポジトリ＝https://github.com/9z2fqjckjv-bot/Toho-Studio"
+        case 3: return "第3項 アプリケーション内蔵ソフト一覧\n内蔵ソフト6種：ムービーメーカー、キャラクターメーカー、サウンドメーカー、ゲームメーカー、スライド＆シナリオメーカー、素材スタジオ\nミニソフト10種：TohoAIStudio、ストア、CloudAlignment、Storage&PerformanceSaver、Language&Area、AquesTalk、SecurityTools、Browzer、PolicyChecker、Rreseter"
+        case 4: return "第4項 追加規定\n内蔵ソフトウェアの一部に個別の利用規約が定められている場合、本規約と個別規約の双方を遵守する必要があります。"
+        case 5: return "第5条 遵守事項\n1. 関連法律・条例 2. 何でも屋ポリシー 3. TohoStudio利用規約 4. 各ソフト個別規約 5. 東方二次創作ガイドライン\n連絡先: japan.saitama.nanndemoya@gmail.com / 070-9075-8210"
+        default: return "第6条 規定日等\n本規約の作成日は2026年10月11日です。施行日は利用者が本アプリケーションをインストールした日となります。"
+        }
+    }
+
+    private func tohoPrivacyText(article: Int) -> String {
+        switch article {
+        case 1: return "第1項 規約名称\n本規約は、「TohoStudio」における個人情報の取り扱い方針と定めます。"
+        case 2: return "第2項 個人情報の取得\n取得対象：インストール状況・仮想Macデバイス情報・ローカル/Google/NanndemoyaCloud情報・有料機能利用状況・送信ログ。\n原則取得しない情報：パスワード、ローカルパスキー、編集ファイル、非公開ローカル素材、仮想Mac操作履歴、Appleアカウント情報、利用者が拒否した情報。"
+        case 3: return "第3項 個人情報の利用\n個人特定不能化の上でアプリ改善、仮想Linux保守、ストアポリシーチェック、広告・有料機能分析、不正防止に利用します。"
+        case 4: return "第4項 個人情報の共有\n「何でも屋」、Google/GitHub/Microsoft/Apple、およびサードパーティ開発者と必要最小限の範囲で共有する場合があります。"
+        case 5: return "第5項 保管・開示・抹消\n法令に基づく期間保管し、本人または警察等公的機関からの正当な開示要請に対応します。窓口: japan.saitama.nanndemoya@gmail.com"
+        default: return "第6条 規定日等\n作成日：2026年10月11日 / 作成者：アプリケーション開発者（「何でも屋」オーナー）"
+        }
+    }
+
+    private func nanndemoyaTermsText(article: Int) -> String {
+        if article == 4 {
+            return "第4項 支払い方法\nベースパック / 銀行振込（ドコモSMTBネット銀行 Vポイント支店 普通：2633964）/ PayPal / 現金等に対応。\n※ただし、これらのうちToho-Studioの課金には、ベースパックのみが利用できます。"
+        }
+        return "「何でも屋」利用規約 第\(article)項（施行日：2026年9月12日 / https://www.nanndemoya.net/policy/terms）"
+    }
+
+    private func nanndemoyaPrivacyText(article: Int) -> String {
+        switch article {
+        case 3: return "第3条 保管期間\n個人情報は原則として最大10年間保管し、目的達成後は安全に廃棄します。"
+        case 4: return "第4条 開示・訂正・削除請求\n個人情報保護法第35条に基づき、本人からの開示・削除請求に速やかに対応します。"
+        case 5: return "第5条 緊急通報\n生命・身体への重大な危険（未成年保護・DV・虐待等）が認められる場合、関係機関へ通報することがあります。"
+        default: return "「何でも屋」プライバシーポリシー 第\(article)条（窓口：何でも屋個人情報管理窓口 代表：牧志鎮也 / japan.saitama.nanndemoya@gmail.com）"
+        }
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "MiniApps/TohoAIStudio",
+  "feature_path": "Settings/API/Claude",
+  "program_dir": "../../../Programs",
+  "integrity_guard": "../../../Programs/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/MiniApps/TohoAIStudio/Settings/API/Claude",
+  "read_only_descriptor": true
+}

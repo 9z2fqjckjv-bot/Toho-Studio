@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "PaidProgram",
+  "feature_path": "PaidInfo/Usage/Storage",
+  "program_dir": "../../../Program",
+  "integrity_guard": "../../../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/PaidProgram/PaidInfo/Usage/Storage",
+  "read_only_descriptor": true
+}

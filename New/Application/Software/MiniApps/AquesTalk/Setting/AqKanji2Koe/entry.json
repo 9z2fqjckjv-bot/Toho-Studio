@@ -1,0 +1,9 @@
+{
+  "schema": "tohostudio.v3.feature_entry",
+  "version": "3.0.0",
+  "feature_path": "MiniApps/AquesTalk/Setting/AqKanji2Koe",
+  "feature_name": "AqKanji2Koe",
+  "parent_program_dir": "MiniApps/AquesTalk/Program",
+  "guard_entrypoint": "MiniApps/AquesTalk/Program/program_guard.py",
+  "invocation_mode": "delegate_to_parent_program"
+}

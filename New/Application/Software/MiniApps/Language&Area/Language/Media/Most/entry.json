@@ -1,0 +1,9 @@
+{
+  "schema": "tohostudio.v3.feature_entry",
+  "version": "3.0.0",
+  "feature_path": "MiniApps/Language&Area/Language/Media/Most",
+  "feature_name": "Most",
+  "parent_program_dir": "MiniApps/Language&Area/Program",
+  "guard_entrypoint": "MiniApps/Language&Area/Program/program_guard.py",
+  "invocation_mode": "delegate_to_parent_program"
+}

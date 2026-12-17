@@ -15,7 +15,7 @@ import subprocess
 from typing import Dict, Any
 
 WAN_STATUS_JSON = os.environ.get("WAN_FAILOVER_JSON", "/run/wan-failover.json")
-PUBLIC_DOMAIN = os.environ.get("COMMONS_PUBLIC_DOMAIN", "db.nanndemoya.net")
+PUBLIC_DOMAIN = os.environ.get("COMMONS_PUBLIC_DOMAIN", "studio.nanndemoya.net")
 PRIMARY_ROUTER_IP = os.environ.get("PRIMARY_ROUTER_IP", "192.168.3.1")
 POCKET_ROUTER_IP = os.environ.get("POCKET_ROUTER_IP", "192.168.0.1")
 

@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "MiniApps/PolicyChecker",
+  "feature_path": "Toho-Studio",
+  "program_dir": "../Program",
+  "integrity_guard": "../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/MiniApps/PolicyChecker/Toho-Studio",
+  "read_only_descriptor": true
+}

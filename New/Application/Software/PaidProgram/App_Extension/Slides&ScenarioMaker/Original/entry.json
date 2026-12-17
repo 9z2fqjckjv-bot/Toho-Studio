@@ -1,0 +1,9 @@
+{
+  "schema": "tohostudio.v3.feature_entry",
+  "version": "3.0.0",
+  "feature_path": "PaidProgram/App_Extension/Slides&ScenarioMaker/Original",
+  "feature_name": "Original",
+  "parent_program_dir": "PaidProgram/App_Extension/Programs",
+  "guard_entrypoint": "PaidProgram/App_Extension/Programs/program_guard.py",
+  "invocation_mode": "delegate_to_parent_program"
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "MiniApps/Rreseter",
+  "feature_path": "Delete/All-Delete",
+  "program_dir": "../../Program",
+  "integrity_guard": "../../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/MiniApps/Rreseter/Delete/All-Delete",
+  "read_only_descriptor": true
+}

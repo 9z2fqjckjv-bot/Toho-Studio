@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "PaidProgram",
+  "feature_path": "AI/3600yen",
+  "program_dir": "../../Program",
+  "integrity_guard": "../../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/PaidProgram/AI/3600yen",
+  "read_only_descriptor": true
+}

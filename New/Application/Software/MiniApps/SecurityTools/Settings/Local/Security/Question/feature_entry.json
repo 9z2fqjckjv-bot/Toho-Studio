@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "MiniApps/SecurityTools",
+  "feature_path": "Settings/Local/Security/Question",
+  "program_dir": "../../../../Program",
+  "integrity_guard": "../../../../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/MiniApps/SecurityTools/Settings/Local/Security/Question",
+  "read_only_descriptor": true
+}

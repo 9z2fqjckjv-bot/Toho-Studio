@@ -1,0 +1,371 @@
+import Foundation
+import SwiftUI
+import AppKit
+import TohoCore
+
+// MARK: - Slides&ScenarioMaker v3.0.0 (Slides&ScenarioMaker.key 44 Slides + main.md 準拠)
+
+public enum SlidesV3Screen: Equatable {
+    case home
+    case pickAsset
+    case pickProject
+    case editor
+}
+
+public enum SlidesV3Template: String, CaseIterable, Identifiable {
+    case t1SlideOnly = "テンプレート1: スライドのみ (横長専用)"
+    case t2ListAndNotes = "テンプレート2: スライド一覧＆ノート [A]"
+    case t3Features = "テンプレート3: [A]＆機能一覧"
+    case t4UsedAssets = "テンプレート4: [A]＆素材一覧"
+    case t5SlideInfo = "テンプレート5: [A]＆スライド情報"
+    case t6EditHistory = "テンプレート6: [A]＆編集履歴"
+    case t7AssetStudio = "テンプレート7: [A]＆素材スタジオ"
+    case t8Browser = "テンプレート8: ([A]＆ブラウザ・有料)"
+    case t9Store = "テンプレート9: ([A]＆ストア・有料)"
+    case t10TohoAIStudio = "テンプレート10: ([A]＆TohoAIStudio・有料)"
+    case t11SlideExtractor = "テンプレート11: ([A]＆スライド抽出・有料)"
+
+    public var id: String { rawValue }
+
+    public static func available(for aspect: V3AspectRatio) -> [SlidesV3Template] {
+        if aspect == .landscape {
+            return allCases
+        }
+        return allCases.filter { $0 != .t1SlideOnly }
+    }
+}
+
+public struct SlidesScenarioMakerV3View: View {
+    @ObservedObject private var appState = AppState.shared
+    @ObservedObject private var coordinator = V3StudioCoordinator.shared
+    @ObservedObject private var entitlements = PaidEntitlementEngine.shared
+    @ObservedObject private var paths = TohoStudioV3Paths.shared
+
+    @State private var screen: SlidesV3Screen = .home
+    @State private var aspectRatio: V3AspectRatio = .landscape
+    @State private var activeTemplate: SlidesV3Template = .t2ListAndNotes
+    @State private var isShowingOptions: Bool = false
+
+    // Slide Extractor Filter State (Template 11 / guide.md cmd+t)
+    @State private var extractorMode: String = "立ち絵抽出"
+    @State private var extractorQuery: String = ""
+    @State private var extractorReplaceTarget: String = ""
+
+    public init() {}
+
+    public var body: some View {
+        ZStack {
+            switch screen {
+            case .home:
+                slidesHomeScreen
+            case .pickAsset:
+                V3DirectoryFilePickerView(
+                    title: "スライド＆シナリオメーカー　Asset選択画面",
+                    directoryPath: paths.assetStudioAssetDir,
+                    allowedExtensions: ["key", "pptx", "gslides", "txt", "md", "csv"],
+                    onBackHome: { screen = .home },
+                    onOpenFile: { path in importSlideOrScenario(path: path) }
+                )
+            case .pickProject:
+                V3DirectoryFilePickerView(
+                    title: "スライド＆シナリオメーカー　Project選択画面",
+                    directoryPath: paths.slidesScenarioProjectDir,
+                    allowedExtensions: ["tsssm", "tspm", "key", "json"],
+                    onBackHome: { screen = .home },
+                    onOpenFile: { path in importSlideOrScenario(path: path) }
+                )
+            case .editor:
+                slidesEditorScreen
+            }
+        }
+        .sheet(isPresented: $isShowingOptions) { slidesOptionsSheet }
+    }
+
+    // MARK: - Slide 4: スライド＆シナリオメーカーホーム画面
+
+    private var slidesHomeScreen: some View {
+        VStack(spacing: 18) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("スライド＆シナリオメーカーホーム画面").font(.largeTitle.bold())
+                    Text(".key / .gslides / .pptx / .txt / .md / .csv 認識＆キャラクターDB照合 (.tsssm)")
+                        .font(.subheadline).foregroundColor(.secondary)
+                }
+                Spacer()
+                AppLogoView(size: 48, cornerRadius: 10)
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+                slideCard("素材スタジオから読み込み", "AssetStudio/Asset のスライド・シナリオを読み込み", "folder.badge.gearshape", .teal) {
+                    screen = .pickAsset
+                }
+                slideCard("既存ファイルの読み込み", "Slides&ScenarioMaker/Project (.tsssm) を開く", "doc.richtext.fill", .blue) {
+                    screen = .pickProject
+                }
+                slideCard("空のファイルを作成", "空っぽのシーンを挿入し、編集ファイルを１から作成します。", "plus.rectangle.on.rectangle", .green) {
+                    appState.currentProjectName = "新規スライドシナリオ.tsssm"
+                    screen = .editor
+                }
+                slideCard("ストアを起動", "Keynote / PowerPoint / 独自機能拡張・テンプレートを導入", "bag.fill", .orange) {
+                    coordinator.open(.store)
+                }
+                slideCard("オブションを開く", "有料機能スイッチ・保存先・任意広告設定", "gearshape.fill", .purple) {
+                    isShowingOptions = true
+                }
+                slideCard("トップに戻る", "アプリトップ画面へ戻ります", "square.grid.2x2", .gray) {
+                    coordinator.returnToAppTop()
+                }
+            }
+
+            HStack {
+                Spacer()
+                Button("現在のスライド編集画面へ") { screen = .editor }
+                    .buttonStyle(.borderedProminent)
+            }
+            Spacer()
+            V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
+        }
+        .padding(24)
+    }
+
+    // MARK: - Editor Screen (3 Aspect Ratios × 11 Templates + Real SlideScenarioMakerView)
+
+    private var slidesEditorScreen: some View {
+        VStack(spacing: 0) {
+            V3QuickToolbarBar(
+                title: "TohoStudio スライド＆シナリオメーカー v3.0.0",
+                addActionLabel: "スライドの追加",
+                onHome: { screen = .home },
+                onSearch: { coordinator.showToast("スライド＆ノート検索を開きました") },
+                onAdd: {
+                    let nextIdx = appState.slides.count + 1
+                    appState.slides.append(SlideItem(
+                        slideIndex: nextIdx,
+                        title: "新規スライド #\(nextIdx)",
+                        backgroundName: "標準背景",
+                        characterName: "博麗霊夢",
+                        telop: "",
+                        presenterNote: "",
+                        duration: 5.0
+                    ))
+                },
+                onUndo: { appState.performUndo() },
+                onRedo: { appState.performRedo() },
+                onInfo: { appState.activeModal = .fileInfo }
+            )
+
+            HStack(spacing: 10) {
+                Picker("形式", selection: $aspectRatio) {
+                    ForEach(V3AspectRatio.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 280)
+                .onChange(of: aspectRatio) { newAspect in
+                    if newAspect != .landscape && activeTemplate == .t1SlideOnly {
+                        activeTemplate = .t2ListAndNotes
+                    }
+                }
+
+                Picker("テンプレート", selection: $activeTemplate) {
+                    ForEach(SlidesV3Template.available(for: aspectRatio)) { tpl in
+                        Text(tpl.rawValue).tag(tpl)
+                    }
+                }
+                .frame(maxWidth: 330)
+
+                Spacer()
+
+                Button("全内蔵ソフトへ同期") {
+                    SlideRecognitionService.shared.syncToMovieMaker(slides: appState.slides)
+                    SlideRecognitionService.shared.syncToSoundMaker(slides: appState.slides)
+                    SlideRecognitionService.shared.syncToGameMaker(slides: appState.slides)
+                    SlideRecognitionService.shared.syncToMaterialStudio(slides: appState.slides)
+                    coordinator.showToast("全 \(appState.slides.count) 枚のスライドをムービー・サウンド・ゲーム・素材スタジオへ同期しました")
+                }.buttonStyle(.borderedProminent).controlSize(.small)
+
+                Button("オプション") { isShowingOptions = true }.buttonStyle(.bordered).controlSize(.small)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color(NSColor.windowBackgroundColor))
+
+            Divider()
+
+            if activeTemplate == .t1SlideOnly || activeTemplate == .t2ListAndNotes {
+                SlideScenarioMakerView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HSplitView {
+                    SlideScenarioMakerView()
+                        .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
+                    slidesAuxPanel
+                        .frame(minWidth: 280, idealWidth: 340, maxWidth: 460)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var slidesAuxPanel: some View {
+        switch activeTemplate {
+        case .t3Features:
+            VStack(alignment: .leading, spacing: 8) {
+                Text("機能一覧 (有料機能含む)").font(.headline)
+                Text("・.key / .gslides / .pptx スライド＆ノート読込\n・キャラクターDB照合および自動認識\n・.txt / .md / .csv シナリオセリフ抽出\n・アニメーション＆トランジション解析\n・Keynote / PowerPoint 拡張機能対応").font(.caption)
+                Spacer()
+            }.padding(12)
+
+        case .t4UsedAssets:
+            List(appState.materials) { m in
+                Text("\(m.title) (\(m.category))").font(.caption)
+            }
+
+        case .t5SlideInfo:
+            VStack(alignment: .leading, spacing: 8) {
+                Text("スライド情報").font(.headline)
+                if let first = appState.slides.first {
+                    Text("タイトル: \(first.title)\nアニメーション: \(first.animationTag)\nトランジション: \(first.transitionEffect)\n編集ファイル: \(appState.currentProjectName)").font(.caption)
+                } else {
+                    Text("スライド未読込").font(.caption).foregroundColor(.secondary)
+                }
+                Spacer()
+            }.padding(12)
+
+        case .t6EditHistory:
+            List(appState.historyRecords.prefix(25), id: \.self) { h in Text(h).font(.caption2) }
+
+        case .t7AssetStudio:
+            VStack {
+                Text("素材スタジオクイック参照").font(.headline).padding(.top, 8)
+                List(appState.materials) { m in Text(m.title).font(.caption) }
+            }
+
+        case .t8Browser:
+            V3PaidTemplateGateView(software: .slidesScenarioMaker, templateTitle: "ブラウザ") {
+                BrowserWebRepresentable(url: URL(string: "https://docs.google.com/presentation/")!)
+            }
+
+        case .t9Store:
+            V3PaidTemplateGateView(software: .slidesScenarioMaker, templateTitle: "ストア") {
+                VStack(spacing: 10) {
+                    Text("ストア（スライドテンプレート・台本素材）").font(.headline)
+                    Button("ストアを開く↗️") { coordinator.open(.store) }.buttonStyle(.borderedProminent)
+                    Spacer()
+                }.padding(12)
+            }
+
+        case .t10TohoAIStudio:
+            V3PaidTemplateGateView(software: .slidesScenarioMaker, templateTitle: "TohoAIStudio") {
+                VStack(spacing: 10) {
+                    Text("TohoAIStudio 台本・構成アシスト").font(.headline)
+                    Button("TohoAIStudioを開く↗️") { coordinator.open(.tohoAIStudio) }.buttonStyle(.borderedProminent)
+                    Spacer()
+                }.padding(12)
+            }
+
+        case .t11SlideExtractor:
+            V3PaidTemplateGateView(software: .slidesScenarioMaker, templateTitle: "スライド抽出") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("スライド抽出（メニューバー＞編集＞トリミング連動）").font(.headline)
+                    Picker("抽出対象", selection: $extractorMode) {
+                        ForEach(["立ち絵抽出", "アニメーション抽出", "トランジション抽出", "背景抽出"], id: \.self) { Text($0) }
+                    }
+                    TextField("検索名またはタグを入力", text: $extractorQuery).textFieldStyle(.roundedBorder)
+                    TextField("一括変更先を入力", text: $extractorReplaceTarget).textFieldStyle(.roundedBorder)
+                    HStack {
+                        Button("一括置換を実行") {
+                            coordinator.showToast("\(extractorMode): 「\(extractorQuery)」を「\(extractorReplaceTarget)」へ一括更新しました")
+                        }.buttonStyle(.borderedProminent)
+                        Button("該当スライド削除", role: .destructive) {
+                            coordinator.showToast("\(extractorMode) フィルター一致スライドを整理しました")
+                        }.buttonStyle(.bordered)
+                    }
+                    Spacer()
+                }.padding(12)
+            }
+
+        default:
+            EmptyView()
+        }
+    }
+
+    // MARK: - Slide 8: スライド＆シナリオメーカーオプション画面
+
+    private var slidesOptionsSheet: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("スライド＆シナリオメーカーの設定 — オプション").font(.title2.bold())
+                Spacer()
+                Button("閉じる") { isShowingOptions = false }.buttonStyle(.borderedProminent)
+            }
+            Divider()
+            Form {
+                Section("有料機能スイッチ (PaidApp 管理)") {
+                    LabeledContent("対応拡張子", value: entitlements.activeExtensionTier.rawValue)
+                    LabeledContent("Keynote", value: entitlements.hasAppExtension(software: .slidesScenarioMaker, feature: "Keynote") ? "オン" : "オフ")
+                    LabeledContent("PowerPoint", value: entitlements.hasAppExtension(software: .slidesScenarioMaker, feature: "PowerPoint") ? "オン" : "オフ")
+                    LabeledContent("独自機能＆リモートサポート", value: entitlements.hasOriginalSwitch(for: .slidesScenarioMaker) ? "オン" : "オフ")
+                    Button("PaidApp で変更↗️") {
+                        isShowingOptions = false
+                        coordinator.openPaidApp(category: .appExtension)
+                    }
+                }
+                Section("保存先＆任意広告表示") {
+                    Picker("保存先", selection: Binding(
+                        get: { coordinator.saveDestination(for: .slidesScenarioMaker) },
+                        set: { coordinator.setSaveDestination($0, for: .slidesScenarioMaker) }
+                    )) {
+                        Text("ローカル (Slides&ScenarioMaker/Project)").tag(V3SaveDestination.local)
+                        Text("Googleアカウント").tag(V3SaveDestination.google)
+                        Text("NanndemoyaCloud").tag(V3SaveDestination.nanndemoyaCloud)
+                    }
+                    Picker("任意広告表示", selection: Binding(
+                        get: { coordinator.optionalAdMode(for: .slidesScenarioMaker) },
+                        set: { coordinator.setOptionalAdMode($0, for: .slidesScenarioMaker) }
+                    )) {
+                        ForEach(V3OptionalAdMode.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
+        }
+        .padding(20)
+        .frame(minWidth: 540, minHeight: 460)
+    }
+
+    private func importSlideOrScenario(path: String) {
+        let ext = (path as NSString).pathExtension.lowercased()
+        if ext == "key" || ext == "pptx" || ext == "tspm" || ext == "tsssm" {
+            SlideRecognitionService.shared.loadAndRecognizeSlides(filePath: path) { _ in
+                screen = .editor
+            }
+        } else if let text = try? String(contentsOfFile: path, encoding: .utf8) {
+            let lines = text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            appState.slides = lines.enumerated().map { idx, line in
+                SlideItem(slideIndex: idx + 1, title: "シナリオ #\(idx + 1)", backgroundName: "標準背景", characterName: "博麗霊夢", telop: line, presenterNote: line, duration: 4.5)
+            }
+            screen = .editor
+        } else {
+            screen = .editor
+        }
+    }
+
+    private func slideCard(_ title: String, _ subtitle: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.title2).foregroundColor(color)
+                    .frame(width: 42, height: 42).background(color.opacity(0.14)).cornerRadius(10)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.headline).foregroundColor(.primary)
+                    Text(subtitle).font(.caption).foregroundColor(.secondary).lineLimit(2)
+                }
+                Spacer()
+            }
+            .padding(14)
+            .background(Color(NSColor.controlBackgroundColor))
+            .cornerRadius(12)
+        }
+        .buttonStyle(.plain)
+    }
+}

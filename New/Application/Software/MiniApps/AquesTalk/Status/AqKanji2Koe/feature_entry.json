@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "MiniApps/AquesTalk",
+  "feature_path": "Status/AqKanji2Koe",
+  "program_dir": "../../Program",
+  "integrity_guard": "../../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/MiniApps/AquesTalk/Status/AqKanji2Koe",
+  "read_only_descriptor": true
+}

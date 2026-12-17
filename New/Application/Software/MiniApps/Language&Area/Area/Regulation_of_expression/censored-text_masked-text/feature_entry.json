@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "MiniApps/Language&Area",
+  "feature_path": "Area/Regulation_of_expression/censored-text_masked-text",
+  "program_dir": "../../../Program",
+  "integrity_guard": "../../../Program/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/MiniApps/Language&Area/Area/Regulation_of_expression/censored-text_masked-text",
+  "read_only_descriptor": true
+}

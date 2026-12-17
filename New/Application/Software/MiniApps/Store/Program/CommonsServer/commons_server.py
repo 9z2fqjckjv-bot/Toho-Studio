@@ -43,6 +43,9 @@ from quarantine_pipeline import run_full_quarantine_pipeline
 PORT = int(os.environ.get("COMMONS_PUBLIC_PORT", "8097"))
 MAX_SINGLE_UPLOAD_BYTES = int(os.environ.get("COMMONS_MAX_UPLOAD_BYTES", str(2 * 1024 * 1024 * 1024)))  # 2GB
 MAX_CHUNK_BYTES = 16 * 1024 * 1024  # 16MB max per chunk
+GOOGLE_CLIENT_IDS = [c.strip() for c in os.environ.get("TOHO_GOOGLE_CLIENT_IDS", "").split(",") if c.strip()]
+NANNDEMOYA_DOMAINS = {"nanndemoya.online", "nanndemoya.net", "nanndemoya.site", "nanndemoya.jp", "nanndemoya.org"}
+REQUIRE_USER_AUTH = os.environ.get("COMMONS_REQUIRE_USER_AUTH", "1") == "1"
 
 app = FastAPI(
     title="TohoStudio Open Commons Dedicated Server",
@@ -111,6 +114,88 @@ def _verify_toho_client(
 
 # Fix Tuple import typing for runtime annotation safety
 from typing import Tuple
+
+
+def _resolve_bearer_user(authorization: Optional[str], required: bool) -> Optional[Dict[str, Any]]:
+    if not authorization or not authorization.startswith("Bearer "):
+        if required:
+            raise HTTPException(status_code=401, detail="Authorization: Bearer トークンが必要です。")
+        return None
+    raw_token = authorization.split(" ", 1)[1].strip()
+    if not raw_token:
+        if required:
+            raise HTTPException(status_code=401, detail="認証トークンが空です。")
+        return None
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    now_iso = utc_iso()
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT u.* FROM auth_sessions s
+            JOIN users u ON s.user_id = u.user_id
+            WHERE s.token_hash = ? AND s.revoked = 0 AND s.expires_at > ?
+            """,
+            (token_hash, now_iso),
+        ).fetchone()
+        if not row:
+            if required:
+                raise HTTPException(status_code=401, detail="セッションが無効または期限切れです。")
+            return None
+        return dict(row)
+
+
+class CommonsGoogleVerifyRequest(BaseModel):
+    id_token: str
+
+
+@app.post("/api/v1/auth/google/verify")
+def verify_commons_google_auth(req: CommonsGoogleVerifyRequest):
+    try:
+        from google.oauth2 import id_token as google_id_token
+        from google.auth.transport import requests as google_requests
+
+        claims = google_id_token.verify_oauth2_token(req.id_token, google_requests.Request())
+    except Exception:
+        raise HTTPException(status_code=401, detail="Google ID トークンの署名検証に失敗しました。")
+
+    if GOOGLE_CLIENT_IDS and claims.get("aud") not in GOOGLE_CLIENT_IDS:
+        raise HTTPException(status_code=401, detail="許可されていない OAuth クライアントIDです。")
+    if not claims.get("email_verified"):
+        raise HTTPException(status_code=401, detail="メール未確認の Google アカウントです。")
+
+    sub = str(claims.get("sub", "")).strip()
+    email = str(claims.get("email", "")).strip().lower()
+    hd = str(claims.get("hd", "")).strip().lower()
+    if not sub or not email:
+        raise HTTPException(status_code=401, detail="ID トークンに sub/email が含まれていません。")
+
+    is_nanndemoya = bool(hd and hd in NANNDEMOYA_DOMAINS and email.endswith("@" + hd))
+    account_type = "NanndemoyaCloud" if is_nanndemoya else "Google"
+    user_id = f"google:{sub}"
+    now_iso = utc_iso()
+    from datetime import datetime, timedelta, timezone
+    expires_at = (datetime.now(timezone.utc) + timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    with _DB_WRITE_LOCK, get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO users (user_id, google_sub, email, account_type, hd, role, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, 'user', ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                email = excluded.email,
+                account_type = excluded.account_type,
+                hd = excluded.hd,
+                updated_at = excluded.updated_at
+            """,
+            (user_id, sub, email, account_type, hd or None, now_iso, now_iso),
+        )
+        conn.execute(
+            "INSERT INTO auth_sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+            (token_hash, user_id, expires_at, now_iso),
+        )
+    return {"access_token": token, "token_type": "Bearer", "expires_at": expires_at, "user_id": user_id, "account_type": account_type}
 
 
 # ==============================================================================
@@ -374,6 +459,7 @@ class StoreCheckoutRequest(BaseModel):
 async def checkout_store_item(
     ts_id: str,
     request: Request,
+    authorization: Optional[str] = Header(default=None),
     x_toho_client: Optional[str] = Header(default=None),
     x_toho_device_uuid: Optional[str] = Header(default=None),
     x_toho_timestamp: Optional[str] = Header(default=None),
@@ -384,7 +470,10 @@ async def checkout_store_item(
     device_uuid, remote_ip = _verify_toho_client(
         request, x_toho_client, x_toho_device_uuid, x_toho_timestamp, x_toho_nonce, x_toho_signature, raw_body
     )
+    auth_user = _resolve_bearer_user(authorization, required=REQUIRE_USER_AUTH)
     req = StoreCheckoutRequest.model_validate_json(raw_body or b"{}")
+    effective_user_id = auth_user["user_id"] if auth_user else req.user_id
+    is_admin = bool(auth_user and auth_user.get("role") == "admin")
     policy = get_wan_policy()
 
     with get_conn() as conn:
@@ -400,16 +489,16 @@ async def checkout_store_item(
         if row["price_jpy"] > 0:
             ent = conn.execute(
                 "SELECT grant_type FROM user_entitlements WHERE user_id = ? AND ts_id = ?",
-                (req.user_id, ts_id),
+                (effective_user_id, ts_id),
             ).fetchone()
             if ent:
                 access_type = ent["grant_type"]
-            elif row["owner_user_id"] == req.user_id or req.user_id == "zuyasi":
+            elif row["owner_user_id"] == effective_user_id or is_admin:
                 access_type = "owner_or_admin"
             else:
                 raise HTTPException(status_code=402, detail=f"このアイテム（¥{row['price_jpy']}）の入手にはストア決済または認可済みチケットが必要です。")
 
-    audit = append_delivery_audit_log(ts_id, req.user_id, device_uuid, remote_ip, access_type)
+    audit = append_delivery_audit_log(ts_id, effective_user_id, device_uuid, remote_ip, access_type)
     dl_token = secrets.token_urlsafe(32)
     with _NONCE_LOCK:
         _DOWNLOAD_TOKENS[dl_token] = {
@@ -512,6 +601,7 @@ class UploadInitRequest(BaseModel):
 @app.post("/api/v1/store/upload/init")
 async def init_quarantine_upload(
     request: Request,
+    authorization: Optional[str] = Header(default=None),
     x_toho_client: Optional[str] = Header(default=None),
     x_toho_device_uuid: Optional[str] = Header(default=None),
     x_toho_timestamp: Optional[str] = Header(default=None),
@@ -522,11 +612,14 @@ async def init_quarantine_upload(
     device_uuid, _ = _verify_toho_client(
         request, x_toho_client, x_toho_device_uuid, x_toho_timestamp, x_toho_nonce, x_toho_signature, raw_body
     )
+    auth_user = _resolve_bearer_user(authorization, required=REQUIRE_USER_AUTH)
     policy = get_wan_policy()
     if not policy["allow_uploads"]:
         raise HTTPException(status_code=503, detail=policy["notice"])
 
     req = UploadInitRequest.model_validate_json(raw_body)
+    if auth_user:
+        req.owner_user_id = auth_user["user_id"]
     valid_kinds = {"video", "se", "bgm", "image", "character_psd", "extension", "base_app", "mini_app"}
     if req.asset_kind not in valid_kinds:
         raise HTTPException(status_code=400, detail=f"未対応のアセット種別です: {req.asset_kind}")

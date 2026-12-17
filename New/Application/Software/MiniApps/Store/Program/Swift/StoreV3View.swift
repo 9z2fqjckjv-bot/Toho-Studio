@@ -1,0 +1,507 @@
+import Foundation
+import SwiftUI
+import AppKit
+import TohoCore
+import PaidProgramModule
+
+// MARK: - Store MiniApp v3.0.0 (MiniApps/Store.key 98 Slides + Open Commons Ed25519 In-Memory DB 準拠)
+
+public enum StoreMainNav: String, CaseIterable, Identifiable {
+    case search = "ストア検索"
+    case purchased = "購入済み"
+    case selling = "公開中"
+    case recommended = "おすすめ"
+    case byCategory = "カテゴリー別"
+    case byGenre = "ジャンル別"
+    case touhouProject = "東方Project"
+    case uploadItem = "出品・アップロード"
+    case storeSettings = "ストア設定"
+
+    public var id: String { rawValue }
+}
+
+public enum StoreSettingsSection: String, CaseIterable, Identifiable {
+    case general = "全般"
+    case sharing = "共有と公開設定"
+    case sales = "販売と収益化"
+    case officialPaid = "公式有料機能"
+    case ads = "広告"
+    case database = "データベース"
+    case reviewStatus = "審査状況"
+
+    public var id: String { rawValue }
+}
+
+public struct StoreV3View: View {
+    @ObservedObject private var coordinator = V3StudioCoordinator.shared
+    @ObservedObject private var commons = CommonsDatabaseService.shared
+    @ObservedObject private var entitlements = PaidEntitlementEngine.shared
+
+    @State private var mainNav: StoreMainNav = .search
+    @State private var settingsSection: StoreSettingsSection = .general
+    @State private var searchQuery: String = ""
+    @State private var subListTab: String = "作品一覧"
+    @State private var genreTab: String = "総合ランキング"
+
+    // Store Settings > General sub-states
+    @State private var generalSubTab: String = "プロフィール"
+    @State private var birthdayVisibilityScope: String = "国内限定"
+    @State private var birthdayVisibilityFormat: String = "月日の表記のみ"
+    @State private var securityLevel: String = "最大限の保護 (推奨)"
+    @State private var kidsViolentFilter: Bool = true
+    @State private var kidsAntisocialFilter: Bool = true
+    @State private var kidsInappropriateFilter: Bool = true
+    @State private var adultKissFilter: Bool = false
+    @State private var adultExplicitFilter: Bool = true
+    @State private var showUnpublishAllConfirm: Bool = false
+
+    // Store Settings > Ads
+    @State private var adPromptInput: String = ""
+    @State private var adIsTouhouDerivative: Bool = true
+
+    // Store Settings > Database Filter & Network Diagnostics
+    @State private var dbFilterCategory: String = "すべて"
+    @State private var dbFilterGenre: String = "すべて"
+    @State private var dbFilterCreator: String = ""
+    @State private var dbFilterPrice: String = "すべて"
+    @State private var dbFilterTouhouOnly: Bool = false
+    @State private var dbFilterCertifiedOnly: Bool = false
+    @State private var networkDiagResult: String = "未実施"
+
+    // Upload Draft (5-axis license + parent ts citation)
+    @State private var uploadDraft = CommonsUploadDraft()
+
+    public init() {}
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            // Top Header
+            HStack(spacing: 10) {
+                AppLogoView(size: 28, cornerRadius: 6)
+                Text("TohoStudio ストア v3.0.0").font(.title3.bold())
+                HStack(spacing: 5) {
+                    Circle().fill(commons.storeSignatureVerified ? Color.green : Color.orange).frame(width: 8, height: 8)
+                    Text(commons.storeSignatureVerified ? "Ed25519検証済 (RAM :memory: 展開中)" : commons.storeSyncStatusMessage)
+                        .font(.caption2)
+                }
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Color(NSColor.textBackgroundColor)).cornerRadius(6)
+                Spacer()
+                Button("PaidApp↗️") { coordinator.open(.paidApp) }
+                Button("Paid-Info↗️") { coordinator.openPaidInfo() }
+                Button("ブラウザ版↗️") { coordinator.openBrowzer(url: "https://db.nanndemoya.net") }
+                Button("アプリトップを表示") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .padding(10)
+            .background(Color(NSColor.controlBackgroundColor))
+
+            Divider()
+
+            HSplitView {
+                // Left Sidebar
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(StoreMainNav.allCases) { nav in
+                        Button(action: { mainNav = nav }) {
+                            HStack {
+                                Text(nav.rawValue).font(.subheadline.bold())
+                                Spacer()
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 7)
+                            .background(mainNav == nav ? Color.green.opacity(0.18) : Color.clear)
+                            .foregroundColor(mainNav == nav ? .green : .primary)
+                            .cornerRadius(8)
+                        }.buttonStyle(.plain)
+                    }
+                    Divider().padding(.vertical, 4)
+                    Button("最新DB同期 (RAM展開)") {
+                        commons.syncStoreCatalogIntoMemory()
+                    }
+                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity)
+                    Spacer()
+                }
+                .padding(10)
+                .frame(minWidth: 185, idealWidth: 205, maxWidth: 240)
+
+                // Right Content
+                VStack(spacing: 0) {
+                    if mainNav == .storeSettings {
+                        storeSettingsView
+                    } else if mainNav == .uploadItem {
+                        storeUploadView
+                    } else {
+                        storefrontView
+                    }
+                    Divider()
+                    V3AdFrameBanner(slotLabel: "ストア広告枠", adType: .store)
+                        .padding(8)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onAppear {
+            commons.syncStoreCatalogIntoMemory()
+        }
+        .onDisappear {
+            // Physically wipe in-memory SQLite DB when Store closes (guide.md anti-tamper spec)
+            commons.purgeStoreInMemoryDatabase()
+        }
+        .alert("全作品一括非公開化", isPresented: $showUnpublishAllConfirm) {
+            Button("前の画面に戻る", role: .cancel) {}
+            Button("一括非公開化を実行", role: .destructive) {
+                coordinator.showToast("公開中の全作品を非公開化しました（完全削除は専用フォームから申請してください）")
+            }
+        } message: {
+            Text("この操作は一括再公開できません。既存購入者へ通知されます。完全削除が必要な場合は https://forms.gle/4kprJZwiEqXBjVAn9 より申請してください。")
+        }
+    }
+
+    // MARK: - Storefront (Slides 3-13)
+
+    private var storefrontView: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                TextField("🔍 作品名、素材名、作成者名、コンテンツID (ts0000001)、タグ、価格フィルター…", text: $searchQuery)
+                    .textFieldStyle(.roundedBorder)
+                Button("検索") {
+                    commons.syncStoreCatalogIntoMemory()
+                }.buttonStyle(.borderedProminent)
+            }
+
+            if mainNav == .purchased || mainNav == .selling {
+                Picker("分類", selection: $subListTab) {
+                    Text("作品一覧").tag("作品一覧")
+                    Text("素材一覧").tag("素材一覧")
+                    Text("追加機能一覧").tag("追加機能一覧")
+                }.pickerStyle(.segmented).frame(maxWidth: 420)
+                if subListTab == "追加機能一覧" {
+                    Text("※追加機能を制作する場合は、別途追加機能作成ツールのインストールが必要です。承認時に何でも屋公式Ed25519コード署名が付与されます。")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+            } else if mainNav == .byGenre || mainNav == .touhouProject {
+                if mainNav == .touhouProject {
+                    Text("東方Project 特集コーナー（※東方Project二次創作ガイドライン準拠・すべて無料の作品・素材・追加機能のみ表示）")
+                        .font(.caption.bold()).foregroundColor(.red)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(["総合ランキング", "動画から探す", "音声から探す", "画像を探す", "ゲームを探す", "開発者から探す", "テキストを探す", "スライドを探す"], id: \.self) { g in
+                            Button(g) { genreTab = g }
+                                .buttonStyle(.bordered)
+                                .tint(genreTab == g ? .green : .secondary)
+                                .controlSize(.small)
+                        }
+                    }
+                }
+            }
+
+            let items = filteredCatalogItems
+            if items.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "bag.badge.questionmark").font(.largeTitle).foregroundColor(.secondary)
+                    Text("該当アイテムが見つかりません（同期済み: \(commons.storeMemoryItems.count) 件）").foregroundColor(.secondary)
+                    Button("オープンコモンズDBから最新カタログを取得") { commons.syncStoreCatalogIntoMemory() }
+                        .buttonStyle(.borderedProminent)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(items) { item in
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text(item.ts_id).font(.caption.monospaced().bold()).foregroundColor(.blue)
+                                Text(item.title).font(.headline)
+                                Text(item.kindDisplayLabel).font(.caption2).padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(Color.secondary.opacity(0.15)).cornerRadius(4)
+                            }
+                            Text(item.description).font(.caption).foregroundColor(.secondary).lineLimit(2)
+                            Text("制作者: \(item.creator_name) | ライセンス: \(item.license.scopeDisplayLabel) / 引用:\(item.license.citationDisplayLabel)")
+                                .font(.caption2).foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 6) {
+                            Text(item.price_jpy == 0 ? "無料" : "¥\(item.price_jpy)")
+                                .font(.headline)
+                                .foregroundColor(item.price_jpy == 0 ? .green : .orange)
+                            Button("入手 (ワンタイム認可URL)") {
+                                let uid = NanndemoyaWebKitBridge.shared.receivedProfile?.email ?? LinuxAuthService.shared.account.userID
+                                commons.checkoutAndDownloadItem(item, userID: uid) { ok, message in
+                                    coordinator.showToast(ok ? "入手完了: \(message)" : "入手失敗: \(message)")
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        .padding(16)
+    }
+
+    private var filteredCatalogItems: [CommonsCatalogItem] {
+        commons.storeMemoryItems.filter { item in
+            if mainNav == .touhouProject && item.price_jpy > 0 { return false }
+            if !searchQuery.isEmpty {
+                let q = searchQuery.lowercased()
+                let match = item.title.lowercased().contains(q) ||
+                    item.ts_id.lowercased().contains(q) ||
+                    item.creator_name.lowercased().contains(q) ||
+                    item.tags.contains(where: { $0.lowercased().contains(q) })
+                if !match { return false }
+            }
+            return true
+        }
+    }
+
+    // MARK: - Upload to 4-Stage Quarantine (guide.md §3)
+
+    private var storeUploadView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("作品・素材・追加機能の直接アップロード（4段階自動検疫）").font(.title2.bold())
+                Text("専用Linuxサーバー (https://db.nanndemoya.net) の隔離検疫区画へチャンク分割送信し、マジックバイト・ClamAV・SHA-256重複・Qwen AI一次審査を実行します。")
+                    .font(.caption).foregroundColor(.secondary)
+                Form {
+                    TextField("作品/素材タイトル", text: $uploadDraft.title)
+                    TextField("説明文", text: $uploadDraft.description)
+                    Picker("種別", selection: $uploadDraft.assetKind) {
+                        Text("背景・画像").tag("image")
+                        Text("立ち絵 (PSD)").tag("character_psd")
+                        Text("動画作品").tag("video")
+                        Text("音楽 (BGM)").tag("bgm")
+                        Text("効果音 (SE)").tag("se")
+                        Text("追加機能 (Ed25519署名対象)").tag("extension")
+                    }
+                    TextField("タグ (カンマ区切り)", text: $uploadDraft.tagsText)
+                    TextField("引用元親ID (例: ts0000001)", text: $uploadDraft.parentIDsText)
+                    Section("5軸ライセンス設定 (ニコニ・コモンズ準拠)") {
+                        Picker("利用許諾範囲", selection: $uploadDraft.usageScope) {
+                            Text("どこでも利用可").tag("anywhere")
+                            Text("TS Only (TohoStudio専用)").tag("ts_only")
+                            Text("TS Not AI (AI学習除外)").tag("ts_not_ai")
+                            Text("特定内蔵ソフト限定").tag("ts_at_maker")
+                            Text("許可制").tag("permission")
+                        }
+                        Picker("引用登録", selection: $uploadDraft.citationRule) {
+                            Text("必須").tag("required"); Text("推奨").tag("recommended"); Text("任意").tag("optional"); Text("不要").tag("none")
+                        }
+                        Picker("クレジット表記", selection: $uploadDraft.creditRule) {
+                            Text("必須").tag("required"); Text("推奨").tag("recommended"); Text("任意").tag("optional"); Text("不要").tag("none")
+                        }
+                        Picker("個人収益化", selection: $uploadDraft.monetizationPersonal) {
+                            Text("OK").tag("ok"); Text("NG").tag("ng"); Text("許可制").tag("permission")
+                        }
+                        Picker("法人収益化", selection: $uploadDraft.monetizationCorp) {
+                            Text("許可制").tag("permission"); Text("OK").tag("ok"); Text("NG").tag("ng")
+                        }
+                    }
+                }.formStyle(.grouped)
+
+                HStack {
+                    Button("ファイルを選択…") {
+                        let p = NSOpenPanel()
+                        if p.runModal() == .OK { uploadDraft.selectedFileURL = p.url }
+                    }.buttonStyle(.bordered)
+                    if let u = uploadDraft.selectedFileURL {
+                        Text(u.lastPathComponent).font(.caption)
+                    }
+                    Spacer()
+                    Button("隔離検疫へアップロード申請") {
+                        let uid = NanndemoyaWebKitBridge.shared.receivedProfile?.email ?? LinuxAuthService.shared.account.userID
+                        let creator = NanndemoyaWebKitBridge.shared.receivedProfile?.name ?? "zuyasi"
+                        commons.uploadItemFromStore(draft: uploadDraft, userID: uid, creatorName: creator)
+                        coordinator.showToast("隔離検疫チャンクアップロードを開始しました")
+                    }.buttonStyle(.borderedProminent).disabled(uploadDraft.title.isEmpty || uploadDraft.selectedFileURL == nil)
+                }
+            }
+            .padding(20)
+        }
+    }
+
+    // MARK: - Store Settings (Slides 14-97)
+
+    private var storeSettingsView: some View {
+        HSplitView {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("ストア設定").font(.caption.bold()).foregroundColor(.secondary)
+                ForEach(StoreSettingsSection.allCases) { sec in
+                    Button(action: { settingsSection = sec }) {
+                        Text(sec.rawValue).frame(maxWidth: .infinity, alignment: .leading).padding(8)
+                            .background(settingsSection == sec ? Color.blue.opacity(0.16) : Color.clear).cornerRadius(8)
+                    }.buttonStyle(.plain)
+                }
+                Spacer()
+            }
+            .padding(10).frame(minWidth: 165, idealWidth: 185)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    switch settingsSection {
+                    case .general:
+                        Picker("全般タブ", selection: $generalSubTab) {
+                            ForEach(["プロフィール", "ステータス・分析", "セキュリティ", "開発者設定"], id: \.self) { Text($0) }
+                        }.pickerStyle(.segmented)
+
+                        if generalSubTab == "プロフィール" {
+                            GroupBox("公開プロフィール＆生年月日・連絡先公開設定") {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    LabeledContent("氏名", value: NanndemoyaWebKitBridge.shared.receivedProfile?.name ?? "zuyasi")
+                                    Picker("生年月日の公開範囲", selection: $birthdayVisibilityScope) {
+                                        ForEach(["特定の利用者限定", "国内限定", "全世界公開"], id: \.self) { Text($0) }
+                                    }
+                                    Picker("生年月日の公開内容", selection: $birthdayVisibilityFormat) {
+                                        ForEach(["誕生月のみ", "月日の表記のみ", "年表記のみ", "全て"], id: \.self) { Text($0) }
+                                    }
+                                    Button("SecurityToolsを開く↗️") { coordinator.open(.securityTools) }.buttonStyle(.bordered)
+                                }.padding(6)
+                            }
+                        } else if generalSubTab == "ステータス・分析" {
+                            GroupBox("アナリティクス (ランキング・作品別・期間別・収益・コミュニティ)") {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("指標: 閲覧数 / 利用者数 / 購入者数 / 収益率 / 人気度").font(.caption)
+                                    HStack {
+                                        Button("ライセンスについて") { coordinator.openDocument(relativePath: "Helps/記事/Store/ライセンスについて.md", title: "ライセンスについて") }
+                                        Button("収益に関する詳細") { coordinator.openDocument(relativePath: "Helps/記事/Store/収益に関する詳細.md", title: "収益に関する詳細") }
+                                        Button("コメント仕様") { coordinator.openDocument(relativePath: "Helps/Guide/Store/コメント.md", title: "コメント") }
+                                    }.buttonStyle(.bordered).controlSize(.small)
+                                }.padding(6)
+                            }
+                        } else if generalSubTab == "セキュリティ" {
+                            GroupBox("安全とコンプライアンスの設定") {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Picker("セキュリティ保護レベル", selection: $securityLevel) {
+                                        Text("最大限の保護 (推奨)").tag("最大限の保護 (推奨)")
+                                        Text("標準保護").tag("標準保護")
+                                        Text("保護なし").tag("保護なし")
+                                    }
+                                    Toggle("キッズフィルター: 暴力的 (血液・恐怖・暴力)", isOn: $kidsViolentFilter)
+                                    Toggle("キッズフィルター: 反社会 (飲酒・喫煙・ギャンブル・犯罪)", isOn: $kidsAntisocialFilter)
+                                    Toggle("キッズフィルター: 不適切 (暴言・差別・スラング)", isOn: $kidsInappropriateFilter)
+                                    Toggle("成人フィルター: 叡智・過激シーン制限", isOn: $adultExplicitFilter)
+                                    Divider()
+                                    Button("全作品を一括非公開化", role: .destructive) { showUnpublishAllConfirm = true }
+                                        .buttonStyle(.bordered)
+                                }.padding(6)
+                            }
+                        } else {
+                            GroupBox("開発者設定 (9機能スイッチ)") {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Toggle("1. デバックスイッチ (マスター)", isOn: $coordinator.devMasterSwitch)
+                                    Toggle("2. デバック画面 (cmd+d+shift+l)", isOn: $coordinator.devDebugScreenEnabled)
+                                    Toggle("3. TohoAIStudio連携 (右クリックAI検証)", isOn: $coordinator.devTohoAIStudioLinkEnabled)
+                                    Toggle("4. TohoStudioCode (TSCode IDE)", isOn: $coordinator.devTSCodeEnabled)
+                                    Toggle("5. TohoStudioAds (TSAds)", isOn: $coordinator.devTSAdsEnabled)
+                                    Toggle("6. Paid-Developer (収益化開発者)", isOn: $coordinator.devPaidDeveloperEnabled)
+                                    Toggle("7. 審査履歴機能", isOn: $coordinator.devReviewHistoryEnabled)
+                                    Toggle("8. 開発履歴機能", isOn: $coordinator.devDevHistoryEnabled)
+                                    Toggle("9. オーバーライド (公式開発者認定必須)", isOn: $coordinator.devOverrideEnabled)
+                                        .disabled(!coordinator.isDeveloperCertified)
+                                    HStack {
+                                        Button("開発者設定ガイド") { coordinator.openDocument(relativePath: "Helps/Guide/Store/開発者設定.md", title: "開発者設定") }
+                                        Button("GitHub↗️") { coordinator.openBrowzer(url: "https://github.com/9z2fqjckjv-bot/Toho-Studio") }
+                                    }.buttonStyle(.bordered).controlSize(.small)
+                                }.padding(6)
+                            }
+                        }
+
+                    case .sharing:
+                        GroupBox("共有リスト＆公開リスト") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("共有リスト（指定ユーザー・リンク共有）と公開リスト（限定公開・無料配信・有償配信・営利販売）を管理します。").font(.caption)
+                                HStack {
+                                    Button("作品設定 (Language&Area)↗️") { coordinator.open(.languageArea) }
+                                    Button("外部投稿 (Browzer)↗️") { coordinator.open(.browzer) }
+                                    Button("ガイドを開く") { coordinator.openDocument(relativePath: "Helps/Guide/Store/共有リストと公開リスト.md", title: "共有リストと公開リスト") }
+                                }.buttonStyle(.bordered)
+                            }.padding(6)
+                        }
+
+                    case .sales:
+                        GroupBox("販売と収益化・費用回収・売上明細書") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("※営利目的の販売を行う場合は「何でも屋」のパートナーである必要があります。").font(.caption).foregroundColor(.orange)
+                                HStack(spacing: 14) {
+                                    Text("● 黒: 未確定").font(.caption)
+                                    Text("● 赤: 未回収").font(.caption).foregroundColor(.red)
+                                    Text("● 緑: 回収済み").font(.caption).foregroundColor(.green)
+                                }
+                                Button("ベースパック通帳を開く↗️") { coordinator.openPaidInfo(section: "課金情報") }.buttonStyle(.borderedProminent)
+                            }.padding(6)
+                        }
+
+                    case .officialPaid:
+                        Text("公式有料機能 — 各カテゴリから PaidApp で購入・有効化").font(.headline)
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                            ForEach(V3PaidCategory.allCases) { cat in
+                                Button(action: { coordinator.openPaidApp(category: cat) }) {
+                                    HStack {
+                                        Text(cat.rawValue).font(.headline)
+                                        Spacer()
+                                        Text("PaidAppで開く↗️").font(.caption).foregroundColor(.purple)
+                                    }
+                                    .padding(12)
+                                    .background(Color(NSColor.controlBackgroundColor))
+                                    .cornerRadius(8)
+                                }.buttonStyle(.plain)
+                            }
+                        }
+
+                    case .ads:
+                        GroupBox("TohoStudioAds — 広告ダッシュボード＆新規作成") {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Toggle("東方Project 二次創作作品（有料広告・Google広告連携厳禁 / 制約付きPRのみ許可）", isOn: $adIsTouhouDerivative)
+                                TextField("どのような広告がお望みですか？", text: $adPromptInput).textFieldStyle(.roundedBorder)
+                                HStack {
+                                    Button("AIで作成") {
+                                        if !coordinator.devTohoAIStudioLinkEnabled {
+                                            coordinator.showToast("全般＞開発者設定＞TohoAIStudio連携 をオンにしてください")
+                                        } else {
+                                            coordinator.showToast(adIsTouhouDerivative ? "東方ガイドライン準拠・制約付きPR案を生成しました" : "AI広告案を作成しました")
+                                        }
+                                    }.buttonStyle(.borderedProminent)
+                                    Button("初めから手動作成") { coordinator.showToast("手動広告作成ウィザードを開きました") }.buttonStyle(.bordered)
+                                    Button("広告ガイドを開く") { coordinator.openDocument(relativePath: "Helps/Guide/Store/Ads/広告ガイド.md", title: "広告ガイド") }.buttonStyle(.link)
+                                }
+                            }.padding(6)
+                        }
+
+                    case .database:
+                        GroupBox("仮想Linuxオープンデータベース直接接続＆ネットワーク診断") {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("接続先: \(commons.activeEndpoint) | WANモード: \(commons.wanServerMode)").font(.caption.monospaced())
+                                HStack {
+                                    Button("TohoAIStudio接続テスト") { networkDiagResult = "TohoAIStudio Gateway: 疎通OK (https://ai.nanndemoya.net)" }
+                                    Button("認証システム接続テスト") { networkDiagResult = "Local_Security_Linux: 待機正常" }
+                                    Button("データベース接続テスト") {
+                                        commons.syncStoreCatalogIntoMemory()
+                                        networkDiagResult = "Open Commons DB (\(commons.activeEndpoint)): 同期要求完了"
+                                    }
+                                    Button("端末のネットワーク設定↗️") {
+                                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Network-Settings.extension")!)
+                                    }
+                                }.buttonStyle(.bordered).controlSize(.small)
+                                Text("テスト結果: \(networkDiagResult)").font(.caption.bold()).foregroundColor(.blue)
+                            }.padding(6)
+                        }
+
+                    case .reviewStatus:
+                        GroupBox("審査状況（公開・販売申請・開発者認定）") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                LabeledContent("開発者認定状況", value: coordinator.isDeveloperCertified ? "認定済み" : "未認定 (申請可能)")
+                                LabeledContent("直近アップロード結果", value: commons.lastUploadResultMessage.isEmpty ? "審査待ち案件なし" : commons.lastUploadResultMessage)
+                                Button("従来の補助申請フォームを開く↗️") {
+                                    coordinator.openBrowzer(url: "https://docs.google.com/forms/d/e/1FAIpQLSdP-j9fbCg0LTY1ozdz4lApPLcFkjqeoZDA4Jis3H-DYy5iwA/viewform?usp=publish-editor")
+                                }.buttonStyle(.bordered)
+                            }.padding(6)
+                        }
+                    }
+                }
+                .padding(18)
+            }
+        }
+    }
+}

@@ -28,9 +28,23 @@ SNAPSHOT_DIR = os.environ.get("COMMONS_SNAPSHOT_DIR", os.path.join(STORAGE_ROOT,
 for d in (os.path.dirname(DB_PATH), QUARANTINE_DIR, VAULT_DIR, SNAPSHOT_DIR):
     os.makedirs(d, exist_ok=True)
 
-# Deterministic 32-byte seed (override via COMMONS_ED25519_SEED_HEX in /opt/tohostudio-commons/.env on production)
-DEFAULT_SEED_HEX = hashlib.sha256(b"TohoStudio-Nanndemoya-OpenCommons-Ed25519-MasterSeed-v3").hexdigest()
-SEED_HEX = os.environ.get("COMMONS_ED25519_SEED_HEX", DEFAULT_SEED_HEX)
+def _load_or_create_secret(env_name: str, filename: str, nbytes: int = 32) -> str:
+    val = os.environ.get(env_name, "").strip()
+    if val:
+        return val
+    key_path = os.path.join(STORAGE_ROOT, filename)
+    if os.path.exists(key_path):
+        with open(key_path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    import secrets
+    val = secrets.token_hex(nbytes)
+    with open(key_path, "w", encoding="utf-8") as f:
+        f.write(val)
+    os.chmod(key_path, 0o600)
+    return val
+
+
+SEED_HEX = _load_or_create_secret("COMMONS_ED25519_SEED_HEX", ".ed25519_seed.hex", 32)
 
 try:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -114,7 +128,7 @@ except ImportError:
         return (R + S).hex()
 
 # Client HMAC shared key for authenticating genuine TohoStudio macOS clients
-CLIENT_HMAC_SECRET = os.environ.get("COMMONS_CLIENT_HMAC_SECRET", "toho-commons-client-v3-nanndemoya-2026")
+CLIENT_HMAC_SECRET = _load_or_create_secret("COMMONS_CLIENT_HMAC_SECRET", ".client_hmac_secret", 32)
 
 _DB_WRITE_LOCK = threading.Lock()
 
@@ -278,6 +292,26 @@ def init_commons_db() -> None:
                 granted_at TEXT NOT NULL,
                 PRIMARY KEY (user_id, ts_id)
             );
+
+            CREATE TABLE IF NOT EXISTS users (
+                user_id TEXT PRIMARY KEY,
+                google_sub TEXT UNIQUE,
+                email TEXT,
+                account_type TEXT NOT NULL DEFAULT 'Google',
+                hd TEXT,
+                role TEXT NOT NULL DEFAULT 'user',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS auth_sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                expires_at TEXT NOT NULL,
+                revoked INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_commons_auth_sessions_user ON auth_sessions(user_id);
             """
         )
 

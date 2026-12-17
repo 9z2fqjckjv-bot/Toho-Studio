@@ -39,13 +39,17 @@ fi
 "${REMOTE_DIR}/venv/bin/pip" install --quiet -r "${REMOTE_DIR}/requirements.txt"
 
 if [ ! -f "${REMOTE_DIR}/.env" ]; then
-    cat << 'ENVEOF' > "${REMOTE_DIR}/.env"
+    GEN_ADMIN_TOKEN="$(openssl rand -hex 32)"
+    GEN_HMAC_SECRET="$(openssl rand -hex 32)"
+    GEN_SEED_HEX="$(openssl rand -hex 32)"
+    cat << ENVEOF > "${REMOTE_DIR}/.env"
 COMMONS_PUBLIC_PORT=8097
 COMMONS_CONSOLE_HOST=127.0.0.1
 COMMONS_CONSOLE_PORT=8098
-COMMONS_PUBLIC_DOMAIN=db.nanndemoya.net
-COMMONS_ADMIN_TOKEN=nanndemoya-commons-admin-2026
-COMMONS_CLIENT_HMAC_SECRET=toho-commons-client-v3-nanndemoya-2026
+COMMONS_PUBLIC_DOMAIN=studio.nanndemoya.net
+COMMONS_ADMIN_TOKEN=${GEN_ADMIN_TOKEN}
+COMMONS_CLIENT_HMAC_SECRET=${GEN_HMAC_SECRET}
+COMMONS_ED25519_SEED_HEX=${GEN_SEED_HEX}
 OLLAMA_BASE_URL=http://127.0.0.1:11434
 COMMONS_REVIEW_MODEL=qwen2.5:3b
 ENVEOF

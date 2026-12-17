@@ -34,15 +34,17 @@ from commons_db import (
 )
 from network_guard import get_wan_policy, run_router_diagnostics
 
+import hmac
+
 CONSOLE_HOST = os.environ.get("COMMONS_CONSOLE_HOST", "127.0.0.1")
 CONSOLE_PORT = int(os.environ.get("COMMONS_CONSOLE_PORT", "8098"))
-ADMIN_TOKEN = os.environ.get("COMMONS_ADMIN_TOKEN", "nanndemoya-commons-admin-2026")
+ADMIN_TOKEN = os.environ.get("COMMONS_ADMIN_TOKEN", "")
 
 console_app = FastAPI(title="TohoStudio Open Commons Admin Console", version="3.0.0")
 
 
 def _check_admin(token: Optional[str]) -> None:
-    if token != ADMIN_TOKEN:
+    if not ADMIN_TOKEN or not token or not hmac.compare_digest(token, ADMIN_TOKEN):
         raise HTTPException(status_code=401, detail="管理者トークンが一致しません。")
 
 

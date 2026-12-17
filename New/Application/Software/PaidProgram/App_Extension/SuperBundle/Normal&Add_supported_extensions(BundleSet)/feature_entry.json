@@ -1,0 +1,9 @@
+{
+  "schema_version": "3.0.0",
+  "module": "PaidProgram/App_Extension",
+  "feature_path": "SuperBundle/Normal&Add_supported_extensions(BundleSet)",
+  "program_dir": "../../Programs",
+  "integrity_guard": "../../Programs/integrity_guard.py",
+  "dispatch_route": "tohostudio://v3/PaidProgram/App_Extension/SuperBundle/Normal&Add_supported_extensions(BundleSet)",
+  "read_only_descriptor": true
+}
