@@ -247,6 +247,11 @@ public final class CloudVirtualLinuxService: ObservableObject {
     @Published public var adRewardPromptsPerView: Int = 5
     @Published public var quotaStatus: UserQuotaStatus = UserQuotaStatus()
 
+    public var userQuota: UserQuotaStatus {
+        get { quotaStatus }
+        set { quotaStatus = newValue }
+    }
+
     @Published public var totalPromptsMonthly: Int = 300
     @Published public var remainingPrompts: Int = 30
     @Published public var lastNotificationSentThreshold: Int? = nil

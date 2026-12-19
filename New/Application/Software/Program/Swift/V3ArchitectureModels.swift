@@ -314,6 +314,16 @@ public struct V3LanguageSettings: Codable, Equatable {
     public var use24HourClock: Bool = true
     public var osAutoSynced: Bool = true
 
+    // Compatibility aliases for Language&Area / PolicyChecker UI bindings
+    public var mediaMost: String { get { mediaPrimary } set { mediaPrimary = newValue } }
+    public var appMost: String { get { appPrimary } set { appPrimary = newValue } }
+    public var documentsMost: String { get { documentPrimary } set { documentPrimary = newValue } }
+    public var documentsSub: String { get { documentSub } set { documentSub = newValue } }
+    public var checkerMost: String { get { checkerPrimary } set { checkerPrimary = newValue } }
+    public var countryOrArea: String { get { countryOrRegion } set { countryOrRegion = newValue } }
+    public var timeZone: String { get { timeZoneIdentifier } set { timeZoneIdentifier = newValue } }
+    public var use24HourFormat: Bool { get { use24HourClock } set { use24HourClock = newValue } }
+
     public init() {}
 }
 

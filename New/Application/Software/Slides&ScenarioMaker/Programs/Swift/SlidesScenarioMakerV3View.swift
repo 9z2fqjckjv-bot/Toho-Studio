@@ -142,10 +142,10 @@ public struct SlidesScenarioMakerV3View: View {
                     appState.slides.append(SlideItem(
                         slideIndex: nextIdx,
                         title: "新規スライド #\(nextIdx)",
-                        backgroundName: "標準背景",
-                        characterName: "博麗霊夢",
                         telop: "",
                         presenterNote: "",
+                        backgroundName: "標準背景",
+                        characterName: "博麗霊夢",
                         duration: 5.0
                     ))
                 },
@@ -343,7 +343,7 @@ public struct SlidesScenarioMakerV3View: View {
         } else if let text = try? String(contentsOfFile: path, encoding: .utf8) {
             let lines = text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
             appState.slides = lines.enumerated().map { idx, line in
-                SlideItem(slideIndex: idx + 1, title: "シナリオ #\(idx + 1)", backgroundName: "標準背景", characterName: "博麗霊夢", telop: line, presenterNote: line, duration: 4.5)
+                SlideItem(slideIndex: idx + 1, title: "シナリオ #\(idx + 1)", telop: line, presenterNote: line, backgroundName: "標準背景", characterName: "博麗霊夢", duration: 4.5)
             }
             screen = .editor
         } else {

@@ -157,6 +157,10 @@ public final class NanndemoyaWebKitBridge: NSObject, WKScriptMessageHandler, Obs
         NanndemoyaCloudService.shared.currentAccount = nil
     }
 
+    public func clearCachedProfile() {
+        signOut()
+    }
+
     private func applyToAppServices(_ profile: NanndemoyaAuthenticatedProfile) {
         let account = NanndemoyaCloudAccount(
             accountId: profile.email,
