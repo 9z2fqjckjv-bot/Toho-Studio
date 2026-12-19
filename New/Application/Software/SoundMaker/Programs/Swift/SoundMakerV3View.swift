@@ -88,6 +88,12 @@ public struct SoundMakerV3View: View {
     @State private var seFadeOut: Double = 0
     @State private var seAdvancedFadeInChar: String = ""
     @State private var seAdvancedFadeOutChar: String = ""
+    @State private var isShowingReassignConfirm: Bool = false
+    @State private var telopR: Double = 100
+    @State private var telopG: Double = 100
+    @State private var telopB: Double = 100
+    @State private var newSymbolKey: String = ""
+    @State private var newSymbolVal: String = ""
     @State private var seRepeat: Bool = false
     @State private var seCutDialogue: Bool = false
     @State private var seContinuous: Bool = false
@@ -337,8 +343,18 @@ public struct SoundMakerV3View: View {
                 HStack {
                     LabeledContent("キャラクターNo", value: "\(selectedCharNo)")
                     Button("50音順で再割り当て") {
-                        coordinator.showToast("キャラクターNoを50音順で再割り当てし保存しました")
+                        isShowingReassignConfirm = true
                     }.buttonStyle(.bordered)
+                }
+                .confirmationDialog("50音順でキャラクターNoを再割り当てしますか？", isPresented: $isShowingReassignConfirm) {
+                    Button("実行する") {
+                        coordinator.showToast("キャラクターNoを50音順で再割り当てし保存しました")
+                    }
+                    Button("キャラクターNoのリセット", role: .destructive) {
+                        selectedCharNo = 1
+                        coordinator.showToast("キャラクターNoをリセットしました")
+                    }
+                    Button("キャンセル", role: .cancel) {}
                 }
                 TextField("キャラクターネーム", text: $selectedCharName)
                 Picker("出典", selection: $selectedCharSource) {
@@ -356,6 +372,14 @@ public struct SoundMakerV3View: View {
                         coordinator.open(.characterMaker)
                     }.buttonStyle(.bordered)
                 }
+                HStack {
+                    Slider(value: $telopR, in: 0...100) { Text("R: \(Int(telopR))") }
+                    Slider(value: $telopG, in: 0...100) { Text("G: \(Int(telopG))") }
+                    Slider(value: $telopB, in: 0...100) { Text("B: \(Int(telopB))") }
+                }
+                .onChange(of: telopR) { _ in syncHexFromRGB() }
+                .onChange(of: telopG) { _ in syncHexFromRGB() }
+                .onChange(of: telopB) { _ in syncHexFromRGB() }
             }
             .formStyle(.grouped)
 
@@ -591,6 +615,31 @@ public struct SoundMakerV3View: View {
                     }
                     Toggle("2. 音声記号列のカスタム", isOn: $defaultOptions.customVoiceSymbolEnabled)
                         .disabled(defaultOptions.lockDialogueGenerationMethod)
+                    if defaultOptions.customVoiceSymbolEnabled {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(defaultOptions.customVoiceSymbolKeys.enumerated()), id: \.offset) { idx, key in
+                                let val = idx < defaultOptions.customVoiceSymbolValues.count ? defaultOptions.customVoiceSymbolValues[idx] : ""
+                                HStack {
+                                    Text("\(key) → \(val)").font(.caption)
+                                    Spacer()
+                                    Button("削除") {
+                                        defaultOptions.customVoiceSymbolKeys.remove(at: idx)
+                                        if idx < defaultOptions.customVoiceSymbolValues.count { defaultOptions.customVoiceSymbolValues.remove(at: idx) }
+                                    }.buttonStyle(.bordered).controlSize(.mini)
+                                }
+                            }
+                            HStack {
+                                TextField("表記", text: $newSymbolKey).textFieldStyle(.roundedBorder)
+                                TextField("音声記号列", text: $newSymbolVal).textFieldStyle(.roundedBorder)
+                                Button("新規追加") {
+                                    guard !newSymbolKey.isEmpty && !newSymbolVal.isEmpty else { return }
+                                    defaultOptions.customVoiceSymbolKeys.append(newSymbolKey)
+                                    defaultOptions.customVoiceSymbolValues.append(newSymbolVal)
+                                    newSymbolKey = ""; newSymbolVal = ""
+                                }.buttonStyle(.borderedProminent).controlSize(.small)
+                            }
+                        }
+                    }
                     Toggle("3. 辞書機能の学習 (ML最適化)", isOn: $defaultOptions.dictionaryLearningEnabled)
                         .disabled(defaultOptions.lockDialogueGenerationMethod)
                     Picker("4. 音声合成エンジン (公式対応)", selection: $defaultOptions.synthEngine) {
@@ -641,6 +690,15 @@ public struct SoundMakerV3View: View {
                 }
             }
             .formStyle(.grouped)
+            HStack {
+                Button("全てリセット", role: .destructive) {
+                    defaultOptions = SoundMakerDefaultOptionsState()
+                    coordinator.setSaveDestination(.local, for: .soundMaker)
+                    coordinator.setOptionalAdMode(.hidden, for: .soundMaker)
+                    coordinator.showToast("サウンドメーカーの設定をリセットしました")
+                }
+                Spacer()
+            }
             V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
         }
         .padding(20)
@@ -665,7 +723,11 @@ public struct SoundMakerV3View: View {
                 Slider(value: $seFadeOut, in: 0...20) { Text("フェードアウト: \(Int(seFadeOut))s") }
                 HStack {
                     Button("詳細設定…") { isShowingSEAdvancedModal = true }
+                    Button("効果音の設定をリセット", role: .destructive) {
+                        seFilePath = ""; seVolume = 100; seFadeIn = 0; seFadeOut = 0
+                    }
                     Spacer()
+                    Button("適用せずに閉じる") { isShowingSEBasicModal = false }
                     Button("適用して閉じる") { isShowingSEBasicModal = false }.buttonStyle(.borderedProminent)
                 }
             } else {
@@ -676,7 +738,11 @@ public struct SoundMakerV3View: View {
                 Toggle("セリフ間の連続再生", isOn: $seContinuous)
                 HStack {
                     Button("基本設定に戻る") { isShowingSEAdvancedModal = false }
+                    Button("詳細設定をテンプレート登録") {
+                        coordinator.showToast("効果音の詳細設定をテンプレート登録しました")
+                    }
                     Spacer()
+                    Button("適用せずに閉じる") { isShowingSEBasicModal = false }
                     Button("適用して閉じる") { isShowingSEBasicModal = false }.buttonStyle(.borderedProminent)
                 }
             }
@@ -712,6 +778,13 @@ public struct SoundMakerV3View: View {
         }
         .padding(24)
         .frame(minWidth: 540)
+    }
+
+    private func syncHexFromRGB() {
+        let r = Int((telopR / 100.0 * 255.0).rounded())
+        let g = Int((telopG / 100.0 * 255.0).rounded())
+        let b = Int((telopB / 100.0 * 255.0).rounded())
+        telopHexColor = String(format: "#%02X%02X%02X", min(255, max(0, r)), min(255, max(0, g)), min(255, max(0, b)))
     }
 
     private func soundCard(_ title: String, _ subtitle: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {

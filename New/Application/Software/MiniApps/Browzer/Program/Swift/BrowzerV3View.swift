@@ -38,6 +38,8 @@ public struct BrowzerV3View: View {
         ("東方Project 二次創作ガイドライン", "https://touhou-project.news/guideline/")
     ]
     @State private var extensionsList: [String] = ["TohoStudio Passkey Helper", "PSDTool Quick Import", "AdSafe Content Shield"]
+    @State private var settingsSearchQuery: String = ""
+    @State private var newExtensionName: String = ""
 
     // Hidden feature: browzer://toho-dino character selector
     @State private var dinoCharacterName: String = "博麗霊夢"
@@ -225,6 +227,7 @@ public struct BrowzerV3View: View {
                 Picker("キャラクターを選ぶ (素材スタジオ連携)", selection: $dinoCharacterName) {
                     ForEach(["博麗霊夢", "霧雨魔理沙", "古明地こいし", "河城にとり"], id: \.self) { Text($0) }
                 }.frame(width: 240)
+                Button("素材スタジオから選択↗️") { coordinator.open(.assetStudio) }.buttonStyle(.bordered).controlSize(.small)
             }.padding(.horizontal, 16).padding(.top, 10)
             BrowzerHTMLCanvasView(html: Self.tohoDinoHTML(characterName: dinoCharacterName))
         }
@@ -237,7 +240,8 @@ public struct BrowzerV3View: View {
             Text("東方恋愛シミュレーター (trs.nanndemoya.net)").font(.title2.bold())
             Text("LLM内蔵Linux上の専用ホストに接続して起動します（インターネット接続必須）。").foregroundColor(.secondary)
             Button("ゲームを始める（起動前検証を実行）") {
-                coordinator.showToast("仮想Linux上の東方恋愛シミュレーター接続チェック完了 — Web起動準備OK")
+                coordinator.showToast("仮想Linux上の東方恋愛シミュレーター接続チェック完了 — 起動します")
+                navigateTo("https://trs.nanndemoya.net/play")
             }.buttonStyle(.borderedProminent)
             Spacer()
         }
@@ -259,7 +263,12 @@ public struct BrowzerV3View: View {
     private var browzerSettingsPage: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(["プロファイル", "キャッシュと履歴", "見た目", "検索エンジン", "拡張機能"], id: \.self) { s in
+                TextField("🔍 設定項目を検索", text: $settingsSearchQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .padding(.bottom, 4)
+                ForEach(["プロファイル", "キャッシュと履歴", "見た目", "検索エンジン", "拡張機能"].filter {
+                    settingsSearchQuery.isEmpty || $0.localizedCaseInsensitiveContains(settingsSearchQuery)
+                }, id: \.self) { s in
                     Button(action: { settingsSection = s }) {
                         Text(s).frame(maxWidth: .infinity, alignment: .leading).padding(8)
                             .background(settingsSection == s ? Color.blue.opacity(0.18) : Color.clear).cornerRadius(8)
@@ -322,6 +331,14 @@ public struct BrowzerV3View: View {
                                 Spacer()
                                 Button("削除", role: .destructive) { extensionsList.removeAll { $0 == ext } }
                             }
+                        }
+                        HStack {
+                            TextField("新規拡張機能名を入力", text: $newExtensionName).textFieldStyle(.roundedBorder)
+                            Button("新規追加") {
+                                guard !newExtensionName.isEmpty else { return }
+                                extensionsList.append(newExtensionName)
+                                newExtensionName = ""
+                            }.buttonStyle(.bordered)
                         }
                         Button("ストアでブラウザ拡張機能（追加機能）を探す") { coordinator.open(.store) }.buttonStyle(.borderedProminent)
                     }

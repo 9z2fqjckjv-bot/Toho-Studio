@@ -157,6 +157,13 @@ public struct LanguageAreaV3View: View {
                 "アプリケーションを再起動しています…"
             ]
         func next(_ i: Int) {
+            if i == 1 {
+                let script = (TohoStudioV3Paths.shared.softwareDir as NSString).appendingPathComponent("MiniApps/Language&Area/Program/Python/proofreading_sync.py")
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+                proc.arguments = [script, "--status"]
+                try? proc.run()
+            }
             if i >= steps.count {
                 proofreadingSyncStatus = nil
                 coordinator.persistV3Settings()

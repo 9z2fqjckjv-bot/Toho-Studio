@@ -304,7 +304,16 @@ public struct MovieMakerV3View: View {
 
             Divider()
             // v3.0.0 Playback Bar with Full Right-Click Context Menus (Slide 13, 26, 31)
-            movieV3PlaybackBar
+            if isPlaybackBarPinned {
+                movieV3PlaybackBar
+            } else {
+                HStack {
+                    Button("再生バーを表示") { isPlaybackBarPinned = true }
+                        .buttonStyle(.bordered).controlSize(.mini)
+                    Spacer()
+                }
+                .padding(.horizontal, 14).padding(.vertical, 4)
+            }
         }
     }
 
@@ -322,8 +331,18 @@ public struct MovieMakerV3View: View {
                 }
                 Divider()
                 Text("選択されている素材情報").font(.subheadline.bold())
-                Text("ファイル名 / 作成者 / 共有履歴 / 最終更新日時 / ファイル形式")
+                if let firstMat = appState.materials.first {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("ファイル名: \(firstMat.title)")
+                        Text("作成者: \(NanndemoyaWebKitBridge.shared.receivedProfile?.name ?? "zuyasi")")
+                        Text("カテゴリ / 形式: \(firstMat.type) / \(firstMat.category)")
+                        Text("パス: \(firstMat.filePath)").lineLimit(1)
+                    }
                     .font(.caption2).foregroundColor(.secondary)
+                } else {
+                    Text("素材を選択してください（ファイル名 / 作成者 / 共有履歴 / 最終更新日時 / ファイル形式）")
+                        .font(.caption2).foregroundColor(.secondary)
+                }
             }
             .padding(10)
 
@@ -466,11 +485,20 @@ public struct MovieMakerV3View: View {
     private var usedAssetsTableView: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("使用素材の一覧").font(.headline)
+            HStack {
+                Text("素材名").bold()
+                Spacer()
+                Text("種別 / 組み入れ日 / 使用回数 / 使用シーン").foregroundColor(.secondary)
+            }.font(.caption2).padding(.horizontal, 6)
             List(appState.materials) { m in
+                let sceneHits = appState.movieScenes.filter {
+                    $0.characterName.contains(m.title) || $0.backgroundName.contains(m.title) || ($0.bgmName?.contains(m.title) ?? false) || ($0.seName?.contains(m.title) ?? false)
+                }.count
                 HStack {
                     Text(m.title).font(.caption.bold())
                     Spacer()
-                    Text(m.type).font(.caption2).foregroundColor(.secondary)
+                    Text("\(m.type) | 使用\(max(1, sceneHits))回 | シーン\(sceneHits > 0 ? "1〜\(sceneHits)" : "全体")")
+                        .font(.caption2).foregroundColor(.secondary)
                 }
             }
         }
@@ -667,6 +695,11 @@ public struct MovieMakerV3View: View {
             .formStyle(.grouped)
 
             HStack {
+                Button("デフォルト入出力をリセット") {
+                    videoInputMode = "デフォルト"; audioInputMode = "デフォルト"
+                    videoOutputMode = "デフォルト"; audioOutputMode = "デフォルト"
+                    coordinator.showToast("デフォルトの入出力設定をリセットしました")
+                }.buttonStyle(.bordered)
                 Button("全てリセット", role: .destructive) {
                     videoInputMode = "デフォルト"; audioInputMode = "デフォルト"
                     videoOutputMode = "デフォルト"; audioOutputMode = "デフォルト"

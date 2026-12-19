@@ -322,6 +322,14 @@ public struct CharacterMakerV3View: View {
                 }
             }
             .formStyle(.grouped)
+            HStack {
+                Button("全てリセット", role: .destructive) {
+                    coordinator.setSaveDestination(.local, for: .characterMaker)
+                    coordinator.setOptionalAdMode(.hidden, for: .characterMaker)
+                    coordinator.showToast("キャラクターメーカーの設定をリセットしました")
+                }
+                Spacer()
+            }
             V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
         }
         .padding(20)

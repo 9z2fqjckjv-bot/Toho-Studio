@@ -114,36 +114,53 @@ public struct CloudAlignmentV3View: View {
     }
 
     @ViewBuilder
+    private var selectServiceView: some View {
+        Text("以下のいずれかのアカウントまたはストレージを選択").font(.title2.bold())
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            ForEach(["Google", "iCloud", "OneDrive", "NanndemoyaCloud", "GoogleCloud (CloudStorage)"], id: \.self) { svc in
+                serviceCard(svc)
+            }
+        }
+        Divider()
+        HStack(spacing: 12) {
+            Button("独自ストレージ (Original SSD/HDD)") { step = .originalChooseNewOrExisting }.buttonStyle(.borderedProminent)
+            Button("TimeMachine に接続") { step = .timeMachineChoose }.buttonStyle(.bordered)
+            Button("クラウドデータ移行を実施") { step = .migrationSelectDest }.buttonStyle(.bordered)
+        }
+    }
+
+    private func serviceCard(_ svc: String) -> some View {
+        let isLinked = (svc == "NanndemoyaCloud" && NanndemoyaWebKitBridge.shared.receivedProfile != nil)
+            || (svc == "Google" && authManager.connections[.googlePersonal] != nil)
+            || (svc == "iCloud" && authManager.connections[.iCloud] != nil)
+            || (svc == "OneDrive" && authManager.connections[.oneDrive] != nil)
+        return Button(action: {
+            selectedCloudService = svc
+            step = .applyPolicy
+        }) {
+            HStack {
+                Image(systemName: "icloud.fill").foregroundColor(isLinked ? .blue : .secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(svc).font(.headline)
+                    Text(isLinked ? "連携済み" : "未連携 (SecurityToolsで認証)").font(.caption2).foregroundColor(isLinked ? .green : .secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+            }
+            .padding(14)
+            .background(Color(NSColor.controlBackgroundColor))
+            .cornerRadius(10)
+            .opacity(isLinked ? 1.0 : 0.6)
+        }.buttonStyle(.plain)
+    }
+
+    @ViewBuilder
     private var stepBody: some View {
         switch step {
         case .checkingAuth:
             ProgressView("既存の認証済みアカウントの有無を確認中です…")
         case .selectService:
-            Text("以下のいずれかのアカウントまたはストレージを選択").font(.title2.bold())
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                ForEach(["Google", "iCloud", "OneDrive", "NanndemoyaCloud", "GoogleCloud (CloudStorage)"], id: \.self) { svc in
-                    Button(action: {
-                        selectedCloudService = svc
-                        step = .applyPolicy
-                    }) {
-                        HStack {
-                            Image(systemName: "icloud.fill").foregroundColor(.blue)
-                            Text(svc).font(.headline)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                        }
-                        .padding(14)
-                        .background(Color(NSColor.controlBackgroundColor))
-                        .cornerRadius(10)
-                    }.buttonStyle(.plain)
-                }
-            }
-            Divider()
-            HStack(spacing: 12) {
-                Button("独自ストレージ (Original SSD/HDD)") { step = .originalChooseNewOrExisting }.buttonStyle(.borderedProminent)
-                Button("TimeMachine に接続") { step = .timeMachineChoose }.buttonStyle(.bordered)
-                Button("クラウドデータ移行を実施") { step = .migrationSelectDest }.buttonStyle(.bordered)
-            }
+            selectServiceView
 
         case .applyPolicy:
             Text("選択中: \(selectedCloudService) — この設定を常時適用しますか？").font(.title2.bold())

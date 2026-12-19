@@ -101,6 +101,15 @@ public struct RreseterV3View: View {
                     Button("全選択 / 全解除") { toggleAll(["MovieMaker/Project", "SoundMaker/Project", "CharacterMaker/Project", "GameMaker/Project", "Slides&ScenarioMaker/Project"]) }
                     Spacer()
                     Button("選択した作品データを削除", role: .destructive) {
+                        let swRoot = TohoStudioV3Paths.shared.softwareDir
+                        for item in selectedItems {
+                            let targetDir = (swRoot as NSString).appendingPathComponent(item)
+                            if let files = try? FileManager.default.contentsOfDirectory(atPath: targetDir) {
+                                for f in files where f != "Old" && !f.hasPrefix(".") {
+                                    try? FileManager.default.removeItem(atPath: (targetDir as NSString).appendingPathComponent(f))
+                                }
+                            }
+                        }
                         statusMessage = "選択された \(selectedItems.count) 件の作品領域を初期化しました。"
                         coordinator.showToast(statusMessage)
                         selectedCategory = nil
@@ -113,6 +122,33 @@ public struct RreseterV3View: View {
                     Button("全選択 / 全解除") { toggleAll(["AssetStudio/Asset (素材)", "AssetStudio/AppsExport (書き出し完成品)", "Browser & App キャッシュ / Cookie", "閲覧履歴"]) }
                     Spacer()
                     Button("選択した素材・キャッシュを削除", role: .destructive) {
+                        let paths = TohoStudioV3Paths.shared
+                        if selectedItems.contains("AssetStudio/Asset (素材)") {
+                            if let files = try? FileManager.default.contentsOfDirectory(atPath: paths.assetStudioAssetDir) {
+                                for f in files where !f.hasPrefix(".") {
+                                    try? FileManager.default.removeItem(atPath: (paths.assetStudioAssetDir as NSString).appendingPathComponent(f))
+                                }
+                            }
+                        }
+                        if selectedItems.contains("AssetStudio/AppsExport (書き出し完成品)") {
+                            let exportRoot = (paths.softwareDir as NSString).appendingPathComponent("AssetStudio/AppsExport")
+                            if let files = try? FileManager.default.contentsOfDirectory(atPath: exportRoot) {
+                                for f in files where !f.hasPrefix(".") {
+                                    try? FileManager.default.removeItem(atPath: (exportRoot as NSString).appendingPathComponent(f))
+                                }
+                            }
+                        }
+                        if selectedItems.contains("Browser & App キャッシュ / Cookie") {
+                            let cacheDir = TohoStudioPaths.shared.writableCacheBaseDirectory()
+                            if let files = try? FileManager.default.contentsOfDirectory(atPath: cacheDir) {
+                                for f in files where !f.hasPrefix(".") {
+                                    try? FileManager.default.removeItem(atPath: (cacheDir as NSString).appendingPathComponent(f))
+                                }
+                            }
+                        }
+                        if selectedItems.contains("閲覧履歴") {
+                            UserDefaults.standard.removeObject(forKey: "TohoStudio_V3_BrowzerHistory")
+                        }
                         statusMessage = "選択された \(selectedItems.count) 件の素材・キャッシュ領域を削除しました。"
                         coordinator.showToast(statusMessage)
                         selectedCategory = nil

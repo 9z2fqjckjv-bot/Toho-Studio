@@ -170,14 +170,14 @@ public struct InAppBillingBrowserProgramView: View {
             // ナビゲーション操作
             HStack(spacing: 4) {
                 Button(action: {
-                    // WebKitの戻るはCoordinator内部連携可能
+                    NotificationCenter.default.post(name: NSNotification.Name("InAppBillingBrowserGoBack"), object: nil)
                 }) {
                     Image(systemName: "chevron.left")
                 }
                 .disabled(!canGoBack)
 
                 Button(action: {
-                    // WebKitの進む
+                    NotificationCenter.default.post(name: NSNotification.Name("InAppBillingBrowserGoForward"), object: nil)
                 }) {
                     Image(systemName: "chevron.right")
                 }

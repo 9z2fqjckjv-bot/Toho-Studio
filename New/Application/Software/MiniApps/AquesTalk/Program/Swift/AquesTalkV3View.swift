@@ -131,6 +131,9 @@ public struct AquesTalkV3View: View {
             HStack {
                 Button("認証して保存") {
                     let target = targetEnum(for: selectedTab)
+                    if !inputUsageID.isEmpty {
+                        UserDefaults.standard.set(inputUsageID, forKey: "AquesTalk_UsageID_\(selectedTab)")
+                    }
                     if !inputUsageKey.isEmpty {
                         licenseManager.setRegularKey(inputUsageKey, for: target)
                     }
@@ -217,6 +220,7 @@ public struct AquesTalkV3View: View {
 
     private func syncInputsForSelectedTab() {
         let target = targetEnum(for: selectedTab)
+        inputUsageID = UserDefaults.standard.string(forKey: "AquesTalk_UsageID_\(selectedTab)") ?? ""
         inputUsageKey = licenseManager.regularKeys[target] ?? ""
         inputDevKey = licenseManager.devKeys[target] ?? ""
     }

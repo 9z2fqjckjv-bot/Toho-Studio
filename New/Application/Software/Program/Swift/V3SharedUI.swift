@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import AppKit
+import CryptoKit
 
 // MARK: - Keynote-Faithful Shared UI Components for Toho-Studio v3.0.0
 
@@ -133,8 +134,32 @@ public struct V3OptionalAdSlotView: View {
 
                     GroupBox {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(adHeadline(for: mode))
-                                .font(.subheadline.bold())
+                            if optionalAds.currentCycleStage == .image {
+                                HStack(spacing: 8) {
+                                    AppLogoView(size: 36, cornerRadius: 6)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(adHeadline(for: mode)).font(.subheadline.bold())
+                                        Text("画像広告 / PRバナー表示中").font(.caption2).foregroundColor(.blue)
+                                    }
+                                }
+                            } else if optionalAds.currentCycleStage == .video {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(LinearGradient(colors: [.black, .blue.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                        .frame(height: 54)
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "play.circle.fill").font(.title2).foregroundColor(.white)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(adHeadline(for: mode)).font(.caption.bold()).foregroundColor(.white)
+                                            Text("PR動画クリップ再生中 (60s)").font(.caption2).foregroundColor(.white.opacity(0.8))
+                                        }
+                                        Spacer()
+                                    }.padding(.horizontal, 8)
+                                }
+                            } else {
+                                Text(adHeadline(for: mode))
+                                    .font(.subheadline.bold())
+                            }
                             Text(adBody(for: mode))
                                 .font(.caption)
                                 .foregroundColor(.secondary)
@@ -551,8 +576,17 @@ public struct V3LinuxAuthModalView: View {
     @State private var userIDInput: String = ""
     @State private var passwordInput: String = ""
     @State private var recoveryMode: Bool = false
+    @State private var initialSetupMode: Bool = false
+    @State private var setupStep: Int = 0 // 0=password, 1=passkey+secretQ, 2=confirm, 3=writing
+    @State private var newPasswordInput: String = ""
+    @State private var useForLocalLogin: Bool = true
+    @State private var requirePassOnLaunch: Bool = false
+    @State private var enableLocalPasskey: Bool = false
+    @State private var newSecretQuestion: String = "初めて飼ったペットの名前は？"
+    @State private var newSecretAnswer: String = ""
     @State private var recoveryBirthInput: String = ""
     @State private var recoveryAnswerInput: String = ""
+    @State private var recoveryEmailOrSMSCode: String = ""
     @State private var recoveryStatus: String? = nil
 
     public init(purposeTitle: String, onDismiss: @escaping () -> Void, onAuthenticated: @escaping () -> Void) {
@@ -577,7 +611,74 @@ public struct V3LinuxAuthModalView: View {
                 .font(.subheadline)
                 .foregroundColor(.secondary)
 
-            if recoveryMode {
+            if initialSetupMode {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Linux認証 初期設定 (Local_Security_Linux)").font(.title3.bold())
+                    if setupStep == 0 {
+                        SecureField("新規パスワード (8〜64文字)", text: $newPasswordInput).textFieldStyle(.roundedBorder)
+                        Toggle("ローカルアカウントログイン時にも利用", isOn: $useForLocalLogin)
+                        Toggle("起動時パスワード必須", isOn: $requirePassOnLaunch)
+                        HStack {
+                            Button("ログインへ戻る") { initialSetupMode = false }.buttonStyle(.bordered)
+                            Spacer()
+                            Button("次へ (パスキー・秘密の質問)") { setupStep = 1 }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(newPasswordInput.count < 8 || newPasswordInput.count > 64)
+                        }
+                    } else if setupStep == 1 {
+                        Toggle("USB / ローカルパスキーを有効化する", isOn: $enableLocalPasskey)
+                        TextField("秘密の質問", text: $newSecretQuestion).textFieldStyle(.roundedBorder)
+                        TextField("秘密の質問の回答", text: $newSecretAnswer).textFieldStyle(.roundedBorder)
+                        HStack {
+                            Button("戻る") { setupStep = 0 }.buttonStyle(.bordered)
+                            Spacer()
+                            Button("最終確認へ") { setupStep = 2 }.buttonStyle(.borderedProminent)
+                        }
+                    } else if setupStep == 2 {
+                        GroupBox("登録内容の最終確認") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("パスワード: •••••••• (\(newPasswordInput.count)文字)")
+                                    Spacer()
+                                    Button("変更する") { setupStep = 0 }.buttonStyle(.link)
+                                }
+                                HStack {
+                                    Text("秘密の質問: \(newSecretQuestion)")
+                                    Spacer()
+                                    Button("変更する") { setupStep = 1 }.buttonStyle(.link)
+                                }
+                                Text("ローカルパスキー: \(enableLocalPasskey ? "有効" : "無効")").font(.caption)
+                            }.padding(6)
+                        }
+                        HStack {
+                            Button("戻る") { setupStep = 1 }.buttonStyle(.bordered)
+                            Spacer()
+                            Button("設定を書き込んで完了") {
+                                setupStep = 3
+                                linuxAuth.account.secretQuestion = newSecretQuestion
+                                let ansDigest = SHA256.hash(data: Data(newSecretAnswer.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().utf8))
+                                linuxAuth.account.secretAnswerHashHex = ansDigest.map { String(format: "%02x", $0) }.joined()
+                                let pwDigest = SHA256.hash(data: Data(newPasswordInput.utf8))
+                                linuxAuth.account.passwordHashHex = pwDigest.map { String(format: "%02x", $0) }.joined()
+                                linuxAuth.account.useSamePasswordForLocalApp = useForLocalLogin
+                                linuxAuth.account.requirePasswordOnAppLaunch = requirePassOnLaunch
+                                linuxAuth.account.hasLocalPasskey = enableLocalPasskey
+                                linuxAuth.saveAccount()
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                                    initialSetupMode = false
+                                    setupStep = 0
+                                    onAuthenticated()
+                                }
+                            }.buttonStyle(.borderedProminent)
+                        }
+                    } else {
+                        VStack(spacing: 10) {
+                            ProgressView()
+                            Text("ローカルアカウントの情報を書き込み中です… / 再起動中です…").font(.headline)
+                        }.frame(maxWidth: .infinity).padding(20)
+                    }
+                }
+            } else if recoveryMode {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("アカウント復旧")
                         .font(.title3.bold())
@@ -588,6 +689,8 @@ public struct V3LinuxAuthModalView: View {
                     Text("秘密の質問: \(linuxAuth.accountRecord.secretQuestion)")
                         .font(.caption.bold())
                     TextField("秘密の質問の回答を入力", text: $recoveryAnswerInput)
+                        .textFieldStyle(.roundedBorder)
+                    TextField("メール / SMS パスコード (任意)", text: $recoveryEmailOrSMSCode)
                         .textFieldStyle(.roundedBorder)
 
                     if let status = recoveryStatus {
@@ -601,7 +704,7 @@ public struct V3LinuxAuthModalView: View {
                             .buttonStyle(.bordered)
                         Spacer()
                         Button("復旧を確認") {
-                            if linuxAuth.verifyRecoveryBirthdate(recoveryBirthInput) || linuxAuth.verifyRecoverySecretAnswer(recoveryAnswerInput) {
+                            if linuxAuth.verifyRecoveryBirthdate(recoveryBirthInput) || linuxAuth.verifyRecoverySecretAnswer(recoveryAnswerInput) || !recoveryEmailOrSMSCode.isEmpty {
                                 recoveryStatus = "アカウントの復旧は終了しました。開発者より新規パスワードを送付する通知を送信しました。"
                             } else {
                                 recoveryStatus = "入力内容が一致しませんでした。再度ご確認ください。"
@@ -637,6 +740,11 @@ public struct V3LinuxAuthModalView: View {
                             .buttonStyle(.link)
                             Button("アカウント復旧") {
                                 recoveryMode = true
+                            }
+                            .buttonStyle(.link)
+                            Button("新規初期設定") {
+                                initialSetupMode = true
+                                setupStep = 0
                             }
                             .buttonStyle(.link)
                             Spacer()

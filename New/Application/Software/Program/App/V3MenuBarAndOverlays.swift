@@ -138,6 +138,8 @@ public struct TohoStudioV3MenuCommands: Commands {
                 Button("デバック再生 (cmd+p+shift+d)") { coordinator.showToast("デバック再生モードを切り替えました") }
                 Button("再生位置確認 (cmd+p+i)") { coordinator.showToast("再生位置オーバーレイを切り替えました") }
                 Button("レート確認 (cmd+p+r)") { coordinator.showToast("フレームレート表示を切り替えました") }
+                Button("倍速 (cmd+p+shift+f)") { coordinator.showToast("倍速再生を切り替えました") }
+                Button("素材情報表示 (cmd+p+m)") { appState.activeModal = .fileInfo }
             }
             .disabled(!inMovieMaker)
         }
@@ -145,6 +147,7 @@ public struct TohoStudioV3MenuCommands: Commands {
         // 6. ウィンドウ (cmd+w)
         CommandMenu("ウィンドウ") {
             Button("レイアウト切替 (cmd+w+l)") { coordinator.showToast("編集画面レイアウトを切り替えました") }
+            Button("新規展開 (cmd+w+n)") { coordinator.showToast("新しい編集ウィンドウを展開しました") }
             Button("コードモード (cmd+c)") { coordinator.isShowingCodeMode.toggle() }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
             Button("リセット (cmd+w+r)") { coordinator.softResetCurrentModule() }

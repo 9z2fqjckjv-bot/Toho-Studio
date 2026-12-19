@@ -223,8 +223,9 @@ public struct SlidesScenarioMakerV3View: View {
         case .t5SlideInfo:
             VStack(alignment: .leading, spacing: 8) {
                 Text("スライド情報").font(.headline)
-                if let first = appState.slides.first {
-                    Text("タイトル: \(first.title)\nアニメーション: \(first.animationTag)\nトランジション: \(first.transitionEffect)\n編集ファイル: \(appState.currentProjectName)").font(.caption)
+                let current = appState.slides.indices.contains(appState.selectedSceneIndex) ? appState.slides[appState.selectedSceneIndex] : appState.slides.first
+                if let slide = current {
+                    Text("スライド #\(slide.slideIndex): \(slide.title)\nキャラクター: \(slide.characterName)\nアニメーション: \(slide.animationTag)\nトランジション: \(slide.transitionEffect)\n編集ファイル: \(appState.currentProjectName)").font(.caption)
                 } else {
                     Text("スライド未読込").font(.caption).foregroundColor(.secondary)
                 }
@@ -274,10 +275,32 @@ public struct SlidesScenarioMakerV3View: View {
                     TextField("一括変更先を入力", text: $extractorReplaceTarget).textFieldStyle(.roundedBorder)
                     HStack {
                         Button("一括置換を実行") {
-                            coordinator.showToast("\(extractorMode): 「\(extractorQuery)」を「\(extractorReplaceTarget)」へ一括更新しました")
+                            guard !extractorQuery.isEmpty else { return }
+                            var count = 0
+                            for i in appState.slides.indices {
+                                if extractorMode == "立ち絵抽出" && appState.slides[i].characterName.contains(extractorQuery) {
+                                    appState.slides[i].characterName = extractorReplaceTarget
+                                    count += 1
+                                } else if extractorMode == "アニメーション抽出" && appState.slides[i].animationTag.contains(extractorQuery) {
+                                    appState.slides[i].animationTag = extractorReplaceTarget
+                                    count += 1
+                                } else if extractorMode == "トランジション抽出" && appState.slides[i].transitionEffect.contains(extractorQuery) {
+                                    appState.slides[i].transitionEffect = extractorReplaceTarget
+                                    count += 1
+                                } else if extractorMode == "背景抽出" && appState.slides[i].backgroundName.contains(extractorQuery) {
+                                    appState.slides[i].backgroundName = extractorReplaceTarget
+                                    count += 1
+                                }
+                            }
+                            coordinator.showToast("\(extractorMode): \(count) 件を「\(extractorReplaceTarget)」へ一括更新しました")
                         }.buttonStyle(.borderedProminent)
                         Button("該当スライド削除", role: .destructive) {
-                            coordinator.showToast("\(extractorMode) フィルター一致スライドを整理しました")
+                            guard !extractorQuery.isEmpty else { return }
+                            let before = appState.slides.count
+                            appState.slides.removeAll { s in
+                                s.characterName.contains(extractorQuery) || s.title.contains(extractorQuery) || s.backgroundName.contains(extractorQuery) || s.animationTag.contains(extractorQuery)
+                            }
+                            coordinator.showToast("\(extractorMode): \(before - appState.slides.count) 件の該当スライドを削除しました")
                         }.buttonStyle(.bordered)
                     }
                     Spacer()
@@ -328,6 +351,14 @@ public struct SlidesScenarioMakerV3View: View {
                 }
             }
             .formStyle(.grouped)
+            HStack {
+                Button("全てリセット", role: .destructive) {
+                    coordinator.setSaveDestination(.local, for: .slidesScenarioMaker)
+                    coordinator.setOptionalAdMode(.hidden, for: .slidesScenarioMaker)
+                    coordinator.showToast("スライド＆シナリオメーカーの設定をリセットしました")
+                }
+                Spacer()
+            }
             V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
         }
         .padding(20)

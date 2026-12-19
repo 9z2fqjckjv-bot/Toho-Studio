@@ -291,6 +291,9 @@ public struct PaidAppV3View: View {
                     }.pickerStyle(.segmented)
                     Text("合計金額: ¥\(PaidEntitlementEngine.cloudPriceJPY(product: selectedCloudProduct, unit: selectedCloudUnit, quantity: selectedCloudQty).formatted())")
                         .font(.title3.bold()).foregroundColor(.purple)
+                    Button("機能の違いと仕様に関しては、取扱説明書をご参考ください↗️") {
+                        coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.0 取扱説明書")
+                    }.buttonStyle(.link)
 
                 case .addSupportedExtensions:
                     ForEach(ExtensionTierPlan.allCases) { tier in
@@ -404,6 +407,7 @@ public struct PaidAppV3View: View {
 
                 HStack {
                     Button("操作メニューに戻る") { step = .actionMenu }.buttonStyle(.bordered)
+                    Button("プログラムを終了") { coordinator.open(.store) }.buttonStyle(.bordered)
                     Spacer()
                     if selectedCategory != .appExtension || appExtStep == 2 {
                         Button("購入内容の確認に進む") { step = .confirmPurchase }.buttonStyle(.borderedProminent)

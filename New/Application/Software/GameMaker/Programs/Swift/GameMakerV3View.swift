@@ -321,6 +321,15 @@ public struct GameMakerV3View: View {
                         HStack(spacing: 0) {
                             sceneListPane.frame(maxWidth: .infinity)
                             Divider()
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("選択中のシーン情報").font(.caption.bold())
+                                if sceneNames.indices.contains(selectedSceneIdx) {
+                                    Text("シーン: \(sceneNames[selectedSceneIdx])").font(.caption)
+                                    Text("オブジェクト数: \(objects.count) / ブロック数: \(assembledBlocks.count)").font(.caption2).foregroundColor(.secondary)
+                                }
+                                Spacer()
+                            }.padding(8).frame(maxWidth: .infinity)
+                            Divider()
                             objectListPane.frame(maxWidth: .infinity)
                             Divider()
                             selectedObjectDetailPane.frame(maxWidth: .infinity)
@@ -608,11 +617,32 @@ public struct GameMakerV3View: View {
                 Button("AppsExport/GameMaker へ書き出し") {
                     let outDir = paths.appsExportDir(for: "GameMaker")
                     try? FileManager.default.createDirectory(atPath: outDir, withIntermediateDirectories: true)
-                    let outFile = (outDir as NSString).appendingPathComponent("TohoGameExport_\(Int(Date().timeIntervalSince1970)).json")
-                    if let data = try? JSONEncoder().encode(assembledBlocks) {
-                        try? data.write(to: URL(fileURLWithPath: outFile))
+                    let ts = Int(Date().timeIntervalSince1970)
+                    let tsgmPath = (outDir as NSString).appendingPathComponent("TohoGame_\(ts).tsgm")
+                    let engineKey: String = {
+                        if selectedExportEngine.contains("Unity") { return "unity" }
+                        if selectedExportEngine.contains("Unreal") { return "unreal" }
+                        if selectedExportEngine.contains("Godot") { return "godot" }
+                        return "web"
+                    }()
+                    let tsgmObj: [String: Any] = [
+                        "title": appState.currentProjectName,
+                        "player_speed": 6.0,
+                        "target_fps": 60,
+                        "blocks": assembledBlocks.map { ["type": $0] },
+                        "scenes": sceneNames.map { ["name": $0] }
+                    ]
+                    if let data = try? JSONSerialization.data(withJSONObject: tsgmObj, options: [.prettyPrinted]) {
+                        try? data.write(to: URL(fileURLWithPath: tsgmPath))
                     }
-                    exportOutputMessage = "\(selectedExportEngine) 形式で書き出し完了: \(outFile)"
+                    let exporterScript = (paths.commonProgramDir as NSString).appendingPathComponent("Python/gamemaker_exporter.py")
+                    let targetSubdir = (outDir as NSString).appendingPathComponent("export_\(engineKey)_\(ts)")
+                    let proc = Process()
+                    proc.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+                    proc.arguments = [exporterScript, "--input", tsgmPath, "--engine", engineKey, "--output", targetSubdir]
+                    try? proc.run()
+                    proc.waitUntilExit()
+                    exportOutputMessage = "\(selectedExportEngine) 形式で書き出し完了: \(targetSubdir)"
                     coordinator.showToast(exportOutputMessage)
                 }.buttonStyle(.borderedProminent)
             }

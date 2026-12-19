@@ -231,12 +231,16 @@ public final class LinuxAuthService: ObservableObject {
     public func sendDeviceRegistrationTelemetry() {
         let uuid = ResourceIntegrityProtectionService.getMachineHardwareUUID()
         let hostName = Host.current().localizedName ?? "TohoStudio-VM"
+        let ipAddr = Host.current().addresses.first(where: { $0.contains(".") && !$0.hasPrefix("127.") }) ?? "127.0.0.1"
+        let macAddr = Self.readPrimaryMACAddress()
         let payload: [String: String] = [
             "event": "new_app_registration",
             "version": V3StudioCoordinator.versionString,
             "notify_email": developerNotificationEmail,
             "device_uuid": uuid,
             "host_name": hostName,
+            "ip_address": ipAddr,
+            "mac_address": macAddr,
             "user_id": account.userID,
             "account_email": NanndemoyaWebKitBridge.shared.receivedProfile?.email ?? account.email,
             "timestamp": ISO8601DateFormatter().string(from: Date())
@@ -250,8 +254,31 @@ public final class LinuxAuthService: ObservableObject {
         ResourceIntegrityProtectionService.shared.recordProgramExecution(
             module: "Local_Security_Linux",
             action: "DeviceRegistrationNotice",
-            outcome: "Queued notice to \(developerNotificationEmail) for \(hostName)"
+            outcome: "Queued notice to \(developerNotificationEmail) for \(hostName) (\(ipAddr) / \(macAddr))"
         )
+    }
+
+    private static func readPrimaryMACAddress() -> String {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/sbin/ifconfig")
+        proc.arguments = ["en0"]
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = Pipe()
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            if let text = String(data: data, encoding: .utf8) {
+                for line in text.components(separatedBy: .newlines) {
+                    let trimmed = line.trimmingCharacters(in: .whitespaces)
+                    if trimmed.hasPrefix("ether ") {
+                        return String(trimmed.dropFirst(6)).trimmingCharacters(in: .whitespaces)
+                    }
+                }
+            }
+        } catch {}
+        return "00:00:00:00:00:00"
     }
 
     /// Submits deletion request to virtual Linux (Rreseter Slide 6)

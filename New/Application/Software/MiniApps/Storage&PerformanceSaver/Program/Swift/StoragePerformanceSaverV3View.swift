@@ -96,11 +96,31 @@ public struct StoragePerformanceSaverV3View: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Button("Keynote抽出キャッシュ＆一時音声バッファを一括削除") {
                                     let cacheDir = TohoStudioPaths.shared.writableCacheBaseDirectory()
-                                    cleanupSummary = "一時キャッシュ領域 (\(cacheDir)) の不要ファイルを整理・解放しました。"
+                                    var removed = 0
+                                    if let files = try? FileManager.default.contentsOfDirectory(atPath: cacheDir) {
+                                        for f in files where !f.hasPrefix(".") {
+                                            if (try? FileManager.default.removeItem(atPath: (cacheDir as NSString).appendingPathComponent(f))) != nil {
+                                                removed += 1
+                                            }
+                                        }
+                                    }
+                                    cleanupSummary = "一時キャッシュ領域 (\(cacheDir)) から \(removed) 件の不要ファイルを削除・解放しました。"
                                     coordinator.showToast(cleanupSummary)
                                 }.buttonStyle(.borderedProminent)
                                 Button("Old/ 過去の編集バックアップファイルを整理") {
-                                    cleanupSummary = "各ソフト Project/Old の旧世代ファイルを点検・最適化しました。"
+                                    let swRoot = TohoStudioV3Paths.shared.softwareDir
+                                    var removed = 0
+                                    for app in ["MovieMaker", "CharacterMaker", "SoundMaker", "GameMaker", "Slides&ScenarioMaker"] {
+                                        let oldDir = ((swRoot as NSString).appendingPathComponent(app) as NSString).appendingPathComponent("Project/Old")
+                                        if let files = try? FileManager.default.contentsOfDirectory(atPath: oldDir) {
+                                            for f in files where !f.hasPrefix(".") {
+                                                if (try? FileManager.default.removeItem(atPath: (oldDir as NSString).appendingPathComponent(f))) != nil {
+                                                    removed += 1
+                                                }
+                                            }
+                                        }
+                                    }
+                                    cleanupSummary = "各ソフト Project/Old から \(removed) 件の旧世代バックアップファイルを整理しました。"
                                     coordinator.showToast(cleanupSummary)
                                 }.buttonStyle(.bordered)
                                 if !cleanupSummary.isEmpty {

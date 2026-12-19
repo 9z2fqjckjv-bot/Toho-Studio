@@ -136,6 +136,8 @@ public struct SecurityToolsV3View: View {
                 VStack(alignment: .leading, spacing: 6) {
                     LabeledContent("ステータス", value: authBridge.lastBridgeStatus)
                     LabeledContent("UserID / Email", value: authBridge.receivedProfile?.email ?? "未認証")
+                    Text("※ 組織内限定公開: @nanndemoya.online / .net / .site / .jp / .org のアカウントのみ認証可能です。")
+                        .font(.caption2).foregroundColor(.secondary)
                     HStack(spacing: 10) {
                         Button("WebKit認証 (accountHandler) を起動") { isShowingNanndemoyaWebAuth = true }.buttonStyle(.borderedProminent)
                         Button("パスワード編集 (Browzer↗️)") { coordinator.openBrowzer(url: selectedNanndemoyaDomain.cloudPortalURL.absoluteString) }.buttonStyle(.bordered)

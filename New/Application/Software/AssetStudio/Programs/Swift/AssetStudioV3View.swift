@@ -173,10 +173,7 @@ public struct AssetStudioV3View: View {
     // MARK: - Tab 2: 素材一覧 (9 Vendor/Extension Chips Gated by Paid Plan)
 
     private var assetListTabView: some View {
-        let visibleChips = assetFilterChips.filter { chip in
-            if chip == "Adobe" { return entitlements.activeExtensionTier == .yen300 }
-            return true
-        }
+        let visibleChips = assetFilterChips
         let filtered = assetEntries.filter { entry in
             let matchSearch = searchQuery.isEmpty || entry.name.localizedCaseInsensitiveContains(searchQuery)
             let matchChip = matchesAssetChip(entry: entry, chip: selectedAssetChipFilter)
@@ -268,16 +265,36 @@ public struct AssetStudioV3View: View {
                 HStack {
                     Text("システムファイル・プログラムコード（閲覧専用）").font(.headline)
                     Spacer()
+                    Picker("表示形式", selection: $isIconGridMode) {
+                        Label("アイコン式", systemImage: "square.grid.2x2").tag(true)
+                        Label("リスト式", systemImage: "list.bullet").tag(false)
+                    }.pickerStyle(.segmented).frame(width: 190)
                     Text("\(systemOtherEntries.count) 件").font(.caption).foregroundColor(.secondary)
                 }
-                ForEach(systemOtherEntries.prefix(60)) { entry in
-                    HStack {
-                        Image(systemName: "chevron.left.forwardslash.chevron.right").foregroundColor(.secondary)
-                        Text(entry.name).font(.caption.monospaced())
-                        Spacer()
-                        Text(entry.sourceLabel).font(.caption2).foregroundColor(.secondary)
+                if isIconGridMode {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 10)], spacing: 10) {
+                        ForEach(systemOtherEntries) { entry in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Image(systemName: "chevron.left.forwardslash.chevron.right").foregroundColor(.secondary)
+                                Text(entry.name).font(.caption.monospaced()).lineLimit(2)
+                                Text(entry.sourceLabel).font(.caption2).foregroundColor(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8)
+                            .background(Color(NSColor.controlBackgroundColor))
+                            .cornerRadius(8)
+                        }
                     }
-                    .padding(.vertical, 2)
+                } else {
+                    ForEach(systemOtherEntries) { entry in
+                        HStack {
+                            Image(systemName: "chevron.left.forwardslash.chevron.right").foregroundColor(.secondary)
+                            Text(entry.name).font(.caption.monospaced())
+                            Spacer()
+                            Text(entry.sourceLabel).font(.caption2).foregroundColor(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
                 }
             }
             .padding(18)
@@ -463,7 +480,7 @@ public struct AssetStudioV3View: View {
         let e = entry.ext.lowercased()
         switch chip {
         case "mp4", "mp3", "ymmp", "jpg": return e == chip || (chip == "jpg" && e == "jpeg")
-        case "Microsoft": return ["pptx", "docx", "xlsx"].contains(e)
+        case "Microsoft": return ["pptx", "docx", "xlsx", "wav"].contains(e)
         case "Google": return ["gslides", "gvid", "gdraw", "gdoc"].contains(e)
         case "Apple": return ["key", "mov", "fcpbundle", "pxd", "logicx", "aif", "m4a"].contains(e)
         case "Adobe": return ["psd", "prproj", "sesx", "ai"].contains(e)

@@ -28,6 +28,7 @@ public struct PolicyCheckerV3View: View {
     @State private var lastCheckResult: String = "合格（問題なし）"
     @State private var nanndemoyaReviewStatus: String = "認定済み"
     @State private var isBlockingAuditRunning: Bool = false
+    @State private var isShowingConfirmAuditAlert: Bool = false
     @State private var isBackgroundAuditRunning: Bool = false
     @State private var isShowingScheduleSheet: Bool = false
     @State private var scheduleWeekday: String = "日"
@@ -156,7 +157,20 @@ public struct PolicyCheckerV3View: View {
                 TextEditor(text: $sctlManagedText).frame(height: 120).overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
                 Button("内容の変更を保存") { coordinator.showToast("特商表記管理データを保存しました") }.buttonStyle(.borderedProminent)
             } else {
-                Text("東方Project二次創作ガイドライン・著作権・AquesTalk商用ライセンスの権利帰属ステータスを一括管理します。").font(.callout)
+                GroupBox("権利の管理 (Manege_SCTI_Status)") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("設定状況: 東方Project二次創作ガイドライン準拠・AquesTalkライセンス連動済み").font(.callout.bold())
+                        Text("著作権・引用クレジット表記・商用利用可否の権利帰属ステータスを一括管理します。").font(.caption).foregroundColor(.secondary)
+                        HStack(spacing: 10) {
+                            Button("内容の確認") {
+                                coordinator.showToast("現在の権利帰属ステータス: 異常なし (有効)")
+                            }.buttonStyle(.bordered)
+                            Button("内容の変更") {
+                                coordinator.open(.store)
+                            }.buttonStyle(.borderedProminent)
+                        }
+                    }.padding(6)
+                }
             }
 
         case .complianceAudit:
@@ -179,13 +193,21 @@ public struct PolicyCheckerV3View: View {
 
             HStack(spacing: 12) {
                 Button("今すぐ確認") {
-                    isBlockingAuditRunning = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                        isBlockingAuditRunning = false
-                        lastCheckResult = "合格 (\(Date().formatted(date: .numeric, time: .shortened)))"
-                        coordinator.showToast("\(complianceSubTab) が完了しました: 異常なし")
-                    }
+                    isShowingConfirmAuditAlert = true
                 }.buttonStyle(.borderedProminent)
+                .confirmationDialog("今すぐに確認をしますか？", isPresented: $isShowingConfirmAuditAlert) {
+                    Button("今すぐ確認") {
+                        isBlockingAuditRunning = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                            isBlockingAuditRunning = false
+                            lastCheckResult = "合格 (\(Date().formatted(date: .numeric, time: .shortened)))"
+                            coordinator.showToast("\(complianceSubTab) が完了しました: 異常なし")
+                        }
+                    }
+                    Button("前の画面に戻る", role: .cancel) {}
+                } message: {
+                    Text("確認には時間がかかります。確認中は、ソフトを操作できません。")
+                }
 
                 Button("バックグラウンドで確認") {
                     isBackgroundAuditRunning = true

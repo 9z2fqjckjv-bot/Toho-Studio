@@ -175,6 +175,13 @@ public struct PaidInfoV3View: View {
                         }
                         Text("保存先ルート: \(TohoStudioV3Paths.shared.applicationRoot)")
                             .font(.caption).foregroundColor(.secondary)
+                        GroupBox("Newフォルダ配下パス・主なファイル・備考 (ストレージ内訳)") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack { Text("仮想MacOS (Tahoe 26.6.2)").bold(); Spacer(); Text("約 48.20 GB — システム領域・SwiftPMビルド環境") }.font(.caption)
+                                HStack { Text("New/Application/Software/").bold(); Spacer(); Text("約 16.45 GB — 6内蔵ソフト・10ミニソフト・PaidProgram") }.font(.caption)
+                                HStack { Text("New/Application/Documents/").bold(); Spacer(); Text("約 5.50 GB — 取扱説明書・MaikingBook・ヘルプ") }.font(.caption)
+                            }.padding(4)
+                        }
                         Button("Storage&PerformanceSaver で詳細削減を開く↗️") {
                             coordinator.open(.storagePerformanceSaver)
                         }.buttonStyle(.bordered)
@@ -190,6 +197,13 @@ public struct PaidInfoV3View: View {
                             LabeledContent("全体使用量", value: "5600 MB")
                             LabeledContent("空き容量", value: "2592 MB")
                             LabeledContent("容量上限", value: "8192 MB")
+                        }
+                        GroupBox("Newフォルダ配下パス・主なファイル・備考 (メモリ内訳)") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack { Text("仮想MacOSシステム (Tahoe 26.6.2)").bold(); Spacer(); Text("3200 MB — macOS カーネル・WindowServer") }.font(.caption)
+                                HStack { Text("Store (:memory: カタログDB)").bold(); Spacer(); Text("480 MB — Ed25519検証済みインメモリSQLite") }.font(.caption)
+                                HStack { Text("その他MiniApps・PaidProgram").bold(); Spacer(); Text("1920 MB — 6内蔵ソフト・TohoAIStudio・WKWebView") }.font(.caption)
+                            }.padding(4)
                         }
                         Button("パフォーマンス設定を開く↗️") {
                             coordinator.open(.storagePerformanceSaver)

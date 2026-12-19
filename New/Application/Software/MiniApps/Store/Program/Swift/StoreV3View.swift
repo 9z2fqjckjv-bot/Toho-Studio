@@ -41,6 +41,7 @@ public struct StoreV3View: View {
     @State private var settingsSection: StoreSettingsSection = .general
     @State private var searchQuery: String = ""
     @State private var subListTab: String = "作品一覧"
+    @State private var sortOrder: String = "購入日"
     @State private var genreTab: String = "総合ランキング"
 
     // Store Settings > General sub-states
@@ -171,15 +172,27 @@ public struct StoreV3View: View {
             }
 
             if mainNav == .purchased || mainNav == .selling {
-                Picker("分類", selection: $subListTab) {
-                    Text("作品一覧").tag("作品一覧")
-                    Text("素材一覧").tag("素材一覧")
-                    Text("追加機能一覧").tag("追加機能一覧")
-                }.pickerStyle(.segmented).frame(maxWidth: 420)
+                HStack {
+                    Picker("分類", selection: $subListTab) {
+                        Text("作品一覧").tag("作品一覧")
+                        Text("素材一覧").tag("素材一覧")
+                        Text("追加機能一覧").tag("追加機能一覧")
+                    }.pickerStyle(.segmented).frame(maxWidth: 420)
+                    Spacer()
+                    Picker("並び替え", selection: $sortOrder) {
+                        ForEach(["購入日", "追加日", "最終閲覧日", "名称", "サイズ"], id: \.self) { Text($0) }
+                    }.frame(width: 170)
+                }
                 if subListTab == "追加機能一覧" {
                     Text("※追加機能を制作する場合は、別途追加機能作成ツールのインストールが必要です。承認時に何でも屋公式Ed25519コード署名が付与されます。")
                         .font(.caption).foregroundColor(.secondary)
                 }
+            } else if mainNav == .byCategory {
+                Picker("カテゴリー検索", selection: $subListTab) {
+                    Text("作品から探す").tag("作品一覧")
+                    Text("素材から探す").tag("素材一覧")
+                    Text("追加機能を探す").tag("追加機能一覧")
+                }.pickerStyle(.segmented).frame(maxWidth: 460)
             } else if mainNav == .byGenre || mainNav == .touhouProject {
                 if mainNav == .touhouProject {
                     Text("東方Project 特集コーナー（※東方Project二次創作ガイドライン準拠・すべて無料の作品・素材・追加機能のみ表示）")
@@ -243,8 +256,17 @@ public struct StoreV3View: View {
     }
 
     private var filteredCatalogItems: [CommonsCatalogItem] {
-        commons.storeMemoryItems.filter { item in
+        let base = commons.storeMemoryItems.filter { item in
             if mainNav == .touhouProject && item.price_jpy > 0 { return false }
+            if dbFilterTouhouOnly && item.price_jpy > 0 { return false }
+            if mainNav == .purchased || mainNav == .selling || mainNav == .byCategory {
+                if subListTab == "作品一覧" && item.kindDisplayLabel.contains("素材") { return false }
+                if subListTab == "素材一覧" && !item.kindDisplayLabel.contains("素材") { return false }
+                if subListTab == "追加機能一覧" && !item.kindDisplayLabel.contains("追加") && !item.kindDisplayLabel.contains("拡張") { return false }
+            }
+            if !dbFilterCreator.isEmpty && !item.creator_name.localizedCaseInsensitiveContains(dbFilterCreator) { return false }
+            if dbFilterPrice == "無料" && item.price_jpy > 0 { return false }
+            if dbFilterPrice == "有料" && item.price_jpy == 0 { return false }
             if !searchQuery.isEmpty {
                 let q = searchQuery.lowercased()
                 let match = item.title.lowercased().contains(q) ||
@@ -255,6 +277,10 @@ public struct StoreV3View: View {
             }
             return true
         }
+        if sortOrder == "名称" {
+            return base.sorted { $0.title < $1.title }
+        }
+        return base
     }
 
     // MARK: - Upload to 4-Stage Quarantine (guide.md §3)
@@ -485,6 +511,21 @@ public struct StoreV3View: View {
                                     }
                                 }.buttonStyle(.bordered).controlSize(.small)
                                 Text("テスト結果: \(networkDiagResult)").font(.caption.bold()).foregroundColor(.blue)
+                            }.padding(6)
+                        }
+                        GroupBox("データベース詳細フィルター検索") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Picker("種別", selection: $dbFilterCategory) {
+                                        ForEach(["すべて", "作品", "素材", "追加機能"], id: \.self) { Text($0) }
+                                    }
+                                    Picker("価格", selection: $dbFilterPrice) {
+                                        ForEach(["すべて", "無料", "有料"], id: \.self) { Text($0) }
+                                    }
+                                }
+                                TextField("作成者名で絞り込み", text: $dbFilterCreator).textFieldStyle(.roundedBorder)
+                                Toggle("東方Project無料作品のみ", isOn: $dbFilterTouhouOnly)
+                                Toggle("何でも屋認定作品のみ", isOn: $dbFilterCertifiedOnly)
                             }.padding(6)
                         }
 
