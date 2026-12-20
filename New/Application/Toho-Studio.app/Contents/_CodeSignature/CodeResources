@@ -4,9 +4,17 @@
 <dict>
 	<key>files</key>
 	<dict>
+		<key>Resources/TohoStudio_TohoCore.bundle/Resources/__pycache__/keynote_extractor.cpython-315.pyc</key>
+		<data>
+		ls946quAyAE13QexXAtBfiM3hOk=
+		</data>
 		<key>Resources/TohoStudio_TohoCore.bundle/Resources/app_logo.png</key>
 		<data>
 		aDV0rbEk5tXZGlohqgj3kgoSMfk=
+		</data>
+		<key>Resources/TohoStudio_TohoCore.bundle/Resources/keynote_extractor.py</key>
+		<data>
+		t8oC3vADfeX29deHx+hOED/M3o0=
 		</data>
 		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/app.js</key>
 		<data>
@@ -32,14 +40,40 @@
 		<data>
 		aDV0rbEk5tXZGlohqgj3kgoSMfk=
 		</data>
+		<key>Resources/keynote_extractor.py</key>
+		<data>
+		t8oC3vADfeX29deHx+hOED/M3o0=
+		</data>
+		<key>Resources/keynote_gui_export.applescript</key>
+		<data>
+		bftbNawV8aE1GZmuCQH6oygbWLg=
+		</data>
+		<key>Resources/keynote_iwa_extractor.py</key>
+		<data>
+		x0sQoSp+Jz4+LhCFhltrWRX4nv8=
+		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
+		<key>Resources/TohoStudio_TohoCore.bundle/Resources/__pycache__/keynote_extractor.cpython-315.pyc</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			QUM7y0li11zEbErrGbCSoG4bNOVBhFQutvhEbROGfI4=
+			</data>
+		</dict>
 		<key>Resources/TohoStudio_TohoCore.bundle/Resources/app_logo.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
 			Vz19rXb/4oSzvF8tQn88+Zq8SMMwDiteqSip8qVfm+4=
+			</data>
+		</dict>
+		<key>Resources/TohoStudio_TohoCore.bundle/Resources/keynote_extractor.py</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			m4o6GjFmK6WeVz6vsP6rWitgJNzu8z44PXPrX/zaB6c=
 			</data>
 		</dict>
 		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/app.js</key>
@@ -82,6 +116,27 @@
 			<key>hash2</key>
 			<data>
 			Vz19rXb/4oSzvF8tQn88+Zq8SMMwDiteqSip8qVfm+4=
+			</data>
+		</dict>
+		<key>Resources/keynote_extractor.py</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			m4o6GjFmK6WeVz6vsP6rWitgJNzu8z44PXPrX/zaB6c=
+			</data>
+		</dict>
+		<key>Resources/keynote_gui_export.applescript</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			t8POBISfHXdi0xwa2xuRnaMv3lXSCF4m0aa54mrsEdU=
+			</data>
+		</dict>
+		<key>Resources/keynote_iwa_extractor.py</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			/6PG8WSH7WEjCfIXbEAhnhSRbl4OCTB5mn3nYp/RMjk=
 			</data>
 		</dict>
 	</dict>
