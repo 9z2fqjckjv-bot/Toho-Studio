@@ -1,0 +1,113 @@
+name: Build & Release Toho-Studio v3.0.4 (Universal & Intel x86_64)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v3.0.4'
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-v304:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Swift, Python & Xcode toolchain
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          swift --version
+          python3 --version
+
+      - name: Run v3.0.4 Python & Shell verification suite
+        run: |
+          python3 New/Application/Software/Program/Tests/test_v3_python_suite.py
+
+      - name: Run SwiftPM unit tests (TohoStudioTests)
+        working-directory: New/Application/Software
+        run: |
+          swift test --parallel
+
+      - name: Build Universal (x86_64 + arm64) and Intel (x86_64) v3.0.4 bundles & packages
+        run: |
+          chmod +x scripts/build_and_install_v3.0.4.sh install_v3.0.4.command
+          ./scripts/build_and_install_v3.0.4.sh \
+            --arch universal \
+            --build-intel-app \
+            --skip-install \
+            --no-prompt
+
+      - name: Run built binary self-tests (--test-v3-all)
+        run: |
+          New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio --test-v3-all
+
+      - name: Verify architectures, signatures, and package artifacts
+        run: |
+          echo "=== Toho-Studio.app (Universal) ==="
+          file New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio
+          lipo -info New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio
+          test -f New/Application/Toho-Studio.app/Contents/Resources/keynote_extractor.py
+          python3 -B -c "import ast; ast.parse(open('New/Application/Toho-Studio.app/Contents/Resources/keynote_extractor.py', encoding='utf-8').read())"
+          codesign --verify --deep --strict --verbose=2 New/Application/Toho-Studio.app
+
+          echo "=== Toho-Studio-Intel.app (Intel x86_64) ==="
+          file New/Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio
+          lipo -info New/Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio
+          test -f New/Application/Toho-Studio-Intel.app/Contents/Resources/keynote_extractor.py
+          python3 -B -c "import ast; ast.parse(open('New/Application/Toho-Studio-Intel.app/Contents/Resources/keynote_extractor.py', encoding='utf-8').read())"
+          codesign --verify --deep --strict --verbose=2 New/Application/Toho-Studio-Intel.app
+
+          ls -lh \
+            DMG\&ZIP/v3.0.4.zip \
+            DMG\&ZIP/v3.0.4.dmg \
+            DMG\&ZIP/v3.0.4-intel.zip \
+            DMG\&ZIP/v3.0.4-intel.dmg
+
+      - name: Stage macOS v3.0.4 build outputs
+        run: |
+          mkdir -p build_outputs_v304
+          ditto -c -k --sequesterRsrc --keepParent New/Application/Toho-Studio.app build_outputs_v304/Toho-Studio-v3.0.4-universal-app.zip
+          ditto -c -k --sequesterRsrc --keepParent New/Application/Toho-Studio-Intel.app build_outputs_v304/Toho-Studio-v3.0.4-intel-app.zip
+          cp -f DMG\&ZIP/v3.0.4.zip build_outputs_v304/
+          cp -f DMG\&ZIP/v3.0.4.dmg build_outputs_v304/
+          cp -f DMG\&ZIP/v3.0.4-intel.zip build_outputs_v304/
+          cp -f DMG\&ZIP/v3.0.4-intel.dmg build_outputs_v304/
+          ls -lh build_outputs_v304/
+
+      - name: Upload macOS v3.0.4 build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tohostudio-v3.0.4-macos-builds
+          path: build_outputs_v304/
+          retention-days: 14
+
+      - name: Publish GitHub Release v3.0.4 with built packages & resource page
+        if: startsWith(github.ref, 'refs/tags/v3.0.4') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v3.0.4"
+          if ! gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" \
+              --title "Toho-Studio v3.0.4 — 編集ファイル＆書き出し素材スタジオ一元管理 ＆ AquesTalk カスタムパス対応アップデート" \
+              --notes-file New/Application/Documents/Notes.md
+          else
+            gh release edit "${TAG}" \
+              --title "Toho-Studio v3.0.4 — 編集ファイル＆書き出し素材スタジオ一元管理 ＆ AquesTalk カスタムパス対応アップデート" \
+              --notes-file New/Application/Documents/Notes.md
+          fi
+          gh release upload "${TAG}" \
+            "DMG&ZIP/v3.0.4.dmg#Toho-Studio v3.0.4 Universal Installer (.dmg)" \
+            "DMG&ZIP/v3.0.4.zip#Toho-Studio v3.0.4 Universal App Archive (.zip)" \
+            "DMG&ZIP/v3.0.4-intel.dmg#Toho-Studio v3.0.4 Intel Mac Installer (.dmg)" \
+            "DMG&ZIP/v3.0.4-intel.zip#Toho-Studio v3.0.4 Intel Mac App Archive (.zip)" \
+            "install_v3.0.4.command#macOS Unified Installer Launcher (install_v3.0.4.command)" \
+            "Documents/v3.0.4_resource_page.html#Toho-Studio v3.0.4 Resource Page HTML" \
+            --clobber
+          gh release view "${TAG}" --json tagName,url,assets

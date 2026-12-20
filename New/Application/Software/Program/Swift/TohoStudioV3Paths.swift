@@ -121,7 +121,26 @@ public final class TohoStudioV3Paths: ObservableObject {
     /// 素材スタジオの保存先 (`AssetStudio/Asset`) が書き込み可能であることを保証し、
     /// アクセス権エラーになる場合は自動的に書き込み可能なフォールバック先へ切り替えて返す。
     public func resolveWritableAssetStudioAssetDir(fileManager: FileManager = .default) -> String {
-        let primary = assetStudioAssetDir
+        resolveWritableSubdirectory(relativeToSoftware: "AssetStudio/Asset", fileManager: fileManager)
+    }
+
+    /// 各内蔵ソフトの編集ファイル保存先 (`Software/<App>/Project`) を書き込み可能な状態で返す (main.md 準拠)
+    public func resolveWritableProjectDir(for appFolder: String, fileManager: FileManager = .default) -> String {
+        resolveWritableSubdirectory(relativeToSoftware: "\(appFolder)/Project", fileManager: fileManager)
+    }
+
+    /// 各内蔵ソフトの過去編集ファイル保管先 (`Software/<App>/Project/Old`) を書き込み可能な状態で返す (main.md 準拠)
+    public func resolveWritableOldProjectDir(for appFolder: String, fileManager: FileManager = .default) -> String {
+        resolveWritableSubdirectory(relativeToSoftware: "\(appFolder)/Project/Old", fileManager: fileManager)
+    }
+
+    /// 各内蔵ソフトの書き出し作品保存先 (`Software/AssetStudio/AppsExport/<App>`) を書き込み可能な状態で返す (main.md 準拠)
+    public func resolveWritableAppsExportDir(for appFolder: String, fileManager: FileManager = .default) -> String {
+        resolveWritableSubdirectory(relativeToSoftware: "AssetStudio/AppsExport/\(appFolder)", fileManager: fileManager)
+    }
+
+    private func resolveWritableSubdirectory(relativeToSoftware: String, fileManager: FileManager = .default) -> String {
+        let primary = (softwareDir as NSString).appendingPathComponent(relativeToSoftware)
         do {
             try fileManager.createDirectory(atPath: primary, withIntermediateDirectories: true)
             if fileManager.isWritableFile(atPath: primary) {
@@ -132,17 +151,16 @@ public final class TohoStudioV3Paths: ObservableObject {
         }
 
         let fallbackRoot = Self.fallbackApplicationRoot
-        let fallbackAssetDir = (((fallbackRoot as NSString)
+        let fallbackDir = ((fallbackRoot as NSString)
             .appendingPathComponent("Software") as NSString)
-            .appendingPathComponent("AssetStudio") as NSString)
-            .appendingPathComponent("Asset")
-        try? fileManager.createDirectory(atPath: fallbackAssetDir, withIntermediateDirectories: true)
+            .appendingPathComponent(relativeToSoftware)
+        try? fileManager.createDirectory(atPath: fallbackDir, withIntermediateDirectories: true)
         DispatchQueue.main.async {
             if self.applicationRoot != fallbackRoot {
                 self.updateApplicationRoot(fallbackRoot)
             }
         }
-        return fallbackAssetDir
+        return fallbackDir
     }
 
     // MARK: - Top-level Divisions (Software vs Documents)

@@ -11,6 +11,19 @@ public struct TohoStudioV3MenuCommands: Commands {
 
     public init() {}
 
+    private func syncActiveModuleForSave() {
+        switch coordinator.activeDestination {
+        case .movieMaker: appState.currentModule = .movieMaker
+        case .characterMaker: appState.currentModule = .characterMaker
+        case .soundMaker: appState.currentModule = .soundMaker
+        case .gameMaker: appState.currentModule = .gameMaker
+        case .slidesScenarioMaker: appState.currentModule = .slideScenarioMaker
+        case .assetStudio: appState.currentModule = .materialStudio
+        case .tohoAIStudio: appState.currentModule = .tohoAIStudio
+        default: break
+        }
+    }
+
     public var body: some Commands {
         // 1. Toho-Studio (cmd+t)
         CommandMenu("Toho-Studio") {
@@ -45,13 +58,25 @@ public struct TohoStudioV3MenuCommands: Commands {
                 .keyboardShortcut("n", modifiers: .command)
             Button("ファイル読み込み (cmd+f+r)") { coordinator.open(.assetStudio) }
             Button("書き出し (cmd+f+e)") { appState.activeModal = .fileExport }
-            Button("複製 (cmd+f+c)") { coordinator.showToast("現在の編集ファイルを複製しました") }
+            Button("複製 (cmd+f+c)") {
+                syncActiveModuleForSave()
+                appState.performDuplicate()
+                coordinator.showToast("現在の編集ファイルを素材スタジオ＞編集ファイルへ複製しました")
+            }
             Button("巻き戻し (cmd+f+b)") { appState.performUndo(); coordinator.showToast("以前の編集状態へ巻き戻しました") }
             Button("バックアップ (cmd+f+shift+b) [有料]") { coordinator.openPaidApp(category: .cloud) }
             Divider()
-            Button("上書き保存 (cmd+f+s)") { coordinator.showToast("プロジェクトを上書き保存しました: \(appState.currentProjectName)") }
+            Button("上書き保存 (cmd+f+s)") {
+                syncActiveModuleForSave()
+                appState.performSave()
+                let ext = appState.currentModule.projectExtension
+                coordinator.showToast("素材スタジオ＞編集ファイルへ上書き保存しました: \(appState.currentProjectName).\(ext)")
+            }
                 .keyboardShortcut("s", modifiers: .command)
-            Button("ファイル保存 (cmd+f+shift+s)") { coordinator.showToast("別名でプロジェクトフォルダへ保存しました") }
+            Button("ファイル保存 (cmd+f+shift+s)") {
+                syncActiveModuleForSave()
+                appState.activeModal = .fileSaveAs
+            }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
             Divider()
             Button("ファイル修復 (cmd+f+shift+r)") { coordinator.showToast("編集ファイルの破損チェックと自動修復を実行しました") }
@@ -92,7 +117,11 @@ public struct TohoStudioV3MenuCommands: Commands {
                 }
             }
             Button("編集履歴 (cmd+e+h)") { appState.activeModal = .historyList }
-            Button("自動保存トグル (cmd+e+a)") { coordinator.showToast("自動保存モードを切り替えました") }
+            Button("自動保存トグル (cmd+e+a)") {
+                StorageManager.shared.autoSaveEnabled.toggle()
+                let stateLabel = StorageManager.shared.autoSaveEnabled ? "オン" : "オフ"
+                coordinator.showToast("自動保存モードを\(stateLabel)に切り替えました")
+            }
             Button("素材作成 (cmd+e+m)") { coordinator.showToast("現在の編集対象から新規素材を作成し素材スタジオへ保存しました") }
             Button("編集メモ (cmd+e+n)") { appState.activeModal = .memoPad }
         }

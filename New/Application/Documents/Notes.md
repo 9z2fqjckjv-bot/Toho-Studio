@@ -1,7 +1,26 @@
-# Toho-Studio v3.0.3 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.0.4 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.0.3` (`Powered By zuyasi & Nanndemoya`)
+- **バージョン**: `v3.0.4` (`Powered By zuyasi & Nanndemoya`)
 - **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + VirtualBuddy 仮想Mac / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.0.3 → v3.0.4）
+
+1. **編集ファイルの保存・読込・複製・書き出しを `MaikingBook/main.md` 準拠（素材スタジオ一元管理）へ統一**:
+   - 各内蔵ソフトの編集ファイル拡張子を `MaikingBook/main.md` 準拠（ムービーメーカー `.tsmm` / サウンドメーカー `.tssm` / キャラクターメーカー `.tscm` / ゲームメーカー `.tsgm` / スライド＆シナリオメーカー `.tsssm`）に統一。
+   - Finder の保存ダイアログを介さず、アプリ内「ファイル保存」シート（`V3SaveProjectAsSheetView`）・クイックツールバーの保存ボタン・メニューバー（上書き保存 `cmd+f+s` / ファイル保存 `cmd+f+shift+s` / 複製 `cmd+f+c` / 自動保存トグル `cmd+e+a`）から直接「素材スタジオ＞編集ファイル（`<App>/Project/`）」へ保存・複製できるよう実装。
+   - 上書き保存時に旧版を `Project/Old/` へ自動アーカイブする世代管理を実装。
+   - ムービーメーカー（動画）、キャラクターメーカー（立ち絵画像）、サウンドメーカー（音声・五線譜PDF）の書き出し先をすべて「素材スタジオ（`AssetStudio/AppsExport/<App>`）」へ統一し、書き出し完了時に素材スタジオと自動同期。
+2. **素材スタジオ「編集ファイル」タブの完全連動 ＆ 過去バージョン復元対応**:
+   - フィルターチップを `tsmm / tssm / tscm / tsgm / tsssm`（旧 `.tsvm` / `.tspm` 互換）に更新し、保存時刻の変化に連動した自動再スキャンと更新日時降順ソートを実装。
+   - 「過去バージョン (`Old`) を表示」トグルを追加し、`Project/Old` 内のアーカイブ履歴を一覧・読み込み可能に拡張。
+   - 編集ファイル選択時に `AppState.loadProjectFile(at:for:)` で実データを復元し、対応する内蔵ソフト画面へそのまま遷移するよう改善。
+3. **AquesTalk ライブラリ保存先カスタムパス設定 ＆ リアルタイム読み込み診断**:
+   - AquesTalk ミニソフト（`AquesTalkV3View`）に「AquesTalk ライブラリ保存先パス設定」セクションを追加（フォルダ選択パネル・直接パス入力・適用＆再読込・デフォルト自動検出リセット対応）。
+   - `AquesTalkBridge` にカスタムパスの正規化・永続化および `AquesTalk1` / `AqKanji2Koe`（`AquesTalk2KanjiKoe`）のネイティブ dylib 読み込み状態リアルタイム表示を実装し、ライセンスマネージャーと自動同期。
+4. **単体テストの拡充 (`TohoStudioV3Tests.swift`)**:
+   - `testMainMdEditFileExtensionsAndSaveToAssetStudioProjectDir()` を追加し、拡張子仕様・`Project/Old` への上書きアーカイブ・`AssetStudio/AppsExport/` への書き出しパス解決を自動検証。
 
 ---
 

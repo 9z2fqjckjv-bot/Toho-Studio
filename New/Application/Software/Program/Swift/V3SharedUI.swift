@@ -618,6 +618,7 @@ public struct V3QuickToolbarBar: View {
     public let onUndo: () -> Void
     public let onRedo: () -> Void
     public let onInfo: () -> Void
+    public let onSave: (() -> Void)?
 
     public init(
         title: String,
@@ -627,7 +628,8 @@ public struct V3QuickToolbarBar: View {
         onAdd: @escaping () -> Void,
         onUndo: @escaping () -> Void,
         onRedo: @escaping () -> Void,
-        onInfo: @escaping () -> Void
+        onInfo: @escaping () -> Void,
+        onSave: (() -> Void)? = nil
     ) {
         self.title = title
         self.addActionLabel = addActionLabel
@@ -637,14 +639,25 @@ public struct V3QuickToolbarBar: View {
         self.onUndo = onUndo
         self.onRedo = onRedo
         self.onInfo = onInfo
+        self.onSave = onSave
     }
 
     public var body: some View {
         HStack(spacing: 14) {
-            // 8 Keynote Quick Toolbar Icons in Deep Crimson (#8D1500)
+            // 8 Keynote Quick Toolbar Icons in Deep Crimson (#8D1500) + Save to Material Studio
             quickIcon("house.fill", help: "ホーム画面に戻る", action: onHome)
             quickIcon("magnifyingglass", help: "検索ツール", action: onSearch)
             quickIcon("plus.circle.fill", help: addActionLabel, action: onAdd)
+            quickIcon("square.and.arrow.down.fill", help: "素材スタジオ＞編集ファイルへ保存 (cmd+s)") {
+                if let customSave = onSave {
+                    customSave()
+                } else {
+                    let appState = AppState.shared
+                    appState.performSave()
+                    let ext = appState.currentModule.projectExtension
+                    V3StudioCoordinator.shared.showToast("素材スタジオ＞編集ファイルへ保存しました: \(appState.currentProjectName).\(ext)")
+                }
+            }
             quickIcon("arrow.uturn.backward", help: "操作の取り消し (cmd+z)", action: onUndo)
             quickIcon("arrow.uturn.forward", help: "操作のやり直し (cmd+shift+z)", action: onRedo)
             quickIcon("star.circle.fill", help: "お気に入り操作一覧") {

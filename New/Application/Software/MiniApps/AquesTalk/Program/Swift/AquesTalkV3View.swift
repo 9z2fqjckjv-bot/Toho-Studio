@@ -25,6 +25,9 @@ public struct AquesTalkV3View: View {
     @State private var inputUsageKey: String = ""
     @State private var inputDevKey: String = ""
     @State private var authFeedback: String = ""
+    @State private var inputLibraryPath: String = ""
+    @State private var libraryPathFeedback: String = ""
+    @State private var libraryPathFeedbackIsError: Bool = false
 
     private let productTabs = ["AquesTalk1", "AquesTalk2", "AquesTalk10", "AqKanji2Koe", "AquesTalkPi", "AquesTalkESP32", "Standard"]
     private let nanndemoyaShopURL = "https://www.nanndemoya.net/cloud/cloudshop/aquestalk/"
@@ -91,6 +94,7 @@ public struct AquesTalkV3View: View {
                 }
                 V3KeynoteButton("ライセンス設定", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .headline) {
                     syncInputsForSelectedTab()
+                    syncLibraryPathInput()
                     section = .configureKeys
                 }
                 V3KeynoteButton("ライセンス購入↗️", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .headline) {
@@ -126,6 +130,7 @@ public struct AquesTalkV3View: View {
                     if !["AquesTalkPi", "AquesTalkESP32", "Standard"].contains(selectedTab) {
                         LabeledContent("開発ライセンス (Development)", value: (licenseManager.devKeys[target] ?? "").isEmpty ? "未設定" : "設定済み・認証有効")
                     }
+                    LabeledContent("ライブラリ参照パス", value: bridge.resolvedLibraryPath.isEmpty ? "未設定" : bridge.resolvedLibraryPath)
                     LabeledContent("ネイティブ dylib 読み込み状態", value: bridge.isAquesTalkAvailable ? "利用可能" : "未検出/フォールバック")
                     LabeledContent("AqKanji2Koe 状態", value: bridge.isAqKanjiAvailable ? "利用可能" : "未検出")
                 }.padding(8)
@@ -148,6 +153,78 @@ public struct AquesTalkV3View: View {
                     TextField(selectedTab == "Standard" ? "商用向け使用ライセンスキーを入力" : "使用ライセンスキーを入力", text: $inputUsageKey)
                     if !["AquesTalkPi", "AquesTalkESP32", "Standard"].contains(selectedTab) {
                         TextField("開発ライセンスキーを入力", text: $inputDevKey)
+                    }
+                }
+
+                Section("AquesTalk ライブラリ保存先パス設定") {
+                    TextField("AquesTalk フォルダのパス（未入力時は自動検出）", text: $inputLibraryPath)
+                        .textFieldStyle(.roundedBorder)
+
+                    HStack(spacing: 10) {
+                        Button("フォルダを選択...") {
+                            let initialDir = !inputLibraryPath.isEmpty
+                                ? inputLibraryPath
+                                : (!bridge.resolvedLibraryPath.isEmpty ? bridge.resolvedLibraryPath : TohoStudioPaths.shared.aquesTalkDir)
+                            if let chosen = TohoStudioPaths.presentFolderOpenPanel(
+                                title: "AquesTalk ライブラリ保存先フォルダを選択",
+                                message: "AquesTalk1 および AquesTalk2KanjiKoe（または AqKanji2Koe）を含むフォルダを選択してください",
+                                initialPath: initialDir
+                            ) {
+                                inputLibraryPath = chosen
+                                applyLibraryPath(chosen)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button("パスを適用・再読込") {
+                            applyLibraryPath(inputLibraryPath)
+                        }
+                        .buttonStyle(.borderedProminent)
+
+                        Button("デフォルトに戻す") {
+                            bridge.resetCustomLibraryPath()
+                            licenseManager.syncWithBridge()
+                            inputLibraryPath = ""
+                            libraryPathFeedbackIsError = !bridge.isAquesTalkAvailable
+                            libraryPathFeedback = bridge.isAquesTalkAvailable
+                                ? "デフォルトの自動検出に戻し、ライブラリを読み込みました（\(bridge.resolvedLibraryPath)）。"
+                                : "デフォルトの自動検出に戻しましたが、ライブラリが未検出です（\(bridge.resolvedLibraryPath)）。"
+                            coordinator.showToast(libraryPathFeedback)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(bridge.customLibraryPath.isEmpty && inputLibraryPath.isEmpty)
+                    }
+
+                    LabeledContent("現在の参照先") {
+                        Text(bridge.resolvedLibraryPath.isEmpty ? "未設定" : bridge.resolvedLibraryPath)
+                            .font(.caption.monospaced())
+                            .foregroundColor(.secondary)
+                            .textSelection(.enabled)
+                    }
+                    LabeledContent("読み込み状態") {
+                        HStack(spacing: 12) {
+                            Label(
+                                bridge.isAquesTalkAvailable ? "AquesTalk1 利用可能" : "AquesTalk1 未検出",
+                                systemImage: bridge.isAquesTalkAvailable ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                            )
+                            .foregroundColor(bridge.isAquesTalkAvailable ? .green : .orange)
+                            Label(
+                                bridge.isAqKanjiAvailable ? "AqKanji2Koe 利用可能" : "AqKanji2Koe 未検出",
+                                systemImage: bridge.isAqKanjiAvailable ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                            )
+                            .foregroundColor(bridge.isAqKanjiAvailable ? .green : .orange)
+                        }
+                        .font(.caption.bold())
+                    }
+
+                    Text("※ 指定フォルダ直下に AquesTalk1/lib/libAquesTalk1-*.dylib および AquesTalk2KanjiKoe（または AqKanji2Koe）/lib/libAqKanji2Koe.dylib, aq_dic を配置してください。")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+
+                    if !libraryPathFeedback.isEmpty {
+                        Text(libraryPathFeedback)
+                            .font(.caption)
+                            .foregroundColor(libraryPathFeedbackIsError ? .orange : .green)
                     }
                 }
             }.formStyle(.grouped)
@@ -179,7 +256,10 @@ public struct AquesTalkV3View: View {
             Spacer()
         }
         .padding(24)
-        .onAppear { syncInputsForSelectedTab() }
+        .onAppear {
+            syncInputsForSelectedTab()
+            syncLibraryPathInput()
+        }
     }
 
     private var aquesTalkPurchaseCatalogView: some View {
@@ -251,6 +331,29 @@ public struct AquesTalkV3View: View {
         inputUsageID = UserDefaults.standard.string(forKey: "AquesTalk_UsageID_\(selectedTab)") ?? ""
         inputUsageKey = licenseManager.regularKeys[target] ?? ""
         inputDevKey = licenseManager.devKeys[target] ?? ""
+    }
+
+    private func syncLibraryPathInput() {
+        inputLibraryPath = bridge.customLibraryPath
+    }
+
+    private func applyLibraryPath(_ rawPath: String) {
+        let normalized = AquesTalkBridge.normalizeLibraryPath(rawPath)
+        inputLibraryPath = normalized
+        bridge.updateCustomLibraryPath(normalized)
+        licenseManager.syncWithBridge()
+
+        if bridge.isAquesTalkAvailable && bridge.isAqKanjiAvailable {
+            libraryPathFeedbackIsError = false
+            libraryPathFeedback = "AquesTalk1・AqKanji2Koe の読み込みに成功しました（\(bridge.resolvedLibraryPath)）。"
+        } else if bridge.isAquesTalkAvailable {
+            libraryPathFeedbackIsError = true
+            libraryPathFeedback = "AquesTalk1 は読み込みましたが、AqKanji2Koe が未検出です（\(bridge.resolvedLibraryPath)）。"
+        } else {
+            libraryPathFeedbackIsError = true
+            libraryPathFeedback = "指定パスで AquesTalk1 ライブラリを検出できませんでした（\(bridge.resolvedLibraryPath)）。フォルダ構成を確認してください。"
+        }
+        coordinator.showToast(libraryPathFeedback)
     }
 
     private func aqCard(_ title: String, _ subtitle: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {

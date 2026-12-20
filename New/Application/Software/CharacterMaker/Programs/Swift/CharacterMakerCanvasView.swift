@@ -2391,9 +2391,8 @@ public struct CharacterMakerView: View {
             HStack {
                 Button("キャンセル") { showExportDialog = false }
                 Spacer()
-                Button("書き出し実行") {
+                Button("素材スタジオへ書き出し") {
                     showExportDialog = false
-                    let panel = NSSavePanel()
                     let ext: String
                     switch exportImageFormat {
                     case "PNG (透過立ち絵)": ext = "png"
@@ -2404,20 +2403,23 @@ public struct CharacterMakerView: View {
                     case "GDRAW (Google図形互換)": ext = "gdraw"
                     default: ext = "png"
                     }
-                    panel.nameFieldStringValue = "\(appState.currentCharacter.name)_\(appState.currentCharacter.expression).\(ext)"
-
-                    if panel.runModal() == .OK, let url = panel.url {
-                        do {
-                            try imageService.exportCharacterImage(
-                                model: appState.currentCharacter,
-                                format: exportImageFormat,
-                                destinationURL: url
-                            )
-                            appState.log("立ち絵画像を書き出しました: \(url.lastPathComponent)")
-                            appState.addHistory("書き出し: \(url.lastPathComponent)")
-                        } catch {
-                            appState.log("書き出しエラー: \(error.localizedDescription)", level: "ERROR")
-                        }
+                    let url = StorageManager.shared.uniqueExportFileURL(
+                        module: .characterMaker,
+                        baseName: "\(appState.currentCharacter.name)_\(appState.currentCharacter.expression)",
+                        ext: ext
+                    )
+                    do {
+                        try imageService.exportCharacterImage(
+                            model: appState.currentCharacter,
+                            format: exportImageFormat,
+                            destinationURL: url
+                        )
+                        StorageManager.shared.syncExportedWork(localURL: url, module: .characterMaker)
+                        V3StudioCoordinator.shared.showToast("素材スタジオ（AppsExport/CharacterMaker）へ保存しました: \(url.lastPathComponent)")
+                        appState.log("立ち絵画像を素材スタジオへ書き出しました: \(url.lastPathComponent)")
+                        appState.addHistory("書き出し: \(url.lastPathComponent)")
+                    } catch {
+                        appState.log("書き出しエラー: \(error.localizedDescription)", level: "ERROR")
                     }
                 }
                 .buttonStyle(.borderedProminent)

@@ -4,9 +4,12 @@ import AppKit
 
 public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDelegate {
     public static let shared = AquesTalkBridge()
+    public static let customLibraryPathDefaultsKey = "AquesTalk_CustomLibraryBasePath"
 
     @Published public var isAquesTalkAvailable: Bool = false
     @Published public var isAqKanjiAvailable: Bool = false
+    @Published public var customLibraryPath: String = ""
+    @Published public var resolvedLibraryPath: String = ""
     @Published public var currentVoice: VoiceType = .f1
     @Published public var devKey: String = ""
     @Published public var usrKey: String = ""
@@ -20,6 +23,7 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
     private var audioPlayer: AVAudioPlayer?
     private var onPlaybackCompleted: (() -> Void)? = nil
     private var kanji2koeHandle: UnsafeMutableRawPointer?
+    private var kanjiLibHandle: UnsafeMutableRawPointer?
 
     // Function pointers for AquesTalk1
     private typealias SyntheUtf8Func = @convention(c) (UnsafePointer<CChar>, Int32, UnsafeMutablePointer<Int32>) -> UnsafeMutablePointer<UInt8>?
@@ -50,39 +54,99 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
 
     private override init() {
         super.init()
+        let savedPath = UserDefaults.standard.string(forKey: Self.customLibraryPathDefaultsKey) ?? ""
+        self.customLibraryPath = Self.normalizeLibraryPath(savedPath)
         loadLibraries()
         syncFromSavedUserDefaults()
     }
 
     deinit {
+        unloadLibraries()
+    }
+
+    public static func normalizeLibraryPath(_ raw: String) -> String {
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        while trimmed.count > 1 && trimmed.hasSuffix("/") {
+            trimmed.removeLast()
+        }
+        return trimmed
+    }
+
+    private func unloadLibraries() {
         if let handle = kanji2koeHandle, let releaseFunc = kanjiReleasePtr {
             releaseFunc(handle)
+        }
+        kanji2koeHandle = nil
+        kanjiCreatePtr = nil
+        kanjiReleasePtr = nil
+        kanjiConvertUtf8Ptr = nil
+        kanjiSetDevKeyPtr = nil
+        if let libHandle = kanjiLibHandle {
+            dlclose(libHandle)
+            kanjiLibHandle = nil
         }
         for (_, symbols) in loadedVoiceSymbols {
             dlclose(symbols.handle)
         }
+        loadedVoiceSymbols.removeAll()
+        isAquesTalkAvailable = false
+        isAqKanjiAvailable = false
     }
 
-    private func resolveAquesTalkBasePath() -> String {
+    /// ユーザーが指定した AquesTalk ライブラリの保存先パスを保存し、即座にライブラリを再読み込みする
+    public func updateCustomLibraryPath(_ newPath: String) {
+        let normalized = Self.normalizeLibraryPath(newPath)
+        self.customLibraryPath = normalized
+        if normalized.isEmpty {
+            UserDefaults.standard.removeObject(forKey: Self.customLibraryPathDefaultsKey)
+        } else {
+            UserDefaults.standard.set(normalized, forKey: Self.customLibraryPathDefaultsKey)
+        }
+        reloadLibraries()
+    }
+
+    /// カスタムパスをクリアし、デフォルトの自動探索に戻して再読み込みする
+    public func resetCustomLibraryPath() {
+        updateCustomLibraryPath("")
+    }
+
+    /// 現在のパス設定で AquesTalk ライブラリを再読み込みし、認証キーを再適用する
+    public func reloadLibraries() {
+        loadLibraries()
+        if !devKey.isEmpty || !usrKey.isEmpty {
+            applyMultiKeys(aqDev: devKey, aqUsr: usrKey, kanjiDev: devKey)
+        } else {
+            syncFromSavedUserDefaults()
+        }
+    }
+
+    public func resolveAquesTalkBasePath() -> String {
         let fm = FileManager.default
         let appParentDir = Bundle.main.bundleURL.deletingLastPathComponent().path
-        let candidates = [
+        var candidates: [String] = []
+        if !customLibraryPath.isEmpty {
+            candidates.append(customLibraryPath)
+        }
+        candidates.append(contentsOf: [
             TohoStudioPaths.shared.aquesTalkDir,
             "\(appParentDir)/AquesTalk",
+            TohoStudioV3Paths.shared.aquesTalkLibraryDir,
             "\(TohoStudioPaths.defaultBasePath)/Application/AquesTalk",
             "\(fm.currentDirectoryPath)/Application/AquesTalk"
-        ]
+        ])
         for path in candidates {
             var isDir: ObjCBool = false
             if fm.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue {
                 return path
             }
         }
-        return TohoStudioPaths.shared.aquesTalkDir
+        return !customLibraryPath.isEmpty ? customLibraryPath : TohoStudioPaths.shared.aquesTalkDir
     }
 
     public func loadLibraries() {
+        unloadLibraries()
         let basePath = resolveAquesTalkBasePath()
+        resolvedLibraryPath = basePath
 
         // Preload current voice and all voice types
         for voice in VoiceType.allCases {
@@ -91,44 +155,49 @@ public final class AquesTalkBridge: NSObject, ObservableObject, AVAudioPlayerDel
 
         if loadedVoiceSymbols[currentVoice] != nil {
             isAquesTalkAvailable = true
-            lastLog = "AquesTalk1 dylib loaded successfully (\(currentVoice.rawValue))"
+            lastLog = "AquesTalk1 dylib loaded successfully (\(currentVoice.rawValue)) from \(basePath)"
         } else {
             isAquesTalkAvailable = false
             #if arch(x86_64)
             lastLog = "AquesTalk1 dylib unavailable on Intel x86_64; using fallback speech synthesis"
             #else
-            lastLog = "AquesTalk1 dylib load fallback"
+            lastLog = "AquesTalk1 dylib load fallback (\(basePath))"
             #endif
         }
 
-        // Load AqKanji2Koe
-        let kanjiLibPath = "\(basePath)/AquesTalk2KanjiKoe/lib/libAqKanji2Koe.dylib"
-        let dicPath = "\(basePath)/AquesTalk2KanjiKoe/aq_dic"
-        if let kHandle = dlopen(kanjiLibPath, RTLD_NOW) {
-            if let sym = dlsym(kHandle, "AqKanji2Koe_Create") {
-                kanjiCreatePtr = unsafeBitCast(sym, to: KanjiCreateFunc.self)
-            }
-            if let sym = dlsym(kHandle, "AqKanji2Koe_Release") {
-                kanjiReleasePtr = unsafeBitCast(sym, to: KanjiReleaseFunc.self)
-            }
-            if let sym = dlsym(kHandle, "AqKanji2Koe_Convert") ?? dlsym(kHandle, "AqKanji2Koe_Convert_Utf8") {
-                kanjiConvertUtf8Ptr = unsafeBitCast(sym, to: KanjiConvertUtf8Func.self)
-            }
-            if let sym = dlsym(kHandle, "AqKanji2Koe_SetDevKey") {
-                kanjiSetDevKeyPtr = unsafeBitCast(sym, to: KanjiSetDevKeyFunc.self)
-            }
+        // Load AqKanji2Koe (supports both AquesTalk2KanjiKoe and AqKanji2Koe directory names)
+        let kanjiSubdirs = ["AquesTalk2KanjiKoe", "AqKanji2Koe"]
+        for subdir in kanjiSubdirs {
+            let kanjiLibPath = "\(basePath)/\(subdir)/lib/libAqKanji2Koe.dylib"
+            let dicPath = "\(basePath)/\(subdir)/aq_dic"
+            if let kHandle = dlopen(kanjiLibPath, RTLD_NOW) {
+                kanjiLibHandle = kHandle
+                if let sym = dlsym(kHandle, "AqKanji2Koe_Create") {
+                    kanjiCreatePtr = unsafeBitCast(sym, to: KanjiCreateFunc.self)
+                }
+                if let sym = dlsym(kHandle, "AqKanji2Koe_Release") {
+                    kanjiReleasePtr = unsafeBitCast(sym, to: KanjiReleaseFunc.self)
+                }
+                if let sym = dlsym(kHandle, "AqKanji2Koe_Convert") ?? dlsym(kHandle, "AqKanji2Koe_Convert_Utf8") {
+                    kanjiConvertUtf8Ptr = unsafeBitCast(sym, to: KanjiConvertUtf8Func.self)
+                }
+                if let sym = dlsym(kHandle, "AqKanji2Koe_SetDevKey") {
+                    kanjiSetDevKeyPtr = unsafeBitCast(sym, to: KanjiSetDevKeyFunc.self)
+                }
 
-            if let createFunc = kanjiCreatePtr {
-                var errCode: Int32 = 0
-                kanji2koeHandle = dicPath.withCString { cPath in
-                    createFunc(cPath, &errCode)
+                if let createFunc = kanjiCreatePtr {
+                    var errCode: Int32 = 0
+                    kanji2koeHandle = dicPath.withCString { cPath in
+                        createFunc(cPath, &errCode)
+                    }
+                    isAqKanjiAvailable = (kanji2koeHandle != nil)
+                    if isAqKanjiAvailable {
+                        lastLog += " | AqKanji2Koe loaded with dictionary"
+                    } else {
+                        lastLog += " | AqKanji2Koe dictionary init code: \(errCode)"
+                    }
                 }
-                isAqKanjiAvailable = (kanji2koeHandle != nil)
-                if isAqKanjiAvailable {
-                    lastLog += " | AqKanji2Koe loaded with dictionary"
-                } else {
-                    lastLog += " | AqKanji2Koe dictionary init code: \(errCode)"
-                }
+                break
             }
         }
     }

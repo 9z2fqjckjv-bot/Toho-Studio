@@ -29,6 +29,7 @@ public enum ActiveModal: String, CaseIterable, Identifiable {
     case slideRecognitionPopup = "スライド認識"
     case slideLoader = "スライドの読み込み"
     case newProject = "新規作成"
+    case fileSaveAs = "ファイル保存"
     case fileExport = "書き出し"
     case backupManager = "バックアップ"
     case contextOptions = "オプション"
@@ -858,25 +859,25 @@ public final class AppState: ObservableObject {
             currentProjectName = cleanName
         }
         let fileNameWithExt = "\(cleanName).\(ext)"
+        let targetFileURL = StorageManager.shared.projectDirectoryURL(for: currentModule)
+            .appendingPathComponent(fileNameWithExt)
 
-        // モジュールに応じたデータシリアライズと保存
+        // モジュールに応じたデータシリアライズと MaikingBook/main.md 準拠パスへの保存
         let success: Bool
         if let data = encodeCurrentModuleProjectData() {
             success = StorageManager.shared.saveProjectFile(module: currentModule, fileName: fileNameWithExt, data: data)
-            if currentModule == .slideScenarioMaker {
-                _ = StorageManager.shared.saveProjectFile(module: .slideScenarioMaker, fileName: "\(cleanName).key.tspm", data: data)
-                _ = StorageManager.shared.saveProjectFile(module: .slideScenarioMaker, fileName: "\(cleanName)_sync.json", data: data)
-            }
         } else {
             success = false
         }
 
-        if !success {
+        if success {
+            currentProjectPath = targetFileURL.path
+        } else {
             log("[\(currentModule.rawValue)] 編集ファイルのディスク書き込みに失敗しました", level: "WARN")
         }
 
-        let backup = StorageManager.shared.createBackup(fileName: fileNameWithExt, content: "TohoStudio Project: \(cleanName)\nModule: \(currentModule.rawValue)\nExtension: .\(ext)\nTimestamp: \(Date())")
-        log("[\(currentModule.rawValue)] 編集ファイル『\(fileNameWithExt)』を保存しました (バックアップ: \(backup.originalFileName))")
+        let backup = StorageManager.shared.createBackup(fileName: fileNameWithExt, content: "TohoStudio Project: \(cleanName)\nModule: \(currentModule.rawValue)\nExtension: .\(ext)\nPath: \(targetFileURL.path)\nTimestamp: \(Date())")
+        log("[\(currentModule.rawValue)] 編集ファイル『\(fileNameWithExt)』を素材スタジオ＞編集ファイル（\(targetFileURL.path)）へ保存しました (バックアップ: \(backup.originalFileName))")
         addHistory("ファイル: 上書き保存 (成功: \(fileNameWithExt))")
     }
 
@@ -892,30 +893,85 @@ public final class AppState: ObservableObject {
 
         performSave()
 
-        if let destURL = destinationURL {
-            let normalizedDestURL = destURL.deletingLastPathComponent()
-                .appendingPathComponent("\(cleanName).\(ext)")
-            if normalizedDestURL.standardizedFileURL.path != defaultFileURL.standardizedFileURL.path,
-               let data = encodeCurrentModuleProjectData() {
-                try? FileManager.default.createDirectory(
-                    at: normalizedDestURL.deletingLastPathComponent(),
-                    withIntermediateDirectories: true
-                )
-                try? data.write(to: normalizedDestURL)
-                currentProjectPath = normalizedDestURL.path
-            }
-        }
-
-        log("『\(cleanName).\(ext)』として名前をつけて保存しました")
+        log("『\(cleanName).\(ext)』として素材スタジオ＞編集ファイル（\(defaultFileURL.path)）へ保存しました")
         addHistory("ファイル: 名前をつけて保存 (\(cleanName).\(ext))")
     }
 
     public func performDuplicate() {
+        let ext = currentModule.projectExtension
         let cleanBase = SlideRecognitionService.cleanProjectBaseName(from: currentProjectName)
-        let duplicateName = "\(cleanBase.isEmpty ? currentProjectName : cleanBase)_コピー"
-        _ = StorageManager.shared.createBackup(fileName: duplicateName, content: "Duplicate of \(currentProjectName)")
-        log("現在の編集プロジェクトを『\(duplicateName)』として複製しました")
-        addHistory("ファイル: 複製 (\(duplicateName))")
+        let baseName = cleanBase.isEmpty ? "新規プロジェクト" : cleanBase
+        let fm = FileManager.default
+        let projectDir = StorageManager.shared.projectDirectoryURL(for: currentModule)
+        var duplicateBase = "\(baseName)_コピー"
+        var index = 2
+        while fm.fileExists(atPath: projectDir.appendingPathComponent("\(duplicateBase).\(ext)").path) {
+            duplicateBase = "\(baseName)_コピー\(index)"
+            index += 1
+        }
+        let duplicateFileName = "\(duplicateBase).\(ext)"
+        if let data = encodeCurrentModuleProjectData() {
+            _ = StorageManager.shared.saveProjectFile(module: currentModule, fileName: duplicateFileName, data: data)
+        }
+        _ = StorageManager.shared.createBackup(fileName: duplicateFileName, content: "Duplicate of \(currentProjectName)")
+        log("現在の編集プロジェクトを『\(duplicateFileName)』として素材スタジオ＞編集ファイルへ複製しました")
+        addHistory("ファイル: 複製 (\(duplicateFileName))")
+    }
+
+    /// 素材スタジオ＞編集ファイル等から指定パスの編集ファイルを読み込み、対応するモジュール状態へ復元する
+    @discardableResult
+    public func loadProjectFile(at path: String, for module: SoftwareModule) -> Bool {
+        let url = URL(fileURLWithPath: path)
+        guard FileManager.default.fileExists(atPath: path),
+              let data = try? Data(contentsOf: url) else {
+            log("[\(module.rawValue)] 編集ファイルが見つかりません: \(path)", level: "WARN")
+            return false
+        }
+
+        currentModule = module
+        currentProjectPath = path
+        let cleanBase = SlideRecognitionService.cleanProjectBaseName(from: url.lastPathComponent)
+        currentProjectName = cleanBase.isEmpty ? url.deletingPathExtension().lastPathComponent : cleanBase
+
+        let decoder = JSONDecoder()
+        switch module {
+        case .movieMaker:
+            if let decoded = try? decoder.decode([MovieScene].self, from: data) {
+                movieScenes = decoded
+                selectedSceneIndex = 0
+                resolveMovieScenesMedia()
+            }
+        case .characterMaker:
+            if let decoded = try? decoder.decode(CharacterModel.self, from: data) {
+                currentCharacter = decoded
+            }
+        case .soundMaker:
+            if let doc = try? decoder.decode(SoundMakerProjectDocument.self, from: data) {
+                soundClips = doc.clips
+                if !doc.tracks.isEmpty { audioTracks = doc.tracks }
+                if !doc.scenes.isEmpty { movieScenes = doc.scenes }
+            } else if let clips = try? decoder.decode([SoundClip].self, from: data) {
+                soundClips = clips
+            }
+        case .slideScenarioMaker:
+            if let decoded = try? decoder.decode([SlideItem].self, from: data) {
+                slides = decoded
+            }
+        case .gameMaker:
+            if let decoded = try? decoder.decode([GameCommand].self, from: data) {
+                gameCommands = decoded
+            }
+        case .materialStudio:
+            if let decoded = try? decoder.decode([MaterialItem].self, from: data) {
+                materials = decoded
+            }
+        case .tohoAIStudio:
+            break
+        }
+
+        log("[\(module.rawValue)] 素材スタジオ＞編集ファイル『\(url.lastPathComponent)』を読み込みました")
+        addHistory("読込: \(url.lastPathComponent)")
+        return true
     }
 
     public func performRollback() {
@@ -1227,17 +1283,21 @@ public final class AppState: ObservableObject {
     }
 
     public func performExportMaterials() {
-        let panel = NSSavePanel()
         let cleanBase = SlideRecognitionService.cleanProjectBaseName(from: currentProjectName)
         let baseName = cleanBase.isEmpty ? "TohoProject" : cleanBase
-        panel.title = "素材スタジオからエクスポート"
-        panel.isExtensionHidden = false
-        panel.nameFieldStringValue = "\(baseName)_Export.zip"
-        if panel.runModal() == .OK, let url = panel.url {
-            let sampleContent = "Toho-Studio Export Package\nProject: \(baseName)\nDate: \(Date())\nMaterials: \(materials.count)\n"
-            try? sampleContent.write(to: url, atomically: true, encoding: .utf8)
-            log("素材スタジオのデータをエクスポートしました: \(url.lastPathComponent)")
-            addHistory("編集: エクスポート (\(url.lastPathComponent))")
+        let targetURL = StorageManager.shared.uniqueExportFileURL(
+            module: .materialStudio,
+            baseName: "\(baseName)_Export",
+            ext: "txt"
+        )
+        let sampleContent = "Toho-Studio Export Package\nProject: \(baseName)\nDate: \(Date())\nMaterials: \(materials.count)\n"
+        do {
+            try sampleContent.write(to: targetURL, atomically: true, encoding: .utf8)
+            StorageManager.shared.syncExportedWork(localURL: targetURL, module: .materialStudio)
+            log("素材スタジオへエクスポート保存しました: \(targetURL.lastPathComponent)")
+            addHistory("編集: エクスポート (\(targetURL.lastPathComponent))")
+        } catch {
+            log("素材スタジオのエクスポートに失敗しました: \(error.localizedDescription)", level: "ERROR")
         }
     }
 

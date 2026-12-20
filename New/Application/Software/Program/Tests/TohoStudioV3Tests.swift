@@ -125,4 +125,47 @@ final class TohoStudioV3Tests: XCTestCase {
             "keynote_extractor.py must be bundled and resolvable at \(scriptPath)"
         )
     }
+
+    func testMainMdEditFileExtensionsAndSaveToAssetStudioProjectDir() throws {
+        XCTAssertEqual(SoftwareModule.movieMaker.projectExtension, "tsmm")
+        XCTAssertEqual(SoftwareModule.soundMaker.projectExtension, "tssm")
+        XCTAssertEqual(SoftwareModule.characterMaker.projectExtension, "tscm")
+        XCTAssertEqual(SoftwareModule.gameMaker.projectExtension, "tsgm")
+        XCTAssertEqual(SoftwareModule.slideScenarioMaker.projectExtension, "tsssm")
+
+        XCTAssertEqual(SlideRecognitionService.cleanProjectBaseName(from: "第1話.tsmm"), "第1話")
+        XCTAssertEqual(SlideRecognitionService.cleanProjectBaseName(from: "シナリオ.tsssm"), "シナリオ")
+
+        let fm = FileManager.default
+        let tempRoot = fm.temporaryDirectory.appendingPathComponent("TohoStudioSaveTest_\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: tempRoot) }
+
+        let prevRoot = TohoStudioV3Paths.shared.applicationRoot
+        defer { TohoStudioV3Paths.shared.updateApplicationRoot(prevRoot) }
+        TohoStudioV3Paths.shared.updateApplicationRoot(tempRoot.path)
+
+        let saved1 = StorageManager.shared.saveProjectFile(
+            module: .movieMaker,
+            fileName: "テスト動画.tsmm",
+            data: Data("v1".utf8)
+        )
+        XCTAssertTrue(saved1)
+        let expectedPath = (TohoStudioV3Paths.shared.movieMakerProjectDir as NSString).appendingPathComponent("テスト動画.tsmm")
+        XCTAssertTrue(fm.fileExists(atPath: expectedPath))
+
+        // Overwriting archives the previous version in Project/Old per MaikingBook/main.md
+        let saved2 = StorageManager.shared.saveProjectFile(
+            module: .movieMaker,
+            fileName: "テスト動画.tsmm",
+            data: Data("v2".utf8)
+        )
+        XCTAssertTrue(saved2)
+        let oldDir = TohoStudioV3Paths.shared.baseAppOldProjectDir("MovieMaker")
+        let oldFiles = (try? fm.contentsOfDirectory(atPath: oldDir)) ?? []
+        XCTAssertFalse(oldFiles.isEmpty, "Previous edit file must be archived into Project/Old")
+
+        // Export path resolves to AssetStudio/AppsExport/<App>
+        let exportURL = StorageManager.shared.uniqueExportFileURL(module: .soundMaker, baseName: "BGMテスト", ext: "wav")
+        XCTAssertTrue(exportURL.path.contains("AssetStudio/AppsExport/SoundMaker"))
+    }
 }

@@ -57,16 +57,29 @@ public enum SoftwareModule: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 仕様書記載の編集ファイル拡張子 (Slide 178, 192, 214, 228, 241, 新版仕様書)
+    /// MaikingBook/main.md リソース構成（Software）準拠の編集ファイル拡張子
     public var projectExtension: String {
         switch self {
-        case .movieMaker: return "tsvm"
+        case .movieMaker: return "tsmm"
         case .characterMaker: return "tscm"
         case .soundMaker: return "tssm"
-        case .slideScenarioMaker: return "tspm" // 仕様書 Slide 228: 編集ファイル拡張子: tspm
+        case .slideScenarioMaker: return "tsssm"
         case .gameMaker: return "tsgm"
         case .materialStudio: return "tohoproj"
         case .tohoAIStudio: return "tsai"
+        }
+    }
+
+    /// MaikingBook/main.md に定義された `Software/<App>` フォルダ名
+    public var v3AppFolderName: String {
+        switch self {
+        case .movieMaker: return "MovieMaker"
+        case .characterMaker: return "CharacterMaker"
+        case .soundMaker: return "SoundMaker"
+        case .slideScenarioMaker: return "Slides&ScenarioMaker"
+        case .gameMaker: return "GameMaker"
+        case .materialStudio: return "AssetStudio"
+        case .tohoAIStudio: return "TohoAIStudio"
         }
     }
 }

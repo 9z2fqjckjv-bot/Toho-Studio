@@ -5292,7 +5292,7 @@ public struct SoundMakerView: View {
 
                 Spacer()
 
-                Button("書き出し先を選択して開始...") {
+                Button("素材スタジオへ書き出し開始") {
                     startAudioExportProcess()
                 }
                 .buttonStyle(.borderedProminent)
@@ -5341,65 +5341,63 @@ public struct SoundMakerView: View {
             return "wav"
         }()
 
-        let panel = NSSavePanel()
         let cleanBase = SlideRecognitionService.cleanProjectBaseName(from: appState.currentProjectName)
         let defaultBase = cleanBase.isEmpty ? "新規サウンド" : cleanBase
-        panel.title = "音声ファイルの書き出し先を指定"
-        panel.isExtensionHidden = false
-        panel.nameFieldStringValue = "\(defaultBase)_audio.\(ext)"
-        panel.canCreateDirectories = true
+        let targetURL = StorageManager.shared.uniqueExportFileURL(
+            module: .soundMaker,
+            baseName: "\(defaultBase)_audio",
+            ext: ext
+        )
 
-        if panel.runModal() == .OK, let targetURL = panel.url {
-            let options = SoundMakerExporter.ExportOptions(
-                format: audioExportFormat,
-                scope: audioExportScope,
-                sampleRate: audioExportSampleRate,
-                bitDepth: audioExportBitDepth,
-                audioBitrate: audioExportBitrate,
-                normalize: audioExportNormalize,
-                includeEffects: true
-            )
+        let options = SoundMakerExporter.ExportOptions(
+            format: audioExportFormat,
+            scope: audioExportScope,
+            sampleRate: audioExportSampleRate,
+            bitDepth: audioExportBitDepth,
+            audioBitrate: audioExportBitrate,
+            normalize: audioExportNormalize,
+            includeEffects: true
+        )
 
-            isExportingAudio = true
-            audioExportProgress = 0.0
-            audioExportStatusText = "書き出しの準備中..."
+        isExportingAudio = true
+        audioExportProgress = 0.0
+        audioExportStatusText = "書き出しの準備中..."
 
-            Task {
-                do {
-                    // 最新の音声ファイルパスを自動検証・修復
-                    let clipsToExport = self.appState.resolveAndRepairAudioPaths(for: self.appState.soundClips)
-                    let tracksToExport = self.appState.audioTracks
-                    let scenesToExport = self.appState.movieScenes
+        Task {
+            do {
+                // 最新の音声ファイルパスを自動検証・修復
+                let clipsToExport = self.appState.resolveAndRepairAudioPaths(for: self.appState.soundClips)
+                let tracksToExport = self.appState.audioTracks
+                let scenesToExport = self.appState.movieScenes
 
-                    try await SoundMakerExporter.export(
-                        clips: clipsToExport,
-                        tracks: tracksToExport,
-                        scenes: scenesToExport,
-                        outputURL: targetURL,
-                        options: options
-                    ) { progress, status in
-                        self.audioExportProgress = progress
-                        self.audioExportStatusText = status
-                    }
+                try await SoundMakerExporter.export(
+                    clips: clipsToExport,
+                    tracks: tracksToExport,
+                    scenes: scenesToExport,
+                    outputURL: targetURL,
+                    options: options
+                ) { progress, status in
+                    self.audioExportProgress = progress
+                    self.audioExportStatusText = status
+                }
 
-                    await MainActor.run {
-                        self.isExportingAudio = false
-                        self.showExportAudioSheet = false
-                        self.appState.log("音声書き出し完了: \(targetURL.lastPathComponent) (\(self.audioExportFormat))")
-                        self.appState.addHistory("ファイル: 音声書き出し完了 (\(targetURL.lastPathComponent))")
-                        StorageManager.shared.syncExportedWork(localURL: targetURL, module: .soundMaker)
-                        NSWorkspace.shared.activateFileViewerSelecting([targetURL])
-                    }
-                } catch {
-                    await MainActor.run {
-                        self.isExportingAudio = false
-                        if case SoundMakerExporter.ExportError.cancelled = error {
-                            self.appState.log("音声書き出しがキャンセルされました", level: "WARN")
-                        } else {
-                            self.exportAudioErrorMessage = error.localizedDescription
-                            self.showExportAudioErrorAlert = true
-                            self.appState.log("音声書き出し失敗: \(error.localizedDescription)", level: "ERROR")
-                        }
+                await MainActor.run {
+                    self.isExportingAudio = false
+                    self.showExportAudioSheet = false
+                    self.appState.log("音声書き出し完了（素材スタジオ保存）: \(targetURL.lastPathComponent) (\(self.audioExportFormat))")
+                    self.appState.addHistory("ファイル: 音声書き出し完了 (\(targetURL.lastPathComponent))")
+                    StorageManager.shared.syncExportedWork(localURL: targetURL, module: .soundMaker)
+                    V3StudioCoordinator.shared.showToast("素材スタジオ（AppsExport/SoundMaker）へ保存しました: \(targetURL.lastPathComponent)")
+                }
+            } catch {
+                await MainActor.run {
+                    self.isExportingAudio = false
+                    if case SoundMakerExporter.ExportError.cancelled = error {
+                        self.appState.log("音声書き出しがキャンセルされました", level: "WARN")
+                    } else {
+                        self.exportAudioErrorMessage = error.localizedDescription
+                        self.showExportAudioErrorAlert = true
+                        self.appState.log("音声書き出し失敗: \(error.localizedDescription)", level: "ERROR")
                     }
                 }
             }

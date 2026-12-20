@@ -130,7 +130,7 @@ public final class SlideRecognitionService: ObservableObject {
         let sanitizedPath = sanitizeFilePath(pathOrName)
         var name = URL(fileURLWithPath: sanitizedPath).lastPathComponent
         let exts = [
-            ".tspm", ".key", ".tsvm", ".tssm", ".tscm", ".tsgm",
+            ".tsssm", ".tspm", ".key", ".tsmm", ".tsvm", ".tssm", ".tscm", ".tsgm",
             ".tohoproj", ".tsai", ".ymmp", ".json", ".txt",
             ".pptx", ".keynote", ".gslide"
         ]
@@ -167,8 +167,8 @@ public final class SlideRecognitionService: ObservableObject {
         let cleanBase = SlideRecognitionService.cleanProjectBaseName(from: projectPathOrName)
         guard !cleanBase.isEmpty else { return nil }
 
-        // パス自体が実在する .tspm ファイルならそれを優先
-        if projectPathOrName.hasSuffix(".tspm") && fm.fileExists(atPath: projectPathOrName) {
+        // パス自体が実在する .tsssm / .tspm ファイルならそれを優先
+        if (projectPathOrName.hasSuffix(".tsssm") || projectPathOrName.hasSuffix(".tspm")) && fm.fileExists(atPath: projectPathOrName) {
             return projectPathOrName
         }
 
@@ -179,6 +179,7 @@ public final class SlideRecognitionService: ObservableObject {
             .replacingOccurrences(of: "　", with: "")
 
         var searchDirs = [
+            TohoStudioV3Paths.shared.slidesScenarioProjectDir,
             TohoStudioPaths.shared.slideScenarioDir
         ]
         let parentDir = URL(fileURLWithPath: projectPathOrName).deletingLastPathComponent().path
@@ -190,7 +191,7 @@ public final class SlideRecognitionService: ObservableObject {
 
         for dir in searchDirs where fm.fileExists(atPath: dir) {
             guard let files = try? fm.contentsOfDirectory(atPath: dir) else { continue }
-            for file in files where file.hasSuffix(".tspm") {
+            for file in files where file.hasSuffix(".tsssm") || file.hasSuffix(".tspm") {
                 let fullPath = (dir as NSString).appendingPathComponent(file)
                 let fClean = SlideRecognitionService.cleanProjectBaseName(from: file)
                 let normF = fClean
@@ -978,15 +979,12 @@ public final class SlideRecognitionService: ObservableObject {
         let cleanBase = SlideRecognitionService.cleanProjectBaseName(from: fileName)
         guard !cleanBase.isEmpty, !app.slides.isEmpty else { return }
 
-        // スライド全データを直接エンコードして .tspm に保存
+        // MaikingBook/main.md 準拠の拡張子 (.tsssm / .tsmm) で各ソフトの Project フォルダへ自動保存
         if let slideData = try? JSONEncoder().encode(app.slides) {
-            _ = StorageManager.shared.saveProjectFile(module: .slideScenarioMaker, fileName: "\(cleanBase).tspm", data: slideData)
-            _ = StorageManager.shared.saveProjectFile(module: .slideScenarioMaker, fileName: "\(cleanBase).key.tspm", data: slideData)
-            _ = StorageManager.shared.saveProjectFile(module: .slideScenarioMaker, fileName: "\(cleanBase)_sync.json", data: slideData)
+            _ = StorageManager.shared.saveProjectFile(module: .slideScenarioMaker, fileName: "\(cleanBase).tsssm", data: slideData)
         }
         if let movieData = try? JSONEncoder().encode(app.movieScenes) {
-            _ = StorageManager.shared.saveProjectFile(module: .movieMaker, fileName: "\(cleanBase).tsvm", data: movieData)
-            _ = StorageManager.shared.saveProjectFile(module: .movieMaker, fileName: "\(cleanBase)_movie_sync.json", data: movieData)
+            _ = StorageManager.shared.saveProjectFile(module: .movieMaker, fileName: "\(cleanBase).tsmm", data: movieData)
         }
     }
 

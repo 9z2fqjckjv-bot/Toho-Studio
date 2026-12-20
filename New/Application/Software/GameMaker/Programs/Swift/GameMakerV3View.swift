@@ -157,7 +157,7 @@ public struct GameMakerV3View: View {
                     allowedExtensions: ["tsgm", "json"],
                     onBackHome: { screen = .home },
                     onOpenFile: { path in
-                        appState.currentProjectName = (path as NSString).lastPathComponent
+                        _ = appState.loadProjectFile(at: path, for: .gameMaker)
                         screen = .editor
                     }
                 )

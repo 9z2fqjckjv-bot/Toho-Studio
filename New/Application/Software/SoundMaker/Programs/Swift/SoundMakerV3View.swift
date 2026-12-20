@@ -133,7 +133,10 @@ public struct SoundMakerV3View: View {
                     directoryPath: paths.soundMakerProjectDir,
                     allowedExtensions: ["tssm", "json"],
                     onBackHome: { screen = .home },
-                    onOpenFile: { _ in screen = .editor }
+                    onOpenFile: { path in
+                        _ = appState.loadProjectFile(at: path, for: .soundMaker)
+                        screen = .editor
+                    }
                 )
             case .dialogueSourcePicker:
                 dialogueSourcePickerScreen

@@ -61,7 +61,7 @@ public struct CharacterMakerV3View: View {
                     allowedExtensions: ["tscm", "psd", "png", "json"],
                     onBackHome: { screen = .home },
                     onOpenFile: { path in
-                        appState.currentProjectName = (path as NSString).lastPathComponent
+                        _ = appState.loadProjectFile(at: path, for: .characterMaker)
                         screen = .editor
                     }
                 )

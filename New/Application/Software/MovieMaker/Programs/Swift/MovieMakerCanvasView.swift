@@ -1739,7 +1739,7 @@ public struct MovieMakerView: View {
                         showExportSheet = false
                     }
                     Spacer()
-                    Button("書き出し先を選択して開始...") {
+                    Button("素材スタジオへ書き出し開始") {
                         startExportProcess()
                     }
                     .buttonStyle(.borderedProminent)
@@ -1763,72 +1763,70 @@ public struct MovieMakerView: View {
             }
         }()
 
-        let panel = NSSavePanel()
         let cleanBase = SlideRecognitionService.cleanProjectBaseName(from: appState.currentProjectName)
         let defaultBase = cleanBase.isEmpty ? "新規ムービー" : cleanBase
-        panel.title = "書き出し先の指定"
-        panel.isExtensionHidden = false
-        panel.nameFieldStringValue = "\(defaultBase).\(ext)"
-        panel.canCreateDirectories = true
+        let targetURL = StorageManager.shared.uniqueExportFileURL(
+            module: .movieMaker,
+            baseName: defaultBase,
+            ext: ext
+        )
 
-        if panel.runModal() == .OK, let targetURL = panel.url {
-            let (w, h): (Int, Int) = {
-                if exportResolution.contains("4K") { return (3840, 2160) }
-                if exportResolution.contains("720") { return (1280, 720) }
-                if exportResolution.contains("縦長") { return (1080, 1920) }
-                if exportResolution.contains("正方形") { return (1080, 1080) }
-                return (1920, 1080)
-            }()
+        let (w, h): (Int, Int) = {
+            if exportResolution.contains("4K") { return (3840, 2160) }
+            if exportResolution.contains("720") { return (1280, 720) }
+            if exportResolution.contains("縦長") { return (1080, 1920) }
+            if exportResolution.contains("正方形") { return (1080, 1080) }
+            return (1920, 1080)
+        }()
 
-            let options = MovieExporter.ExportOptions(
-                format: exportFormat,
-                width: w,
-                height: h,
-                fps: 30,
-                videoBitrate: exportResolution.contains("4K") ? "16M" : "8M",
-                audioBitrate: "192k",
-                includeBurnedSubtitles: includeBurnedSubtitles,
-                exportSrtFile: exportSrtSubtitles
-            )
+        let options = MovieExporter.ExportOptions(
+            format: exportFormat,
+            width: w,
+            height: h,
+            fps: 30,
+            videoBitrate: exportResolution.contains("4K") ? "16M" : "8M",
+            audioBitrate: "192k",
+            includeBurnedSubtitles: includeBurnedSubtitles,
+            exportSrtFile: exportSrtSubtitles
+        )
 
-            isExporting = true
-            exportProgress = 0.0
-            exportStatusText = "書き出しの準備中..."
+        isExporting = true
+        exportProgress = 0.0
+        exportStatusText = "書き出しの準備中..."
 
-            Task {
-                do {
-                    // 最新のメディアパスを解決
-                    appState.resolveMovieScenesMedia()
-                    let scenesToExport = appState.movieScenes
+        Task {
+            do {
+                // 最新のメディアパスを解決
+                appState.resolveMovieScenesMedia()
+                let scenesToExport = appState.movieScenes
 
-                    try await MovieExporter.export(
-                        scenes: scenesToExport,
-                        outputURL: targetURL,
-                        options: options
-                    ) { progress, status in
-                        self.exportProgress = progress
-                        self.exportStatusText = status
-                    }
+                try await MovieExporter.export(
+                    scenes: scenesToExport,
+                    outputURL: targetURL,
+                    options: options
+                ) { progress, status in
+                    self.exportProgress = progress
+                    self.exportStatusText = status
+                }
 
-                    await MainActor.run {
-                        self.isExporting = false
-                        self.showExportSheet = false
-                        let srtNote = self.exportSrtSubtitles ? " (+SRT字幕)" : ""
-                        self.appState.log("動画書き出し完了: \(targetURL.lastPathComponent)\(srtNote)")
-                        self.appState.addHistory("ファイル: 動画書き出し完了 (\(targetURL.lastPathComponent)\(srtNote))")
-                        StorageManager.shared.syncExportedWork(localURL: targetURL, module: .movieMaker)
-                        NSWorkspace.shared.activateFileViewerSelecting([targetURL])
-                    }
-                } catch {
-                    await MainActor.run {
-                        self.isExporting = false
-                        if case MovieExporter.ExportError.cancelled = error {
-                            self.appState.log("書き出しがキャンセルされました", level: "WARN")
-                        } else {
-                            self.exportErrorMessage = error.localizedDescription
-                            self.showExportErrorAlert = true
-                            self.appState.log("書き出し失敗: \(error.localizedDescription)", level: "ERROR")
-                        }
+                await MainActor.run {
+                    self.isExporting = false
+                    self.showExportSheet = false
+                    let srtNote = self.exportSrtSubtitles ? " (+SRT字幕)" : ""
+                    self.appState.log("動画書き出し完了（素材スタジオ保存）: \(targetURL.lastPathComponent)\(srtNote)")
+                    self.appState.addHistory("ファイル: 動画書き出し完了 (\(targetURL.lastPathComponent)\(srtNote))")
+                    StorageManager.shared.syncExportedWork(localURL: targetURL, module: .movieMaker)
+                    V3StudioCoordinator.shared.showToast("素材スタジオ（AppsExport/MovieMaker）へ保存しました: \(targetURL.lastPathComponent)")
+                }
+            } catch {
+                await MainActor.run {
+                    self.isExporting = false
+                    if case MovieExporter.ExportError.cancelled = error {
+                        self.appState.log("書き出しがキャンセルされました", level: "WARN")
+                    } else {
+                        self.exportErrorMessage = error.localizedDescription
+                        self.showExportErrorAlert = true
+                        self.appState.log("書き出し失敗: \(error.localizedDescription)", level: "ERROR")
                     }
                 }
             }

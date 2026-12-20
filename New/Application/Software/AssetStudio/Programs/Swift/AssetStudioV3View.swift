@@ -57,11 +57,13 @@ public struct AssetStudioV3View: View {
     @ObservedObject private var coordinator = V3StudioCoordinator.shared
     @ObservedObject private var entitlements = PaidEntitlementEngine.shared
     @ObservedObject private var paths = TohoStudioV3Paths.shared
+    @ObservedObject private var storageManager = StorageManager.shared
 
     @State private var activeTab: AssetStudioV3Tab = .editFiles
     @State private var isIconGridMode: Bool = true
     @State private var searchQuery: String = ""
-    @State private var selectedProjectExtFilter: String = "すべて" // tsvm / tscm / tsmm / tsgm / tssm
+    @State private var selectedProjectExtFilter: String = "すべて" // tsmm / tssm / tscm / tsgm / tsssm (main.md 準拠)
+    @State private var showOldProjectVersions: Bool = false
     @State private var selectedAssetChipFilter: String = "すべて"  // mp4 / mp3 / ymmp / jpg / Microsoft / Google / Apple / Adobe / テキスト
     @State private var selectedFolderFilter: String = "すべて"
     @State private var projectEntries: [AssetStudioFileEntry] = []
@@ -85,7 +87,7 @@ public struct AssetStudioV3View: View {
     @State private var renamingEntry: AssetStudioFileEntry? = nil
     @State private var newFileNameInput: String = ""
 
-    private let projectExtChips = ["すべて", "tsvm", "tscm", "tsmm", "tsgm", "tssm"]
+    private let projectExtChips = ["すべて", "tsmm", "tssm", "tscm", "tsgm", "tsssm"]
     private let assetFilterChips = ["すべて", "mp4", "mp3", "ymmp", "jpg", "Microsoft", "Google", "Apple", "Adobe", "テキスト"]
 
     public init() {}
@@ -249,6 +251,8 @@ public struct AssetStudioV3View: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear { rescanAll() }
+        .onChange(of: storageManager.lastSavedTime) { _ in rescanAll() }
+        .onChange(of: showOldProjectVersions) { _ in rescanAll() }
         .sheet(isPresented: $isShowingTextEditor) { textCodeEditorSheet }
         .sheet(isPresented: $isShowingRenameSheet) { renameFileSheet }
         .sheet(isPresented: $isShowingImportSettingsSheet) { importSettingsSheet }
@@ -277,12 +281,20 @@ public struct AssetStudioV3View: View {
         }
     }
 
-    // MARK: - Tab 1: 編集ファイル (tsvm, tscm, tsmm, tsgm, tssm)
+    // MARK: - Tab 1: 編集ファイル (tsmm, tssm, tscm, tsgm, tsssm — MaikingBook/main.md 準拠)
 
     private var editFilesTabView: some View {
         let filtered = projectEntries.filter { entry in
-            let matchExt = selectedProjectExtFilter == "すべて" || entry.ext == selectedProjectExtFilter
-            let matchSearch = searchQuery.isEmpty || entry.name.localizedCaseInsensitiveContains(searchQuery)
+            let matchExt: Bool
+            switch selectedProjectExtFilter {
+            case "すべて": matchExt = true
+            case "tsmm": matchExt = entry.ext == "tsmm" || entry.ext == "tsvm"
+            case "tsssm": matchExt = entry.ext == "tsssm" || entry.ext == "tspm"
+            default: matchExt = entry.ext == selectedProjectExtFilter
+            }
+            let matchSearch = searchQuery.isEmpty
+                || entry.name.localizedCaseInsensitiveContains(searchQuery)
+                || entry.sourceLabel.localizedCaseInsensitiveContains(searchQuery)
             return matchExt && matchSearch
         }
         return VStack(spacing: 10) {
@@ -294,6 +306,11 @@ public struct AssetStudioV3View: View {
                             selectedProjectExtFilter = chip
                         }
                     }
+                    Divider().frame(height: 16)
+                    Toggle("過去バージョン (Old) を表示", isOn: $showOldProjectVersions)
+                        .toggleStyle(.checkbox)
+                        .font(.caption)
+                        .foregroundColor(.white.opacity(0.9))
                 }
                 .padding(.horizontal, 14)
             }
@@ -758,17 +775,19 @@ public struct AssetStudioV3View: View {
 
     private func rescanAll() {
         let projectDirs: [(String, String)] = [
-            ("MovieMaker", paths.movieMakerProjectDir),
-            ("SoundMaker", paths.soundMakerProjectDir),
-            ("CharacterMaker", paths.characterMakerProjectDir),
-            ("GameMaker", paths.gameMakerProjectDir),
-            ("Slides&ScenarioMaker", paths.slidesScenarioProjectDir)
+            ("MovieMaker", paths.resolveWritableProjectDir(for: "MovieMaker")),
+            ("SoundMaker", paths.resolveWritableProjectDir(for: "SoundMaker")),
+            ("CharacterMaker", paths.resolveWritableProjectDir(for: "CharacterMaker")),
+            ("GameMaker", paths.resolveWritableProjectDir(for: "GameMaker")),
+            ("Slides&ScenarioMaker", paths.resolveWritableProjectDir(for: "Slides&ScenarioMaker"))
         ]
         var projs: [AssetStudioFileEntry] = []
         for (label, dir) in projectDirs {
-            projs.append(contentsOf: scanFiles(in: dir, sourceLabel: label, skipOld: true))
+            let scanned = scanFiles(in: dir, sourceLabel: label, skipOld: !showOldProjectVersions)
+                .filter { !$0.name.hasSuffix("_sync.json") && !$0.name.hasSuffix("_movie_sync.json") }
+            projs.append(contentsOf: scanned)
         }
-        projectEntries = projs
+        projectEntries = projs.sorted { $0.modifiedAt > $1.modifiedAt }
 
         var assets = scanFiles(in: paths.assetStudioAssetDir, sourceLabel: "Asset", skipOld: false)
         assets.append(contentsOf: scanFiles(in: paths.assetStudioAppsExportDir, sourceLabel: "AppsExport", skipOld: false))
@@ -812,15 +831,36 @@ public struct AssetStudioV3View: View {
     }
 
     private func openProjectFile(_ entry: AssetStudioFileEntry) {
-        appState.currentProjectName = entry.name
+        let targetModule: SoftwareModule
+        let targetDestination: V3AppDestination
         switch entry.ext {
-        case "tsvm", "tsmm": coordinator.open(.movieMaker)
-        case "tscm": coordinator.open(.characterMaker)
-        case "tssm": coordinator.open(.soundMaker)
-        case "tsgm": coordinator.open(.gameMaker)
-        case "tsssm", "tspm": coordinator.open(.slidesScenarioMaker)
-        default: coordinator.open(.movieMaker)
+        case "tsmm", "tsvm":
+            targetModule = .movieMaker
+            targetDestination = .movieMaker
+        case "tscm":
+            targetModule = .characterMaker
+            targetDestination = .characterMaker
+        case "tssm":
+            targetModule = .soundMaker
+            targetDestination = .soundMaker
+        case "tsgm":
+            targetModule = .gameMaker
+            targetDestination = .gameMaker
+        case "tsssm", "tspm":
+            targetModule = .slideScenarioMaker
+            targetDestination = .slidesScenarioMaker
+        default:
+            switch entry.sourceLabel {
+            case "CharacterMaker": targetModule = .characterMaker; targetDestination = .characterMaker
+            case "SoundMaker": targetModule = .soundMaker; targetDestination = .soundMaker
+            case "GameMaker": targetModule = .gameMaker; targetDestination = .gameMaker
+            case "Slides&ScenarioMaker": targetModule = .slideScenarioMaker; targetDestination = .slidesScenarioMaker
+            default: targetModule = .movieMaker; targetDestination = .movieMaker
+            }
         }
+        _ = appState.loadProjectFile(at: entry.path, for: targetModule)
+        coordinator.open(targetDestination)
+        coordinator.showToast("編集ファイルを開きました: \(entry.name)")
     }
 
     private func openAssetFile(_ entry: AssetStudioFileEntry) {

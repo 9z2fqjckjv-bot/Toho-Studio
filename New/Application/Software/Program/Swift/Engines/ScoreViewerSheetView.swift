@@ -509,33 +509,29 @@ public struct ScoreViewerSheetView: View {
     }
 
     private func exportPDF(data: Data) {
-        let savePanel = NSSavePanel()
-        savePanel.title = "楽譜PDFの保存先を指定"
-        savePanel.allowedContentTypes = [.pdf]
-
         let baseName = selectedAudioURL?.deletingPathExtension().lastPathComponent ?? "楽譜"
-        savePanel.nameFieldStringValue = "\(baseName)_五線譜.pdf"
-
-        savePanel.begin { response in
-            if response == .OK, let targetURL = savePanel.url {
-                do {
-                    try data.write(to: targetURL)
-                    self.savedPDFURL = targetURL
-                    self.successMessage = "「\(targetURL.lastPathComponent)」に保存しました"
-                    withAnimation {
-                        self.showSuccessBanner = true
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
-                        withAnimation {
-                            self.showSuccessBanner = false
-                        }
-                    }
-                    AppState.shared.addSystemLog(level: "INFO", message: "【楽譜エクスポート】\(targetURL.path) に保存完了")
-                } catch {
-                    self.errorMessage = "PDF保存エラー: \(error.localizedDescription)"
-                    self.showErrorAlert = true
+        let targetURL = StorageManager.shared.uniqueExportFileURL(
+            module: .soundMaker,
+            baseName: "\(baseName)_五線譜",
+            ext: "pdf"
+        )
+        do {
+            try data.write(to: targetURL, options: .atomic)
+            self.savedPDFURL = targetURL
+            StorageManager.shared.syncExportedWork(localURL: targetURL, module: .soundMaker)
+            self.successMessage = "素材スタジオ（AppsExport/SoundMaker）に「\(targetURL.lastPathComponent)」を保存しました"
+            withAnimation {
+                self.showSuccessBanner = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+                withAnimation {
+                    self.showSuccessBanner = false
                 }
             }
+            AppState.shared.addSystemLog(level: "INFO", message: "【楽譜エクスポート】\(targetURL.path) に保存完了")
+        } catch {
+            self.errorMessage = "PDF保存エラー: \(error.localizedDescription)"
+            self.showErrorAlert = true
         }
     }
 }

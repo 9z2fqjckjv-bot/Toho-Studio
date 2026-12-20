@@ -203,9 +203,23 @@ public struct RootViewV3: View {
                         Text(rec.outcome).font(.caption2).foregroundColor(.secondary)
                     }
                 }
+            case .fileSaveAs:
+                V3SaveProjectAsSheetView(
+                    onClose: { appState.activeModal = nil },
+                    onOpenAssetStudio: {
+                        appState.activeModal = nil
+                        coordinator.open(.assetStudio)
+                    }
+                )
             case .fileInfo, .sceneInfo:
                 VStack(alignment: .leading, spacing: 6) {
                     Text("プロジェクト名: \(appState.currentProjectName)")
+                    Text("編集ファイルパス: \(appState.currentProjectPath.isEmpty ? "未保存" : appState.currentProjectPath)")
+                        .font(.caption.monospaced())
+                        .textSelection(.enabled)
+                    Text("保存先フォルダ (main.md): \(StorageManager.shared.projectDirectoryURL(for: appState.currentModule).path)")
+                        .font(.caption.monospaced())
+                        .textSelection(.enabled)
                     Text("バージョン: Toho-Studio \(V3StudioCoordinator.displayVersion)")
                     Text("アクティブソフト: \(coordinator.activeDestination.rawValue)")
                     Text("保存ルート: \(TohoStudioV3Paths.shared.applicationRoot)")
@@ -222,5 +236,78 @@ public struct RootViewV3: View {
         }
         .padding(20)
         .frame(minWidth: 560, minHeight: 400)
+    }
+}
+
+/// Finderの保存ダイアログを開かず、MaikingBook/main.md 準拠のパス（素材スタジオ＞編集ファイル）へ名前をつけて保存するシート
+private struct V3SaveProjectAsSheetView: View {
+    @ObservedObject private var appState = AppState.shared
+    @ObservedObject private var coordinator = V3StudioCoordinator.shared
+    @State private var fileNameInput: String = ""
+    let onClose: () -> Void
+    let onOpenAssetStudio: () -> Void
+
+    private var targetExt: String {
+        appState.currentModule.projectExtension
+    }
+
+    private var resolvedFileName: String {
+        let cleaned = SlideRecognitionService.cleanProjectBaseName(from: fileNameInput)
+        let base = cleaned.isEmpty ? "新規プロジェクト" : cleaned
+        return "\(base).\(targetExt)"
+    }
+
+    private var destinationPath: String {
+        StorageManager.shared.projectDirectoryURL(for: appState.currentModule)
+            .appendingPathComponent(resolvedFileName)
+            .path
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("編集ファイルは Finder 上に直接保存せず、素材スタジオ＞編集ファイル（\(appState.currentModule.v3AppFolderName)/Project）へ保存されます。")
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("ファイル名（拡張子 .\(targetExt) は自動付与）")
+                    .font(.caption.bold())
+                TextField("例: 第1話_本編", text: $fileNameInput)
+                    .textFieldStyle(.roundedBorder)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("保存先パス (MaikingBook/main.md 準拠)")
+                    .font(.caption.bold())
+                Text(destinationPath)
+                    .font(.caption.monospaced())
+                    .foregroundColor(.secondary)
+                    .textSelection(.enabled)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(NSColor.controlBackgroundColor))
+            .cornerRadius(8)
+
+            HStack {
+                Button("素材スタジオ＞編集ファイルを開く") {
+                    onOpenAssetStudio()
+                }
+                .buttonStyle(.bordered)
+                Spacer()
+                Button("キャンセル") { onClose() }
+                    .buttonStyle(.bordered)
+                Button("素材スタジオ＞編集ファイルに保存") {
+                    appState.performSaveAs(fileName: fileNameInput)
+                    coordinator.showToast("素材スタジオ＞編集ファイルへ保存しました: \(resolvedFileName)")
+                    onClose()
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .onAppear {
+            let cleaned = SlideRecognitionService.cleanProjectBaseName(from: appState.currentProjectName)
+            fileNameInput = cleaned.isEmpty ? "新規プロジェクト" : cleaned
+        }
     }
 }
