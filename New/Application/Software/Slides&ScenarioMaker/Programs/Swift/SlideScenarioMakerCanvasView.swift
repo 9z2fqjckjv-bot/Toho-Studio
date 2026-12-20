@@ -218,7 +218,7 @@ public struct SlideScenarioMakerView: View {
 
                         VSplitView {
                             slideCanvasView
-                                .frame(minWidth: 380, minHeight: 300, maxWidth: .infinity, maxHeight: .infinity)
+                                .frame(minWidth: 380, maxWidth: .infinity, minHeight: 300, maxHeight: .infinity)
                                 .padding(8)
 
                             scenarioNotesView
