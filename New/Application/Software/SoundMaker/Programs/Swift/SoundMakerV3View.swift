@@ -465,18 +465,44 @@ public struct SoundMakerV3View: View {
 
             Divider()
 
-            HSplitView {
-                SoundMakerView()
-                    .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
-
-                soundSidePanel
-                    .frame(minWidth: 270, idealWidth: 330, maxWidth: 440)
-            }
+            // Keynote SoundMaker.key 準拠: 左にテンプレートパネル（DAWインスペクタと統合切替）、右にタイムライン、下部に全機能一覧バーを配置
+            SoundMakerView(
+                embeddedLeftPanel: AnyView(soundLeftTemplatePanel),
+                embeddedBottomBar: AnyView(soundAllFeaturesBottomBar),
+                useEmbeddedTemplateLayout: true
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
+    private var soundAllFeaturesBottomBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                Text("全機能一覧:")
+                    .font(.caption.bold())
+                    .foregroundColor(.white.opacity(0.85))
+                Button("セリフ生成") { screen = .dialogueSourcePicker }
+                Button("一括音声生成") { appState.activeModal = .batchVoiceGenerator }
+                Button("SE詳細設定") { isShowingSEBasicModal = true }
+                if defaultOptions.liveRecordingEnabled {
+                    Button("肉声・内蔵楽器収録") { isShowingInstrumentSheet = true }
+                }
+                Button("AI楽譜生成") { activeTemplate = .template8ScoreInfo }
+                Button("アプリ拡張管理") { coordinator.openPaidApp(category: .appExtension) }
+                Button("ストア追加機能") { coordinator.open(.store) }
+                Button("オプション") { isShowingOptions = true }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+        }
+        .frame(maxWidth: .infinity)
+        .background(Color.black.opacity(0.92))
+    }
+
     @ViewBuilder
-    private var soundSidePanel: some View {
+    private var soundLeftTemplatePanel: some View {
         switch activeTemplate {
         case .template1TrackHeaders:
             List(appState.audioTracks) { track in

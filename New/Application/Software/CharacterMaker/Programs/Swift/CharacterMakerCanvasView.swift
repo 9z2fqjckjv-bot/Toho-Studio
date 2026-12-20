@@ -43,6 +43,23 @@ public struct CharacterMakerView: View {
     // インスペクタータブ (5タブ式)
     @State private var inspectorTab: InspectorTab = .layers
 
+    private let embeddedLeftPanel: AnyView?
+    private let embeddedRightPanel: AnyView?
+    private let useEmbeddedTemplateLayout: Bool
+    private let showLetterboxBars: Bool
+
+    public init(
+        embeddedLeftPanel: AnyView? = nil,
+        embeddedRightPanel: AnyView? = nil,
+        useEmbeddedTemplateLayout: Bool = false,
+        showLetterboxBars: Bool = false
+    ) {
+        self.embeddedLeftPanel = embeddedLeftPanel
+        self.embeddedRightPanel = embeddedRightPanel
+        self.useEmbeddedTemplateLayout = useEmbeddedTemplateLayout
+        self.showLetterboxBars = showLetterboxBars
+    }
+
     public enum CanvasViewMode: String, CaseIterable {
         case studio = "立絵スタジオ (一本化)"
         case composite = "静止画キャンバス"
@@ -109,16 +126,53 @@ public struct CharacterMakerView: View {
 
     private var editorView: some View {
         ZStack(alignment: .top) {
-            // メインエディタ領域 (東方キャラ立絵スタジオ一本化 - 常に全画面)
+            // メインエディタ領域 (Keynote CharacterMaker.key テンプレート統合レイアウト)
             VStack(spacing: 0) {
-                HSplitView {
-                    integratedWorkspaceArea
-                        .frame(minWidth: 460, maxWidth: .infinity)
+                if useEmbeddedTemplateLayout {
+                    HSplitView {
+                        if let leftPanel = embeddedLeftPanel {
+                            leftPanel
+                                .frame(minWidth: 240, idealWidth: 300, maxWidth: 440)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
+                        }
 
-                    if showNativeInspector || appState.layoutMode == "インスペクター重視" {
-                        inspectorSidebar
-                            .frame(minWidth: 320, idealWidth: inspectorWidthForLayout, maxWidth: 440)
+                        VStack(spacing: 0) {
+                            if showLetterboxBars {
+                                Rectangle().fill(Color.black).frame(height: 16)
+                            }
+                            integratedWorkspaceArea
+                                .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
+                            if showLetterboxBars {
+                                Rectangle().fill(Color.black).frame(height: 16)
+                            }
+                        }
+
+                        if let rightPanel = embeddedRightPanel {
+                            VStack(spacing: 0) {
+                                rightPanel
+                                if showNativeInspector || appState.layoutMode == "インスペクター重視" {
+                                    Divider()
+                                    inspectorSidebar
+                                }
+                            }
+                            .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
                             .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                        } else if showNativeInspector || appState.layoutMode == "インスペクター重視" {
+                            inspectorSidebar
+                                .frame(minWidth: 320, idealWidth: inspectorWidthForLayout, maxWidth: 440)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                        }
+                    }
+                } else {
+                    HSplitView {
+                        integratedWorkspaceArea
+                            .frame(minWidth: 460, maxWidth: .infinity)
+
+                        if showNativeInspector || appState.layoutMode == "インスペクター重視" {
+                            inspectorSidebar
+                                .frame(minWidth: 320, idealWidth: inspectorWidthForLayout, maxWidth: 440)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                        }
                     }
                 }
 

@@ -95,7 +95,11 @@ jobs:
           TAG="v3.0.2"
           if ! gh release view "${TAG}" >/dev/null 2>&1; then
             gh release create "${TAG}" \
-              --title "Toho-Studio v3.0.2 — Keynote UI指示書 全24種 忠実準拠アップデート" \
+              --title "Toho-Studio v3.0.2 — Keynote UI指示書 全24種 忠実準拠 ＆ テンプレートUI統合アップデート" \
+              --notes-file New/Application/Documents/Notes.md
+          else
+            gh release edit "${TAG}" \
+              --title "Toho-Studio v3.0.2 — Keynote UI指示書 全24種 忠実準拠 ＆ テンプレートUI統合アップデート" \
               --notes-file New/Application/Documents/Notes.md
           fi
           gh release upload "${TAG}" \

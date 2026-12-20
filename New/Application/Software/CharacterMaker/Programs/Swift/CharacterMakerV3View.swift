@@ -157,105 +157,139 @@ public struct CharacterMakerV3View: View {
 
             Divider()
 
-            HSplitView {
-                VStack(spacing: 0) {
-                    if aspectRatio == .landscape && horizontalPreviewRatio.contains("16:9") {
-                        Rectangle().fill(Color.black).frame(height: 16)
-                    }
-                    CharacterMakerView()
-                        .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
-                    if aspectRatio == .landscape && horizontalPreviewRatio.contains("16:9") {
-                        Rectangle().fill(Color.black).frame(height: 16)
-                    }
-                }
-
-                characterSidePanel
-                    .frame(minWidth: 270, idealWidth: 320, maxWidth: 440)
-            }
+            // Keynote CharacterMaker.key 準拠: テンプレート1は3カラム(左:素材スタジオ / 中央:画像プレビュー / 右:詳細情報)、
+            // テンプレート2〜7は2カラム(左:テンプレート内容 / 右:画像プレビュー)として既存 CharacterMakerView と統合
+            CharacterMakerView(
+                embeddedLeftPanel: characterLeftTemplatePanel,
+                embeddedRightPanel: characterRightTemplatePanel,
+                useEmbeddedTemplateLayout: true,
+                showLetterboxBars: aspectRatio == .landscape && horizontalPreviewRatio.contains("16:9")
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    @ViewBuilder
-    private var characterSidePanel: some View {
+    private var characterLeftTemplatePanel: AnyView? {
         switch activeTemplate {
         case .template1AssetsDetail:
-            VStack(alignment: .leading, spacing: 10) {
-                Text("素材スタジオ (AssetStudio/Asset)").font(.headline)
-                List(appState.materials.filter { $0.type == "画像" || $0.category.contains("キャラ") || $0.category.contains("背景") }) { m in
-                    Text(m.title).font(.caption)
+            return AnyView(
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("素材スタジオ (AssetStudio/Asset)").font(.headline)
+                        Spacer()
+                        Button("開く") { coordinator.open(.assetStudio) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                    }
+                    List(appState.materials.filter { $0.type == "画像" || $0.category.contains("キャラ") || $0.category.contains("背景") }) { m in
+                        Text(m.title).font(.caption)
+                    }
                 }
-                Divider()
-                GroupBox("詳細情報") {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("編集ファイル: \(appState.currentProjectName)")
-                        Text("形式: \(aspectRatio.rawValue)")
-                        Text("PSDTool連携: 有効 (WebKit統合)")
-                    }.font(.caption)
-                }
-            }
-            .padding(10)
+                .padding(10)
+            )
 
         case .template2Browser:
-            V3PaidTemplateGateView(software: .characterMaker, templateTitle: "ブラウザ") {
-                VStack(spacing: 6) {
-                    Text("アプリ内ブラウザ (PSDTool / 素材DL自動登録)").font(.caption.bold())
-                    BrowserWebRepresentable(url: URL(string: "https://oov.github.io/psdtool/")!)
+            return AnyView(
+                V3PaidTemplateGateView(software: .characterMaker, templateTitle: "ブラウザ") {
+                    VStack(spacing: 6) {
+                        Text("アプリ内ブラウザ (PSDTool / 素材DL自動登録)").font(.caption.bold())
+                        BrowserWebRepresentable(url: URL(string: "https://oov.github.io/psdtool/")!)
+                    }
+                    .padding(8)
                 }
-                .padding(8)
-            }
+            )
 
         case .template3OptionalAd:
-            V3OptionalAdSlotView(destination: .characterMaker, title: "任意広告")
-                .padding(10)
+            return AnyView(
+                V3OptionalAdSlotView(destination: .characterMaker, title: "任意広告")
+                    .padding(10)
+            )
 
         case .template4Manual:
-            VStack(alignment: .leading, spacing: 8) {
-                Text("取扱説明書（キャラクターメーカー）").font(.headline)
-                Text("・PSDパーツ切り出し・特殊ツール編集(PSDTool準拠)\n・指定フォルダ→PSD化変換\n・立ち絵改変（箒魔理沙・色変え・カスタムパーツ）\n・背景独自フィルター・Pixel編集・透明度調整\n・テロップ＆図形作成とスライド直接エクスポート")
-                    .font(.caption)
-                Button("取扱説明書を開く") { coordinator.openDocument(relativePath: nil, title: "取扱説明書") }
-                    .buttonStyle(.borderedProminent)
-                Spacer()
-            }
-            .padding(12)
+            return AnyView(
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("取扱説明書（キャラクターメーカー）").font(.headline)
+                        Text("・PSDパーツ切り出し・特殊ツール編集(PSDTool準拠)\n・指定フォルダ→PSD化変換\n・立ち絵改変（箒魔理沙・色変え・カスタムパーツ）\n・背景独自フィルター・Pixel編集・透明度調整\n・テロップ＆図形作成とスライド直接エクスポート")
+                            .font(.caption)
+                        Button("取扱説明書を開く") { coordinator.openDocument(relativePath: nil, title: "取扱説明書") }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .padding(12)
+                }
+            )
 
         case .template5BasicFeatures:
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("基本機能一覧").font(.headline)
-                    GroupBox("キャラクター") {
-                        Text("PSDTool準拠パーツ編集 / ゼロからペイント / フォルダPSD化 / 立ち絵改変").font(.caption)
+            return AnyView(
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("基本機能一覧").font(.headline)
+                        GroupBox("キャラクター") {
+                            Text("PSDTool準拠パーツ編集 / ゼロからペイント / フォルダPSD化 / 立ち絵改変").font(.caption)
+                        }
+                        GroupBox("背景") {
+                            Text("JPEG背景フィルター / 色合い・Pixel・透明度編集 / 新規背景ペイント").font(.caption)
+                        }
+                        GroupBox("オブジェクト") {
+                            Text("テロップ・図形作成とスライド直接出力 / テンプレート / パーツ単体保存").font(.caption)
+                        }
                     }
-                    GroupBox("背景") {
-                        Text("JPEG背景フィルター / 色合い・Pixel・透明度編集 / 新規背景ペイント").font(.caption)
-                    }
-                    GroupBox("オブジェクト") {
-                        Text("テロップ・図形作成とスライド直接出力 / テンプレート / パーツ単体保存").font(.caption)
-                    }
+                    .padding(12)
                 }
-                .padding(12)
-            }
+            )
 
         case .template6PaidFeatures:
-            V3PaidTemplateGateView(software: .characterMaker, templateTitle: "有料機能一覧 (TohoAIStudio)") {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("TohoAIStudio 立ち絵・背景生成連携").font(.headline)
-                    Button("AIチャット / 画像生成を開く") { coordinator.open(.tohoAIStudio) }.buttonStyle(.borderedProminent)
-                    Button("PixelmatorPro / PhotoShop 拡張管理") { coordinator.openPaidApp(category: .appExtension) }.buttonStyle(.bordered)
-                    Spacer()
+            return AnyView(
+                V3PaidTemplateGateView(software: .characterMaker, templateTitle: "有料機能一覧 (TohoAIStudio)") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("TohoAIStudio 立ち絵・背景生成連携").font(.headline)
+                        Button("AIチャット / 画像生成を開く") { coordinator.open(.tohoAIStudio) }.buttonStyle(.borderedProminent)
+                        Button("PixelmatorPro / PhotoShop 拡張管理") { coordinator.openPaidApp(category: .appExtension) }.buttonStyle(.bordered)
+                        Spacer()
+                    }
+                    .padding(12)
                 }
-                .padding(12)
-            }
+            )
 
         case .template7Store:
-            V3PaidTemplateGateView(software: .characterMaker, templateTitle: "ストア") {
-                VStack(spacing: 10) {
-                    Text("TohoStudio ストア（立ち絵・パーツ・テンプレート）").font(.headline)
-                    Button("ストアを開く↗️") { coordinator.open(.store) }.buttonStyle(.borderedProminent)
-                    Spacer()
+            return AnyView(
+                V3PaidTemplateGateView(software: .characterMaker, templateTitle: "ストア") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("TohoStudio ストア（立ち絵・パーツ・テンプレート）").font(.headline)
+                        Button("ストアを開く↗️") { coordinator.open(.store) }.buttonStyle(.borderedProminent)
+                        Spacer()
+                    }
+                    .padding(12)
                 }
-                .padding(12)
-            }
+            )
+        }
+    }
+
+    private var characterRightTemplatePanel: AnyView? {
+        switch activeTemplate {
+        case .template1AssetsDetail:
+            return AnyView(
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("詳細情報").font(.headline)
+                        GroupBox("編集ファイルの詳細情報") {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("編集ファイル: \(appState.currentProjectName)")
+                                Text("キャラクター: \(appState.currentCharacter.name)")
+                                Text("パーツ数: \(appState.currentCharacter.parts.count)")
+                                Text("形式: \(aspectRatio.rawValue)")
+                                Text("PSDTool連携: 有効 (WebKit統合)")
+                            }
+                            .font(.caption)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .padding(10)
+                }
+            )
+        default:
+            // テンプレート2〜7は左テンプレート + 右プレビューの2カラム構成（右側固定パネルなし）
+            return nil
         }
     }
 

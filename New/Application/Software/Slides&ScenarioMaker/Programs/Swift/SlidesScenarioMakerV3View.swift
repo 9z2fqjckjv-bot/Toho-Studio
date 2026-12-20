@@ -170,17 +170,18 @@ public struct SlidesScenarioMakerV3View: View {
 
             Divider()
 
-            if activeTemplate == .t1SlideOnly || activeTemplate == .t2ListAndNotes {
-                SlideScenarioMakerView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                HSplitView {
-                    SlideScenarioMakerView()
-                        .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
-                    slidesAuxPanel
-                        .frame(minWidth: 280, idealWidth: 340, maxWidth: 460)
-                }
-            }
+            // Keynote Slides&ScenarioMaker.key 準拠:
+            // テンプレート1はスライドのみ、テンプレート2はスライド一覧+スライド+下部ノート、
+            // テンプレート3〜11は下部ノートへ統合した上で右スロットに単一表示（二重右ペインを解消）
+            SlideScenarioMakerView(
+                useEmbeddedTemplateLayout: true,
+                slideOnlyMode: activeTemplate == .t1SlideOnly,
+                fullWidthBottomNotes: aspectRatio != .landscape,
+                embeddedRightPanel: (activeTemplate == .t1SlideOnly || activeTemplate == .t2ListAndNotes)
+                    ? nil
+                    : AnyView(slidesAuxPanel)
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 

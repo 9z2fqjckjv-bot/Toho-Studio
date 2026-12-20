@@ -81,7 +81,7 @@ Toho-Studio は、東方Projectの二次創作活動を総合的に支援する�
 ### 構成
 - `New/Application/Toho-Studio.app`: Toho-Studio v3.0.2 macOS ネイティブアプリケーション（**Universal Binary: Apple Silicon `arm64` + Intel Mac `x86_64` 両対応**）
 - `New/Application/Toho-Studio-Intel.app`: Toho-Studio v3.0.2 **Intel Mac (`x86_64`) 専用** macOS ネイティブアプリケーション
-- `New/Application/Software/`: Toho-Studio v3.0.2 モジュラー Swift Package ソースコード一式（21 ターゲット・Keynote UI指示書全24種忠実準拠・素材スタジオ外部フォルダ一括取り込み対応）
+- `New/Application/Software/`: Toho-Studio v3.0.2 モジュラー Swift Package ソースコード一式（21 ターゲット・Keynote UI指示書全24種忠実準拠・内蔵5ソフトのテンプレートUI統合＆右側固定表示修正・素材スタジオ外部フォルダ一括取り込み対応）
 - `New/Application/Documents/`: Toho-Studio v3.0.2 取扱説明書・ヘルプ・Q&A・リリースノート（`Notes.md`）
 - `scripts/build_and_install_v3.0.2.sh` / `install_v3.0.2.command`: v3.0.2 macOS 向けビルド・パッケージング・統一インストーラー（ユーザーデータ保護対応）
 - `Documents/v3.0.2_resource_page.html`: Toho-Studio v3.0.2 リソースページ（ダウンロードリンク・導入コマンド・統一ディレクトリ仕様）

@@ -30,6 +30,23 @@ public struct SlideScenarioMakerView: View {
     @State private var loadSuccessMessage: String? = nil
     @State private var copiedTarget: String? = nil
 
+    private let useEmbeddedTemplateLayout: Bool
+    private let slideOnlyMode: Bool
+    private let fullWidthBottomNotes: Bool
+    private let embeddedRightPanel: AnyView?
+
+    public init(
+        useEmbeddedTemplateLayout: Bool = false,
+        slideOnlyMode: Bool = false,
+        fullWidthBottomNotes: Bool = false,
+        embeddedRightPanel: AnyView? = nil
+    ) {
+        self.useEmbeddedTemplateLayout = useEmbeddedTemplateLayout
+        self.slideOnlyMode = slideOnlyMode
+        self.fullWidthBottomNotes = fullWidthBottomNotes
+        self.embeddedRightPanel = embeddedRightPanel
+    }
+
     private func copyToClipboard(_ text: String, targetKey: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
@@ -159,24 +176,85 @@ public struct SlideScenarioMakerView: View {
 
             Divider()
 
-            // Main Split Editor (Slides List + Slide Editor + Scenario Notebook)
-            HSplitView {
-                // Left: Slide Thumbnails
-                slideThumbnailListView
-                    .frame(minWidth: 200, idealWidth: 240, maxWidth: 300)
-                    .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+            // Main Split Editor - Keynote Slides&ScenarioMaker.key 準拠の統合レイアウト
+            if useEmbeddedTemplateLayout {
+                if slideOnlyMode {
+                    // テンプレート1: スライドのみ (横長専用)
+                    slideCanvasView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(8)
+                        .id(appState.slideAssetsVersion)
+                } else if fullWidthBottomNotes {
+                    // 縦長・正方形スライド: 上段=[スライド一覧 | スライド | (任意)右テンプレート] / 下段全幅=[ノート]
+                    VSplitView {
+                        HSplitView {
+                            slideThumbnailListView
+                                .frame(minWidth: 190, idealWidth: 230, maxWidth: 300)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
 
-                // Center: Slide Visual Canvas
-                slideCanvasView
-                    .frame(minWidth: 380, maxWidth: .infinity)
-                    .padding(8)
+                            slideCanvasView
+                                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+                                .padding(8)
 
-                // Right: Scenario & Presenter Notes
-                scenarioNotesView
-                    .frame(minWidth: 260, idealWidth: 300, maxWidth: 400)
-                    .background(Color(NSColor.controlBackgroundColor).opacity(0.3))
+                            if let rightPanel = embeddedRightPanel {
+                                rightPanel
+                                    .frame(minWidth: 240, idealWidth: 300, maxWidth: 420)
+                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
+                            }
+                        }
+                        .frame(minHeight: 340, maxHeight: .infinity)
+
+                        scenarioNotesView
+                            .frame(minHeight: 150, idealHeight: 200, maxHeight: 320)
+                            .background(Color(NSColor.controlBackgroundColor).opacity(0.3))
+                    }
+                    .id(appState.slideAssetsVersion)
+                } else {
+                    // 横長スライド: [スライド一覧 | 上:スライド + 下:ノート | (任意)右テンプレート]
+                    HSplitView {
+                        slideThumbnailListView
+                            .frame(minWidth: 190, idealWidth: 230, maxWidth: 300)
+                            .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+
+                        VSplitView {
+                            slideCanvasView
+                                .frame(minWidth: 380, minHeight: 300, maxWidth: .infinity, maxHeight: .infinity)
+                                .padding(8)
+
+                            scenarioNotesView
+                                .frame(minHeight: 140, idealHeight: 190, maxHeight: 300)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.3))
+                        }
+                        .frame(minWidth: 380, maxWidth: .infinity)
+
+                        if let rightPanel = embeddedRightPanel {
+                            rightPanel
+                                .frame(minWidth: 240, idealWidth: 300, maxWidth: 420)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
+                        }
+                    }
+                    .id(appState.slideAssetsVersion)
+                }
+            } else {
+                // Main Split Editor (Slides List + Slide Editor + Scenario Notebook)
+                HSplitView {
+                    // Left: Slide Thumbnails
+                    slideThumbnailListView
+                        .frame(minWidth: 200, idealWidth: 240, maxWidth: 300)
+                        .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+
+                    // Center: Slide Visual Canvas
+                    slideCanvasView
+                        .frame(minWidth: 380, maxWidth: .infinity)
+                        .padding(8)
+
+                    // Right: Scenario & Presenter Notes
+                    scenarioNotesView
+                        .frame(minWidth: 260, idealWidth: 300, maxWidth: 400)
+                        .background(Color(NSColor.controlBackgroundColor).opacity(0.3))
+                }
+                .id(appState.slideAssetsVersion)
             }
-            .id(appState.slideAssetsVersion)
         }
         .sheet(isPresented: $showUnifiedModal) {
             unifiedSlideModalView

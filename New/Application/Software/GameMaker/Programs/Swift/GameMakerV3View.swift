@@ -272,54 +272,64 @@ public struct GameMakerV3View: View {
             Divider()
 
             if isVerticalOrientation {
-                // Vertical Scene: 3-column / 4×4 tabbed permutations (GameMaker.key Slides 9, 15-29)
+                // Vertical Scene: Keynote GameMaker.key Slides 12-19 準拠
+                // [左: テンプレート(下部4タブ)] | [中央: 実際のゲーム画面] | [右: インスペクタ(下部4タブ)]
                 HSplitView {
+                    workspaceTabPane
+                        .frame(minWidth: 300, idealWidth: 360, maxWidth: .infinity)
+
                     gamePreviewViewport(vertical: true)
                         .frame(minWidth: 260, idealWidth: 320)
 
                     VStack(spacing: 0) {
-                        Picker("インスペクタ", selection: $inspectorTab) {
-                            ForEach(GameMakerInspectorTab.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .padding(6)
-                        Divider()
                         inspectorTabContent
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        Divider()
+                        keynoteInspectorBottomTabBar
                     }
-                    .frame(minWidth: 260, idealWidth: 300)
-
-                    workspaceTabPane
-                        .frame(minWidth: 340, maxWidth: .infinity)
+                    .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
                 }
             } else {
-                // Horizontal Scene (GameMaker.key Slides 6, 12-14)
+                // Horizontal Scene: Keynote GameMaker.key Slides 9-11 準拠
+                // [左: テンプレート(下部4タブ)] | [右: 上=実際のゲーム画面 / 下=(左列:オブジェクト情報+一覧+シーン情報 | 右列:シーン一覧)]
                 HSplitView {
+                    workspaceTabPane
+                        .frame(minWidth: 380, idealWidth: 520, maxWidth: .infinity)
+
                     VStack(spacing: 0) {
                         gamePreviewViewport(vertical: false)
-                            .frame(minHeight: 280, maxHeight: 380)
+                            .frame(minHeight: 240, maxHeight: 360)
                         Divider()
                         HStack(spacing: 0) {
-                            sceneListPane.frame(maxWidth: .infinity)
-                            Divider()
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("選択中のシーン情報").font(.caption.bold())
-                                if sceneNames.indices.contains(selectedSceneIdx) {
-                                    Text("シーン: \(sceneNames[selectedSceneIdx])").font(.caption)
-                                    Text("オブジェクト数: \(objects.count) / ブロック数: \(assembledBlocks.count)").font(.caption2).foregroundColor(.secondary)
+                            VStack(spacing: 0) {
+                                selectedObjectDetailPane
+                                    .frame(minHeight: 90, maxHeight: 140)
+                                Divider()
+                                objectListPane
+                                    .frame(maxHeight: .infinity)
+                                Divider()
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("選択されているシーン情報").font(.caption.bold())
+                                    if sceneNames.indices.contains(selectedSceneIdx) {
+                                        Text("シーン: \(sceneNames[selectedSceneIdx])").font(.caption)
+                                        Text("オブジェクト数: \(objects.count) / ブロック数: \(assembledBlocks.count)")
+                                            .font(.caption2)
+                                            .foregroundColor(.secondary)
+                                    }
                                 }
-                                Spacer()
-                            }.padding(8).frame(maxWidth: .infinity)
-                            Divider()
-                            objectListPane.frame(maxWidth: .infinity)
-                            Divider()
-                            selectedObjectDetailPane.frame(maxWidth: .infinity)
-                        }
-                        .frame(minHeight: 200)
-                    }
-                    .frame(minWidth: 560, maxWidth: .infinity)
+                                .padding(8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .frame(maxWidth: .infinity)
 
-                    workspaceTabPane
-                        .frame(minWidth: 340, idealWidth: 420, maxWidth: 520)
+                            Divider()
+
+                            sceneListPane
+                                .frame(minWidth: 150, idealWidth: 180, maxWidth: 230)
+                        }
+                        .frame(minHeight: 240, maxHeight: .infinity)
+                    }
+                    .frame(minWidth: 420, idealWidth: 480, maxWidth: 620)
                 }
             }
         }
@@ -369,45 +379,76 @@ public struct GameMakerV3View: View {
 
     private var workspaceTabPane: some View {
         VStack(spacing: 0) {
-            Picker("パネル", selection: $workspaceTab) {
-                ForEach(GameMakerWorkspaceTab.allCases) { Text($0.rawValue).tag($0) }
+            Group {
+                switch workspaceTab {
+                case .blockly:
+                    if codeModeKind == "Blockly" {
+                        blocklyVisualBuilderView
+                    } else if codeModeKind == "Web" {
+                        generatedCodeView(lang: "HTML / JavaScript / CSS", code: generatedWebCode)
+                    } else {
+                        generatedCodeView(lang: "Swift / Python (高度コードモード)", code: generatedSwiftPythonCode)
+                    }
+                case .assetStudio:
+                    List(appState.materials) { m in
+                        HStack {
+                            Text(m.title).font(.caption)
+                            Spacer()
+                            Button("シーンへ配置") {
+                                objects.append(GameSceneObject(name: m.title, kind: m.category))
+                                coordinator.showToast("\(m.title) をシーンへ配置しました")
+                            }.buttonStyle(.bordered).controlSize(.mini)
+                        }
+                    }
+                case .optionalAd:
+                    V3OptionalAdSlotView(destination: .gameMaker, title: "任意広告").padding(10)
+                case .manual:
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("取扱説明書（ゲームメーカー）").font(.headline)
+                        Text("・Google Blockly＆スライド統合ゲーム制作\n・公式＆サードパーティ製追加ブロック対応\n・Webコードモード / 高度コードモード (Swift/Python)\n・Unity / Unreal Engine / Godot Engine 形式書き出し\n・EpicGames / Steam / Roblox 作品公開連携")
+                            .font(.caption)
+                        Button("取扱説明書を開く") { coordinator.openDocument(relativePath: nil, title: "取扱説明書") }.buttonStyle(.borderedProminent)
+                        Spacer()
+                    }.padding(12)
+                }
             }
-            .pickerStyle(.segmented)
-            .padding(6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
             Divider()
 
-            switch workspaceTab {
-            case .blockly:
-                if codeModeKind == "Blockly" {
-                    blocklyVisualBuilderView
-                } else if codeModeKind == "Web" {
-                    generatedCodeView(lang: "HTML / JavaScript / CSS", code: generatedWebCode)
-                } else {
-                    generatedCodeView(lang: "Swift / Python (高度コードモード)", code: generatedSwiftPythonCode)
-                }
-            case .assetStudio:
-                List(appState.materials) { m in
-                    HStack {
-                        Text(m.title).font(.caption)
-                        Spacer()
-                        Button("シーンへ配置") {
-                            objects.append(GameSceneObject(name: m.title, kind: m.category))
-                            coordinator.showToast("\(m.title) をシーンへ配置しました")
-                        }.buttonStyle(.bordered).controlSize(.mini)
+            // Keynote GameMaker.key 準拠: 下部4タブバー (ブロックとプログラム / 素材スタジオ / 任意広告 / 取扱説明書)
+            HStack(spacing: 4) {
+                ForEach(GameMakerWorkspaceTab.allCases) { tab in
+                    V3KeynoteSidebarButton(
+                        tab.rawValue,
+                        isSelected: workspaceTab == tab,
+                        height: 32,
+                        font: .caption.bold()
+                    ) {
+                        workspaceTab = tab
                     }
                 }
-            case .optionalAd:
-                V3OptionalAdSlotView(destination: .gameMaker, title: "任意広告").padding(10)
-            case .manual:
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("取扱説明書（ゲームメーカー）").font(.headline)
-                    Text("・Google Blockly＆スライド統合ゲーム制作\n・公式＆サードパーティ製追加ブロック対応\n・Webコードモード / 高度コードモード (Swift/Python)\n・Unity / Unreal Engine / Godot Engine 形式書き出し\n・EpicGames / Steam / Roblox 作品公開連携")
-                        .font(.caption)
-                    Button("取扱説明書を開く") { coordinator.openDocument(relativePath: nil, title: "取扱説明書") }.buttonStyle(.borderedProminent)
-                    Spacer()
-                }.padding(12)
+            }
+            .padding(4)
+            .background(V3KeynoteTheme.previewCanvasGray)
+        }
+    }
+
+    private var keynoteInspectorBottomTabBar: some View {
+        HStack(spacing: 4) {
+            ForEach(GameMakerInspectorTab.allCases) { tab in
+                V3KeynoteSidebarButton(
+                    tab.rawValue,
+                    isSelected: inspectorTab == tab,
+                    height: 32,
+                    font: .caption2.bold()
+                ) {
+                    inspectorTab = tab
+                }
             }
         }
+        .padding(4)
+        .background(V3KeynoteTheme.previewCanvasGray)
     }
 
     private var blocklyVisualBuilderView: some View {

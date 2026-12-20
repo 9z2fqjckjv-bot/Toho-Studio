@@ -58,6 +58,7 @@ public struct MovieMakerV3View: View {
     @State private var screen: MovieMakerV3Screen = .home
     @State private var aspectRatio: V3AspectRatio = .landscape
     @State private var activeTemplate: MovieMakerV3Template = .template1AssetsInfo
+    @State private var selectedMaterialId: UUID? = nil
     @State private var isShowingOptionsModal: Bool = false
     @State private var isShowingCameraCaptureSheet: Bool = false
     @State private var showRemainingTime: Bool = false
@@ -239,15 +240,14 @@ public struct MovieMakerV3View: View {
                 MovieFullScreenPlayerView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                HSplitView {
-                    // Main Real v2.9.5 MovieMaker Timeline & Preview Canvas
-                    MovieMakerView()
-                        .frame(minWidth: 620, maxWidth: .infinity, maxHeight: .infinity)
-
-                    // v3.0.0 Keynote Template Auxiliary Panel
-                    movieAuxiliaryPanel
-                        .frame(minWidth: 280, idealWidth: 340, maxWidth: 460)
-                }
+                // Keynote MovieMaker.key 準拠: テンプレートを既存 MovieMakerView の左/右スロットへ統合し、下部に全幅タイムラインを配置
+                MovieMakerView(
+                    embeddedLeftPanel: movieLeftTemplatePanel,
+                    embeddedRightPanel: movieRightTemplatePanel,
+                    useEmbeddedTemplateLayout: true,
+                    showNativeInspectorInRightSlot: activeTemplate == .template2SceneFileInfo
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             Divider()
@@ -265,102 +265,163 @@ public struct MovieMakerV3View: View {
         }
     }
 
-    @ViewBuilder
-    private var movieAuxiliaryPanel: some View {
+    // MARK: - Keynote MovieMaker.key 準拠の左・右統合テンプレートスロット
+
+    private var movieLeftTemplatePanel: AnyView? {
         switch activeTemplate {
         case .template1AssetsInfo:
-            VStack(alignment: .leading, spacing: 10) {
+            return AnyView(movieAssetStudioPanel)
+        case .template2SceneFileInfo:
+            return AnyView(movieEditFileInfoPanel)
+        case .template3OptionalAd:
+            let title = aspectRatio == .landscape ? "任意広告" : "任意広告枠１"
+            return AnyView(V3OptionalAdSlotView(destination: .movieMaker, title: title).padding(10))
+        case .templateAUsedAssets, .template5AssetsAndScenes:
+            return AnyView(usedAssetsTableView)
+        case .templateBBrowser, .template7BrowserAndPaid:
+            return AnyView(movieBrowserPanel)
+        case .templateCAllScenes:
+            return AnyView(allScenesTableView)
+        case .templateDManual, .template6ManualAndBasic:
+            return AnyView(movieManualPanel)
+        case .templateEBasicFeatures:
+            return AnyView(basicFeaturesView)
+        case .templateFPaidFeatures:
+            return AnyView(moviePaidFeaturesPanel)
+        case .templateGStore:
+            return AnyView(movieStorePanel)
+        case .template4Fullscreen:
+            return nil
+        }
+    }
+
+    private var movieRightTemplatePanel: AnyView? {
+        switch activeTemplate {
+        case .template1AssetsInfo:
+            return AnyView(movieSelectedAssetInfoPanel)
+        case .template2SceneFileInfo:
+            // showNativeInspectorInRightSlot = true により既存 sceneInspectorView を統合表示
+            return nil
+        case .template3OptionalAd:
+            if aspectRatio == .landscape {
+                return nil
+            }
+            return AnyView(V3OptionalAdSlotView(destination: .movieMaker, title: "任意広告枠２").padding(10))
+        case .template5AssetsAndScenes:
+            return AnyView(allScenesTableView)
+        case .template6ManualAndBasic:
+            return AnyView(basicFeaturesView)
+        case .template7BrowserAndPaid:
+            return AnyView(moviePaidFeaturesWithStorePanel)
+        default:
+            // 横長専用単一テンプレート (a〜g) は左ペイン + 右プレビューの2カラム構成（右側固定パネルなし）
+            return nil
+        }
+    }
+
+    private var movieAssetStudioPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
                 Text("素材スタジオ (AssetStudio/Asset)").font(.headline)
-                List(appState.materials) { mat in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(mat.title).font(.caption.bold())
-                        Text("\(mat.type) / \(mat.category) — \(mat.filePath)").font(.caption2).foregroundColor(.secondary).lineLimit(1)
-                    }
+                Spacer()
+                Button("開く") { coordinator.open(.assetStudio) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+            }
+            List(appState.materials) { mat in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(mat.title).font(.caption.bold())
+                    Text("\(mat.type) / \(mat.category) — \(mat.filePath)")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
                 }
-                Divider()
-                Text("選択されている素材情報").font(.subheadline.bold())
-                if let firstMat = appState.materials.first {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("ファイル名: \(firstMat.title)")
-                        Text("作成者: \(NanndemoyaWebKitBridge.shared.receivedProfile?.name ?? "zuyasi")")
-                        Text("カテゴリ / 形式: \(firstMat.type) / \(firstMat.category)")
-                        Text("パス: \(firstMat.filePath)").lineLimit(1)
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    selectedMaterialId = mat.id
+                }
+                .listRowBackground(selectedMaterialId == mat.id ? Color.accentColor.opacity(0.18) : Color.clear)
+            }
+        }
+        .padding(10)
+    }
+
+    private var movieSelectedAssetInfoPanel: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("選択されている素材情報").font(.headline)
+                let currentMat = appState.materials.first(where: { $0.id == selectedMaterialId }) ?? appState.materials.first
+                if let mat = currentMat {
+                    GroupBox("素材詳細") {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("ファイル名: \(mat.title)")
+                            Text("作成者: \(NanndemoyaWebKitBridge.shared.receivedProfile?.name ?? "zuyasi")")
+                            Text("共有履歴: ローカル管理")
+                            Text("カテゴリ / 形式: \(mat.type) / \(mat.category)")
+                            Text("パス: \(mat.filePath)").lineLimit(2)
+                        }
+                        .font(.caption)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .font(.caption2).foregroundColor(.secondary)
                 } else {
                     Text("素材を選択してください（ファイル名 / 作成者 / 共有履歴 / 最終更新日時 / ファイル形式）")
-                        .font(.caption2).foregroundColor(.secondary)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
             }
             .padding(10)
+        }
+    }
 
-        case .template2SceneFileInfo:
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    GroupBox("選択されているシーン情報") {
-                        if appState.movieScenes.indices.contains(appState.selectedSceneIndex) {
-                            let s = appState.movieScenes[appState.selectedSceneIndex]
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("シーン番号: #\(appState.selectedSceneIndex + 1)")
-                                Text(String(format: "再生時間: %.2f秒", s.duration))
-                                Text("話者: \(s.voiceCharacter ?? s.characterName)")
-                                Text("テロップ: \(s.telop)")
-                                Text("背景画像: \(s.backgroundName)")
-                                Text("キャラクター・立ち絵: \(s.characterName)")
-                                Text("BGM: \(s.bgmName ?? "なし") / SE: \(s.seName ?? "なし")")
-                            }
-                            .font(.caption)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        } else {
-                            Text("シーン未選択").font(.caption).foregroundColor(.secondary)
-                        }
+    private var movieEditFileInfoPanel: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                GroupBox("編集ファイル情報") {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("ファイル名: \(appState.currentProjectName)")
+                        Text("保存先: \(coordinator.saveDestination(for: .movieMaker).rawValue)")
+                        Text("作成者: \(NanndemoyaWebKitBridge.shared.receivedProfile?.name ?? "zuyasi")")
+                        Text("総シーン数: \(appState.movieScenes.count)")
+                        Text("旧版(Old): \(paths.baseAppOldProjectDir("MovieMaker"))").lineLimit(2)
                     }
-                    GroupBox("編集ファイル情報") {
+                    .font(.caption)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if appState.movieScenes.indices.contains(appState.selectedSceneIndex) {
+                    let s = appState.movieScenes[appState.selectedSceneIndex]
+                    GroupBox("選択シーン概要 (#\(appState.selectedSceneIndex + 1))") {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("ファイル名: \(appState.currentProjectName)")
-                            Text("保存先: \(coordinator.saveDestination(for: .movieMaker).rawValue)")
-                            Text("作成者: \(NanndemoyaWebKitBridge.shared.receivedProfile?.name ?? "zuyasi")")
-                            Text("旧版(Old): \(paths.baseAppOldProjectDir("MovieMaker"))")
+                            Text(String(format: "再生時間: %.2f秒", s.duration))
+                            Text("話者: \(s.voiceCharacter ?? s.characterName)")
+                            Text("背景: \(s.backgroundName) / 立ち絵: \(s.characterName)")
+                            Text("BGM: \(s.bgmName ?? "なし") / SE: \(s.seName ?? "なし")")
                         }
                         .font(.caption)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .padding(10)
             }
+            .padding(10)
+        }
+    }
 
-        case .template3OptionalAd:
-            if aspectRatio == .landscape {
-                V3OptionalAdSlotView(destination: .movieMaker, title: "任意広告")
-                    .padding(10)
-            } else {
-                VStack(spacing: 10) {
-                    V3OptionalAdSlotView(destination: .movieMaker, title: "任意広告枠１")
-                    V3OptionalAdSlotView(destination: .movieMaker, title: "任意広告枠２")
+    private var movieBrowserPanel: some View {
+        V3PaidTemplateGateView(software: .movieMaker, templateTitle: "ブラウザ") {
+            VStack(spacing: 8) {
+                HStack {
+                    Text("埋め込みブラウザ（DL素材は素材一覧へ自動追加）").font(.caption.bold())
+                    Spacer()
+                    Button("Browzerで全画面開く↗️") { coordinator.open(.browzer) }.buttonStyle(.bordered).controlSize(.small)
                 }
-                .padding(10)
+                BrowserWebRepresentable(url: URL(string: "https://www.nanndemoya.net/top")!)
             }
+            .padding(8)
+        }
+    }
 
-        case .templateAUsedAssets:
-            usedAssetsTableView
-
-        case .templateBBrowser:
-            V3PaidTemplateGateView(software: .movieMaker, templateTitle: "ブラウザ") {
-                VStack(spacing: 8) {
-                    HStack {
-                        Text("埋め込みブラウザ（DL素材は素材一覧へ自動追加）").font(.caption.bold())
-                        Spacer()
-                        Button("Browzerで全画面開く↗️") { coordinator.open(.browzer) }.buttonStyle(.bordered).controlSize(.small)
-                    }
-                    BrowserWebRepresentable(url: URL(string: "https://www.nanndemoya.net/top")!)
-                }
-                .padding(8)
-            }
-
-        case .templateCAllScenes:
-            allScenesTableView
-
-        case .templateDManual:
+    private var movieManualPanel: some View {
+        ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 Text("取扱説明書（ムービーメーカー）").font(.headline)
                 Text("・横長(16:9) / 縦長(9:16) / 正方形(1:1) 編集対応\n・タイムライン編集・トリミング・分割・再生成\n・倍速再生(2倍速以上ミュート) / 逆再生(ミュート)\n・内蔵カメラ(外/内)＆外部機器からの新規撮影\n・拡張子プラン(無料/100/200/300円)書き出し対応")
@@ -368,65 +429,45 @@ public struct MovieMakerV3View: View {
                 Button("完全版マニュアルを開く") {
                     coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.0 取扱説明書")
                 }.buttonStyle(.borderedProminent)
+            }
+            .padding(12)
+        }
+    }
+
+    private var moviePaidFeaturesPanel: some View {
+        V3PaidTemplateGateView(software: .movieMaker, templateTitle: "有料機能一覧 (TohoAIStudio)") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("TohoAIStudio クイック連携").font(.headline)
+                Button("AIチャットを開く") { coordinator.open(.tohoAIStudio) }.buttonStyle(.borderedProminent)
+                Button("AI画像・動画・音声生成へ") { coordinator.open(.tohoAIStudio) }.buttonStyle(.bordered)
+                Button("FinalCutPro / PremierePro 拡張管理") { coordinator.openPaidApp(category: .appExtension) }.buttonStyle(.bordered)
                 Spacer()
             }
             .padding(12)
+        }
+    }
 
-        case .templateEBasicFeatures:
-            basicFeaturesView
-
-        case .templateFPaidFeatures:
-            V3PaidTemplateGateView(software: .movieMaker, templateTitle: "有料機能一覧 (TohoAIStudio)") {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("TohoAIStudio クイック連携").font(.headline)
-                    Button("AIチャットを開く") { coordinator.open(.tohoAIStudio) }.buttonStyle(.borderedProminent)
-                    Button("AI画像・動画・音声生成へ") { coordinator.open(.tohoAIStudio) }.buttonStyle(.bordered)
-                    Button("FinalCutPro / PremierePro 拡張管理") { coordinator.openPaidApp(category: .appExtension) }.buttonStyle(.bordered)
-                    Spacer()
-                }
-                .padding(12)
+    private var movieStorePanel: some View {
+        V3PaidTemplateGateView(software: .movieMaker, templateTitle: "ストア") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("TohoStudio ストア（動画素材・追加エフェクト）").font(.headline)
+                Button("ストアをメイン画面で開く↗️") { coordinator.open(.store) }.buttonStyle(.borderedProminent)
+                Spacer()
             }
+            .padding(12)
+        }
+    }
 
-        case .templateGStore:
-            V3PaidTemplateGateView(software: .movieMaker, templateTitle: "ストア") {
-                VStack(spacing: 10) {
-                    Text("TohoStudio ストア（動画素材・追加エフェクト）").font(.headline)
-                    Button("ストアをメイン画面で開く↗️") { coordinator.open(.store) }.buttonStyle(.borderedProminent)
-                    Spacer()
-                }
-                .padding(12)
+    private var moviePaidFeaturesWithStorePanel: some View {
+        V3PaidTemplateGateView(software: .movieMaker, templateTitle: "有料機能一覧（ストア対応）") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("TohoAIStudio / ストア統合パネル").font(.headline)
+                Button("TohoAIStudio を開く") { coordinator.open(.tohoAIStudio) }.buttonStyle(.borderedProminent)
+                Button("ストアを開く↗️") { coordinator.open(.store) }.buttonStyle(.bordered)
+                Button("FinalCutPro / PremierePro 拡張管理") { coordinator.openPaidApp(category: .appExtension) }.buttonStyle(.bordered)
+                Spacer()
             }
-
-        case .template5AssetsAndScenes:
-            VSplitView {
-                usedAssetsTableView
-                allScenesTableView
-            }
-
-        case .template6ManualAndBasic:
-            VSplitView {
-                VStack(alignment: .leading) {
-                    Text("取扱説明書（ムービーメーカー）").font(.headline)
-                    Button("取扱説明書を開く") { coordinator.openDocument(relativePath: nil, title: "取扱説明書") }
-                }.padding(10)
-                basicFeaturesView
-            }
-
-        case .template7BrowserAndPaid:
-            V3PaidTemplateGateView(software: .movieMaker, templateTitle: "ブラウザ＆有料機能一覧") {
-                VStack(spacing: 10) {
-                    Text("ブラウザ / TohoAIStudio / ストア統合パネル").font(.headline)
-                    HStack {
-                        Button("Browzer") { coordinator.open(.browzer) }
-                        Button("TohoAIStudio") { coordinator.open(.tohoAIStudio) }
-                        Button("ストア") { coordinator.open(.store) }
-                    }.buttonStyle(.borderedProminent)
-                    Spacer()
-                }.padding(12)
-            }
-
-        case .template4Fullscreen:
-            EmptyView()
+            .padding(12)
         }
     }
 

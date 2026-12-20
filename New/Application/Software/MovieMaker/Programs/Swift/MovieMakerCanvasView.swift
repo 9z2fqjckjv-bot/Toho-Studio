@@ -35,7 +35,22 @@ public struct MovieMakerView: View {
         }
     }
 
-    public init() {}
+    private let embeddedLeftPanel: AnyView?
+    private let embeddedRightPanel: AnyView?
+    private let useEmbeddedTemplateLayout: Bool
+    private let showNativeInspectorInRightSlot: Bool
+
+    public init(
+        embeddedLeftPanel: AnyView? = nil,
+        embeddedRightPanel: AnyView? = nil,
+        useEmbeddedTemplateLayout: Bool = false,
+        showNativeInspectorInRightSlot: Bool = false
+    ) {
+        self.embeddedLeftPanel = embeddedLeftPanel
+        self.embeddedRightPanel = embeddedRightPanel
+        self.useEmbeddedTemplateLayout = useEmbeddedTemplateLayout
+        self.showNativeInspectorInRightSlot = showNativeInspectorInRightSlot
+    }
 
     public var body: some View {
         Group {
@@ -119,21 +134,51 @@ public struct MovieMakerView: View {
 
             Divider()
 
-            // Main Editor Area (Preview + Timeline) - 仕様書準拠動的レイアウト
-            HSplitView {
-                // Left: Preview & Scene Info
-                VStack(spacing: 12) {
-                    previewCanvas
-                    playbackControlBar
-                }
-                .frame(minWidth: 420, maxWidth: .infinity)
-                .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 12)
+            // Main Editor Area (Preview + Timeline) - Keynote UI テンプレート統合レイアウト
+            if useEmbeddedTemplateLayout {
+                HSplitView {
+                    // Left: Keynote Template Slot (always left for 2-col & 3-col templates)
+                    if let leftPanel = embeddedLeftPanel {
+                        leftPanel
+                            .frame(minWidth: 230, idealWidth: 290, maxWidth: 420)
+                            .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
+                    }
 
-                // Right: Inspector / Scene Properties
-                if appState.layoutMode != "プレビュー最大化" {
-                    sceneInspectorView
-                        .frame(minWidth: 260, idealWidth: inspectorWidthForLayout, maxWidth: 420)
-                        .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                    // Center (or Right in 2-col mode): Preview Canvas & Playback Controls
+                    VStack(spacing: 12) {
+                        previewCanvas
+                        playbackControlBar
+                    }
+                    .frame(minWidth: 420, maxWidth: .infinity)
+                    .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 12)
+
+                    // Right: Optional Right Template Slot (3-col templates only) or integrated Scene Inspector
+                    if showNativeInspectorInRightSlot {
+                        sceneInspectorView
+                            .frame(minWidth: 260, idealWidth: inspectorWidthForLayout, maxWidth: 420)
+                            .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                    } else if let rightPanel = embeddedRightPanel {
+                        rightPanel
+                            .frame(minWidth: 230, idealWidth: 290, maxWidth: 420)
+                            .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
+                    }
+                }
+            } else {
+                HSplitView {
+                    // Left: Preview & Scene Info
+                    VStack(spacing: 12) {
+                        previewCanvas
+                        playbackControlBar
+                    }
+                    .frame(minWidth: 420, maxWidth: .infinity)
+                    .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 12)
+
+                    // Right: Inspector / Scene Properties
+                    if appState.layoutMode != "プレビュー最大化" {
+                        sceneInspectorView
+                            .frame(minWidth: 260, idealWidth: inspectorWidthForLayout, maxWidth: 420)
+                            .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                    }
                 }
             }
 

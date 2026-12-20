@@ -87,6 +87,11 @@ public struct SoundMakerView: View {
 
     // Meter animation level (0.0 ... 1.0)
     @State private var currentMeterLevel: Double = 0.65
+    @State private var embeddedLeftMode: String = "template" // "template" | "inspector"
+
+    private let embeddedLeftPanel: AnyView?
+    private let embeddedBottomBar: AnyView?
+    private let useEmbeddedTemplateLayout: Bool
 
     /// 全シーン・全クリップの総尺に応じた動的タイムライン時間長
     private var totalTimelineDuration: Double {
@@ -141,7 +146,15 @@ public struct SoundMakerView: View {
         }
     }
 
-    public init() {}
+    public init(
+        embeddedLeftPanel: AnyView? = nil,
+        embeddedBottomBar: AnyView? = nil,
+        useEmbeddedTemplateLayout: Bool = false
+    ) {
+        self.embeddedLeftPanel = embeddedLeftPanel
+        self.embeddedBottomBar = embeddedBottomBar
+        self.useEmbeddedTemplateLayout = useEmbeddedTemplateLayout
+    }
 
     public var body: some View {
         Group {
@@ -209,18 +222,63 @@ public struct SoundMakerView: View {
 
             Divider().background(DAWTheme.trackBorder)
 
-            // Main Editor: Inspector (Left) + Timeline / Tracks (Right)
-            HSplitView {
-                if showInspector {
-                    // Left Inspector & Mixer (仕様書記載のLogic Pro黒・グレー系テーマで統一)
-                    dawInspectorAndMixerView
-                        .frame(minWidth: 280, idealWidth: inspectorWidthForLayout, maxWidth: 450)
+            // Main Editor: Keynote SoundMaker.key 準拠（左: テンプレート/インスペクタ統合 + 右: タイムライン + 下: 全機能一覧）
+            if useEmbeddedTemplateLayout {
+                HSplitView {
+                    if let leftPanel = embeddedLeftPanel {
+                        VStack(spacing: 0) {
+                            Picker("", selection: $embeddedLeftMode) {
+                                Text("テンプレート").tag("template")
+                                Text("DAWインスペクタ").tag("inspector")
+                            }
+                            .pickerStyle(.segmented)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(DAWTheme.trackHeaderBackground)
+
+                            Divider().background(DAWTheme.trackBorder)
+
+                            if embeddedLeftMode == "template" {
+                                leftPanel
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else {
+                                dawInspectorAndMixerView
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(DAWTheme.windowBackground)
+                            }
+                        }
+                        .frame(minWidth: 280, idealWidth: 340, maxWidth: 460)
                         .background(DAWTheme.windowBackground)
+                    } else if showInspector {
+                        dawInspectorAndMixerView
+                            .frame(minWidth: 280, idealWidth: inspectorWidthForLayout, maxWidth: 450)
+                            .background(DAWTheme.windowBackground)
+                    }
+
+                    // Right: Timeline Tracks with Waveforms
+                    dawTimelineAreaView
+                        .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+                        .background(DAWTheme.timelineBackground)
                 }
 
-                // Center & Right: Timeline Tracks with Waveforms
-                dawTimelineAreaView
-                    .background(DAWTheme.timelineBackground)
+                if let bottomBar = embeddedBottomBar {
+                    Divider().background(DAWTheme.trackBorder)
+                    bottomBar
+                }
+            } else {
+                // Main Editor: Inspector (Left) + Timeline / Tracks (Right)
+                HSplitView {
+                    if showInspector {
+                        // Left Inspector & Mixer (仕様書記載のLogic Pro黒・グレー系テーマで統一)
+                        dawInspectorAndMixerView
+                            .frame(minWidth: 280, idealWidth: inspectorWidthForLayout, maxWidth: 450)
+                            .background(DAWTheme.windowBackground)
+                    }
+
+                    // Center & Right: Timeline Tracks with Waveforms
+                    dawTimelineAreaView
+                        .background(DAWTheme.timelineBackground)
+                }
             }
         }
         .background(DAWTheme.windowBackground)
