@@ -948,8 +948,8 @@ public final class AppState: ObservableObject {
         case .soundMaker:
             if let doc = try? decoder.decode(SoundMakerProjectDocument.self, from: data) {
                 soundClips = doc.clips
-                if !doc.tracks.isEmpty { audioTracks = doc.tracks }
-                if !doc.scenes.isEmpty { movieScenes = doc.scenes }
+                if let tracks = doc.tracks, !tracks.isEmpty { audioTracks = tracks }
+                if let scenes = doc.scenes, !scenes.isEmpty { movieScenes = scenes }
             } else if let clips = try? decoder.decode([SoundClip].self, from: data) {
                 soundClips = clips
             }
