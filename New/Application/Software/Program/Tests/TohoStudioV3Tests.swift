@@ -116,4 +116,13 @@ final class TohoStudioV3Tests: XCTestCase {
             XCTAssertFalse(TohoStudioV3Paths.isPathWritable("/Volumes/NonExistentTohoTestVolume/TohoStudio/New/Application/Software/AssetStudio/Asset"))
         }
     }
+
+    func testKeynoteExtractorScriptResolution() {
+        let scriptPath = SlideRecognitionService.shared.resolveExtractorScriptPath()
+        XCTAssertTrue(scriptPath.hasSuffix("keynote_extractor.py"))
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: scriptPath),
+            "keynote_extractor.py must be bundled and resolvable at \(scriptPath)"
+        )
+    }
 }

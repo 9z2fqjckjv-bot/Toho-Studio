@@ -99,6 +99,22 @@ assemble_bundle() {
     cp -f "${logo_src}" "${bundle_path}/Contents/Resources/app_logo.png"
   fi
 
+  # Copy Keynote slide scanner scripts (objects, telops, characters, backgrounds, animations)
+  local keynote_extractor_src="${V3_SW_ROOT}/Slides&ScenarioMaker/Programs/Python/keynote_extractor.py"
+  if [[ -f "${keynote_extractor_src}" ]]; then
+    cp -f "${keynote_extractor_src}" "${bundle_path}/Contents/Resources/keynote_extractor.py"
+    chmod 755 "${bundle_path}/Contents/Resources/keynote_extractor.py"
+  fi
+  local keynote_iwa_src="${V3_SW_ROOT}/Program/Python/keynote_iwa_extractor.py"
+  if [[ -f "${keynote_iwa_src}" ]]; then
+    cp -f "${keynote_iwa_src}" "${bundle_path}/Contents/Resources/keynote_iwa_extractor.py"
+    chmod 755 "${bundle_path}/Contents/Resources/keynote_iwa_extractor.py"
+  fi
+  local keynote_applescript_src="${V3_SW_ROOT}/Slides&ScenarioMaker/Programs/AppleScript/keynote_gui_export.applescript"
+  if [[ -f "${keynote_applescript_src}" ]]; then
+    cp -f "${keynote_applescript_src}" "${bundle_path}/Contents/Resources/keynote_gui_export.applescript"
+  fi
+
   cat > "${bundle_path}/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

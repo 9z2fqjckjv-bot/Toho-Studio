@@ -51,11 +51,15 @@ jobs:
           echo "=== Toho-Studio.app (Universal) ==="
           file New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio
           lipo -info New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio
+          test -f New/Application/Toho-Studio.app/Contents/Resources/keynote_extractor.py
+          python3 -m py_compile New/Application/Toho-Studio.app/Contents/Resources/keynote_extractor.py
           codesign --verify --deep --strict --verbose=2 New/Application/Toho-Studio.app
 
           echo "=== Toho-Studio-Intel.app (Intel x86_64) ==="
           file New/Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio
           lipo -info New/Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio
+          test -f New/Application/Toho-Studio-Intel.app/Contents/Resources/keynote_extractor.py
+          python3 -m py_compile New/Application/Toho-Studio-Intel.app/Contents/Resources/keynote_extractor.py
           codesign --verify --deep --strict --verbose=2 New/Application/Toho-Studio-Intel.app
 
           ls -lh \

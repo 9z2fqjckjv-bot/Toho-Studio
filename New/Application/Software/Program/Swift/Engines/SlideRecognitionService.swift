@@ -56,17 +56,27 @@ public final class SlideRecognitionService: ObservableObject {
         return "\(TohoStudioPaths.shared.basePath)/Documents/動画用"
     }
 
-    private var resolvedExtractorScriptPath: String {
+    public func resolveExtractorScriptPath() -> String {
         let fm = FileManager.default
         let appDir = Bundle.main.bundleURL.deletingLastPathComponent().path
         let appRepoRoot = TohoStudioPaths.appNeighborRootDir
         let base = TohoStudioPaths.shared.basePath
+        let v3SlidesPrograms = TohoStudioV3Paths.shared.baseAppProgramsDir("Slides&ScenarioMaker")
+        let v3Software = TohoStudioPaths.shared.v3SoftwareDir
 
         let candidates: [String] = [
-            // 1. 実行中アプリバンドル同梱の最新スクリプトを最優先
+            // 1. 実行中アプリバンドル同梱の最新 Keynote 走査プログラムを最優先
             Bundle.main.path(forResource: "keynote_extractor", ofType: "py") ?? "",
             Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/keynote_extractor.py").path,
-            // 2. 統一配置先（標準: /Volumes/Data/TohoStudio）およびアプリ近傍
+            // 2. SwiftPM TohoCore リソースバンドル同梱版
+            Bundle.module.path(forResource: "keynote_extractor", ofType: "py", inDirectory: "Resources") ?? "",
+            Bundle.module.path(forResource: "keynote_extractor", ofType: "py") ?? "",
+            // 3. v3.0.x モジュラー配置先 (New/Application/Software/Slides&ScenarioMaker/Programs/Python)
+            (v3SlidesPrograms as NSString).appendingPathComponent("Python/keynote_extractor.py"),
+            (v3Software as NSString).appendingPathComponent("Slides&ScenarioMaker/Programs/Python/keynote_extractor.py"),
+            (appDir as NSString).appendingPathComponent("Software/Slides&ScenarioMaker/Programs/Python/keynote_extractor.py"),
+            (appRepoRoot as NSString).appendingPathComponent("New/Application/Software/Slides&ScenarioMaker/Programs/Python/keynote_extractor.py"),
+            // 4. 旧 v2.9.x 統一配置先（後方互換）
             "\(base)/Application/Resource/Slide&ScenarioMarker/Programs/keynote_extractor.py",
             "\(base)/Application/Resource/Slide&ScenarioMarker/Scripts/keynote_extractor.py",
             "\(base)/Application/Resource/Scripts/keynote_extractor.py",
@@ -76,7 +86,11 @@ public final class SlideRecognitionService: ObservableObject {
         for path in candidates where !path.isEmpty && fm.fileExists(atPath: path) {
             return path
         }
-        return "\(base)/Application/Resource/Scripts/keynote_extractor.py"
+        return (v3SlidesPrograms as NSString).appendingPathComponent("Python/keynote_extractor.py")
+    }
+
+    private var resolvedExtractorScriptPath: String {
+        resolveExtractorScriptPath()
     }
 
     private func resolvePython3Executable() -> URL {
@@ -1115,7 +1129,9 @@ public final class SlideRecognitionService: ObservableObject {
             process.arguments = [scriptPath, actualKeynotePath, tempOutputURL.path]
             var env = ProcessInfo.processInfo.environment
             env["TOHOSTUDIO_BASE_PATH"] = TohoStudioPaths.shared.basePath
+            env["TOHOSTUDIO_APP_ROOT"] = TohoStudioV3Paths.shared.applicationRoot
             env["TOHOSTUDIO_CACHE_DIR"] = TohoStudioPaths.shared.writableCacheBaseDirectory()
+            env["PYTHONIOENCODING"] = "utf-8"
             process.environment = env
             let errPipe = Pipe()
             process.standardOutput = FileHandle.nullDevice
@@ -1124,6 +1140,13 @@ public final class SlideRecognitionService: ObservableObject {
             do {
                 try process.run()
                 process.waitUntilExit()
+                let stderrData = errPipe.fileHandleForReading.readDataToEndOfFile()
+                let stderrText = String(data: stderrData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if process.terminationStatus != 0 && !stderrText.isEmpty {
+                    DispatchQueue.main.async {
+                        AppState.shared.log("Keynote走査プログラム終了コード \(process.terminationStatus): \(stderrText.prefix(240))", level: "WARNING")
+                    }
+                }
 
                 if fileManager.fileExists(atPath: tempOutputURL.path),
                    let data = try? Data(contentsOf: tempOutputURL),
