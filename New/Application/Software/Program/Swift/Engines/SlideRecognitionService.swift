@@ -1132,6 +1132,7 @@ public final class SlideRecognitionService: ObservableObject {
             env["TOHOSTUDIO_APP_ROOT"] = TohoStudioV3Paths.shared.applicationRoot
             env["TOHOSTUDIO_CACHE_DIR"] = TohoStudioPaths.shared.writableCacheBaseDirectory()
             env["PYTHONIOENCODING"] = "utf-8"
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
             process.environment = env
             let errPipe = Pipe()
             process.standardOutput = FileHandle.nullDevice
