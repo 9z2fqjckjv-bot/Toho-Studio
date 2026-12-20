@@ -1,0 +1,83 @@
+name: Build Toho-Studio v3.0.1 (Universal & Intel x86_64)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'New/Application/Software/**'
+      - 'scripts/build_and_install_v3.0.1.sh'
+      - '.github/workflows/build-macos-v3.0.1.yml'
+
+jobs:
+  build-macos-v301:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Swift, Python & Xcode toolchain
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          swift --version
+          python3 --version
+
+      - name: Run v3.0.1 Python & Shell verification suite
+        run: |
+          python3 New/Application/Software/Program/Tests/test_v3_python_suite.py
+
+      - name: Run SwiftPM unit tests (TohoStudioTests)
+        working-directory: New/Application/Software
+        run: |
+          swift test --parallel
+
+      - name: Build Universal (x86_64 + arm64) and Intel (x86_64) v3.0.1 bundles & packages
+        run: |
+          chmod +x scripts/build_and_install_v3.0.1.sh install_v3.0.1.command
+          ./scripts/build_and_install_v3.0.1.sh \
+            --arch universal \
+            --build-intel-app \
+            --skip-install \
+            --no-prompt
+
+      - name: Run built binary self-tests (--test-v3-all)
+        run: |
+          New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio --test-v3-all
+
+      - name: Verify architectures, signatures, and package artifacts
+        run: |
+          echo "=== Toho-Studio.app (Universal) ==="
+          file New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio
+          lipo -info New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio
+          codesign --verify --deep --strict --verbose=2 New/Application/Toho-Studio.app
+
+          echo "=== Toho-Studio-Intel.app (Intel x86_64) ==="
+          file New/Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio
+          lipo -info New/Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio
+          codesign --verify --deep --strict --verbose=2 New/Application/Toho-Studio-Intel.app
+
+          ls -lh \
+            DMG\&ZIP/v3.0.1.zip \
+            DMG\&ZIP/v3.0.1.dmg \
+            DMG\&ZIP/v3.0.1-intel.zip \
+            DMG\&ZIP/v3.0.1-intel.dmg
+
+      - name: Stage macOS v3.0.1 build outputs
+        run: |
+          mkdir -p build_outputs_v301
+          ditto -c -k --sequesterRsrc --keepParent New/Application/Toho-Studio.app build_outputs_v301/Toho-Studio-v3.0.1-universal-app.zip
+          ditto -c -k --sequesterRsrc --keepParent New/Application/Toho-Studio-Intel.app build_outputs_v301/Toho-Studio-v3.0.1-intel-app.zip
+          cp -f DMG\&ZIP/v3.0.1.zip build_outputs_v301/
+          cp -f DMG\&ZIP/v3.0.1.dmg build_outputs_v301/
+          cp -f DMG\&ZIP/v3.0.1-intel.zip build_outputs_v301/
+          cp -f DMG\&ZIP/v3.0.1-intel.dmg build_outputs_v301/
+          ls -lh build_outputs_v301/
+
+      - name: Upload macOS v3.0.1 build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tohostudio-v3.0.1-macos-builds
+          path: build_outputs_v301/
+          retention-days: 14

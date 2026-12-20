@@ -17,7 +17,7 @@ public struct TohoStudioV3App: App {
     }
 
     public var body: some Scene {
-        WindowGroup("Toho-Studio v3.0.0") {
+        WindowGroup("Toho-Studio v3.0.1") {
             RootViewV3()
         }
         .commands {
@@ -26,7 +26,7 @@ public struct TohoStudioV3App: App {
     }
 
     public static func runV3SelfTests() {
-        print("=== Toho-Studio v3.0.0 Self-Tests ===")
+        print("=== Toho-Studio v3.0.1 Self-Tests ===")
         assert(V3AppDestination.baseSoftwares.count == 6, "Must have exactly 6 base software modules")
         assert(V3AppDestination.miniApps.count == 10, "Must have exactly 10 MiniApps")
         assert(PaidEntitlementEngine.adsFreePriceJPY(product: .bundle3, unit: .month, quantity: 1) == 100000)
@@ -36,7 +36,7 @@ public struct TohoStudioV3App: App {
         assert(PaidEntitlementEngine.aiTrialAdSeconds(planId: "free", promptIndex: 100) == 90)
         assert(NanndemoyaDomain.isAllowedEmail("makishi.shizuya.01@nanndemoya.net"))
         assert(!NanndemoyaDomain.isAllowedEmail("external@gmail.com"))
-        print("ALL TOHO-STUDIO V3.0.0 SELF-TESTS PASSED!")
+        print("ALL TOHO-STUDIO V3.0.1 SELF-TESTS PASSED!")
     }
 }
 

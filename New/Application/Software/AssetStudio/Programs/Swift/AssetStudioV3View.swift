@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 import TohoCore
 
 // MARK: - AssetStudio v3.0.0 (AseetsStudio.key 8 Slides + main.key Slides 66-71 + guide.md 準拠)
@@ -23,6 +24,32 @@ public struct AssetStudioFileEntry: Identifiable, Hashable {
     public let fileSizeBytes: Int64
     public let modifiedAt: Date
     public let sourceLabel: String
+    public let relativeFolder: String
+
+    public init(
+        id: String,
+        name: String,
+        path: String,
+        ext: String,
+        fileSizeBytes: Int64,
+        modifiedAt: Date,
+        sourceLabel: String,
+        relativeFolder: String = ""
+    ) {
+        self.id = id
+        self.name = name
+        self.path = path
+        self.ext = ext
+        self.fileSizeBytes = fileSizeBytes
+        self.modifiedAt = modifiedAt
+        self.sourceLabel = sourceLabel
+        self.relativeFolder = relativeFolder
+    }
+
+    public var topLevelFolder: String? {
+        guard !relativeFolder.isEmpty else { return nil }
+        return relativeFolder.split(separator: "/").first.map(String.init)
+    }
 }
 
 public struct AssetStudioV3View: View {
@@ -36,9 +63,19 @@ public struct AssetStudioV3View: View {
     @State private var searchQuery: String = ""
     @State private var selectedProjectExtFilter: String = "すべて" // tsvm / tscm / tsmm / tsgm / tssm
     @State private var selectedAssetChipFilter: String = "すべて"  // mp4 / mp3 / ymmp / jpg / Microsoft / Google / Apple / Adobe / テキスト
+    @State private var selectedFolderFilter: String = "すべて"
     @State private var projectEntries: [AssetStudioFileEntry] = []
     @State private var assetEntries: [AssetStudioFileEntry] = []
+    @State private var assetFolders: [String] = []
     @State private var systemOtherEntries: [AssetStudioFileEntry] = []
+
+    // External Folder Import State
+    @State private var importOptions = AssetStudioImportOptions()
+    @State private var isShowingImportSettingsSheet: Bool = false
+    @State private var isImportingItems: Bool = false
+    @State private var isDropTargeted: Bool = false
+    @State private var lastImportResult: AssetStudioImportResult? = nil
+    @State private var isShowingImportResultAlert: Bool = false
 
     // Built-in Text/Code Editor Modal (main.md lines 872-873)
     @State private var isShowingTextEditor: Bool = false
@@ -60,12 +97,12 @@ public struct AssetStudioV3View: View {
                 AppLogoView(size: 32, cornerRadius: 8)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("素材スタジオ").font(.title2.bold())
-                    Text("TohoStudio v3.0.0 — 全作品・編集ファイル・素材・クラウドの一元管理中枢")
+                    Text("TohoStudio v3.0.1 — 全作品・編集ファイル・素材・外部フォルダ・クラウドの一元管理中枢")
                         .font(.caption).foregroundColor(.secondary)
                 }
                 Spacer()
                 Button("ドキュメント（ヘルプ）はこちら↗️") {
-                    coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.0 取扱説明書・ヘルプ")
+                    coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.1 取扱説明書・ヘルプ")
                 }
                 .buttonStyle(.bordered)
                 Button("アプリトップ") { coordinator.returnToAppTop() }
@@ -96,9 +133,27 @@ public struct AssetStudioV3View: View {
                         .buttonStyle(.plain)
                     }
                     Divider().padding(.vertical, 6)
-                    Button("素材をインポート (cmd+e+i)") { importFilesIntoAssetStudio() }
-                        .buttonStyle(.borderedProminent)
-                        .frame(maxWidth: .infinity)
+                    Button(action: { importItemsIntoAssetStudio(allowFiles: true, allowDirectories: true) }) {
+                        Label("素材をインポート (cmd+e+i)", systemImage: "square.and.arrow.down")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isImportingItems)
+
+                    Button(action: { importItemsIntoAssetStudio(allowFiles: false, allowDirectories: true) }) {
+                        Label("フォルダごと取り込む", systemImage: "folder.badge.plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isImportingItems)
+
+                    Button(action: { isShowingImportSettingsSheet = true }) {
+                        Label("取り込み設定...", systemImage: "slider.horizontal.3")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
                     Button("新規テキスト/コード作成") {
                         editingFileName = "custom_script.py"
                         editingFileContent = "# Toho-Studio v3.0.0 Custom Add-on\n"
@@ -113,20 +168,74 @@ public struct AssetStudioV3View: View {
                         .buttonStyle(.bordered)
                         .frame(maxWidth: .infinity)
                     Spacer()
+                    Text("外部フォルダやファイルを右エリアへドラッグ＆ドロップしても取り込めます")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .padding(.top, 4)
                 }
                 .padding(12)
                 .frame(minWidth: 200, idealWidth: 220, maxWidth: 250)
 
                 // Right Active Tab Content
-                VStack(spacing: 0) {
-                    tabContentView
+                ZStack {
+                    VStack(spacing: 0) {
+                        tabContentView
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    if isDropTargeted {
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8, 6]))
+                            .background(Color.accentColor.opacity(0.10).cornerRadius(12))
+                            .overlay(
+                                VStack(spacing: 10) {
+                                    Image(systemName: "folder.badge.plus")
+                                        .font(.system(size: 44))
+                                        .foregroundColor(.accentColor)
+                                    Text("ここにフォルダまたはファイルをドロップして素材スタジオへ取り込む")
+                                        .font(.headline)
+                                    Text(importOptions.preserveFolderHierarchy ? "フォルダの階層構造を維持して AssetStudio/Asset にコピーします" : "配下のファイルをフラットに AssetStudio/Asset へコピーします")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                .padding(24)
+                            )
+                            .padding(12)
+                            .allowsHitTesting(false)
+                    }
+
+                    if isImportingItems {
+                        ZStack {
+                            Color.black.opacity(0.25)
+                            VStack(spacing: 12) {
+                                ProgressView()
+                                    .controlSize(.large)
+                                Text("フォルダ・素材を取り込み中...")
+                                    .font(.headline)
+                            }
+                            .padding(24)
+                            .background(Color(NSColor.windowBackgroundColor))
+                            .cornerRadius(12)
+                            .shadow(radius: 8)
+                        }
+                    }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onDrop(of: [UTType.fileURL], isTargeted: $isDropTargeted) { providers in
+                    handleDroppedProviders(providers)
+                }
             }
         }
         .onAppear { rescanAll() }
         .sheet(isPresented: $isShowingTextEditor) { textCodeEditorSheet }
         .sheet(isPresented: $isShowingRenameSheet) { renameFileSheet }
+        .sheet(isPresented: $isShowingImportSettingsSheet) { importSettingsSheet }
+        .alert("取り込み完了（一部エラーあり）", isPresented: $isShowingImportResultAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            if let result = lastImportResult {
+                Text(([result.summaryMessage] + Array(result.failedItems.prefix(5))).joined(separator: "\n"))
+            }
+        }
     }
 
     @ViewBuilder
@@ -170,14 +279,22 @@ public struct AssetStudioV3View: View {
         .padding(.top, 10)
     }
 
-    // MARK: - Tab 2: 素材一覧 (9 Vendor/Extension Chips Gated by Paid Plan)
+    // MARK: - Tab 2: 素材一覧 (9 Vendor/Extension Chips Gated by Paid Plan + Imported Folder Filter)
 
     private var assetListTabView: some View {
         let visibleChips = assetFilterChips
         let filtered = assetEntries.filter { entry in
-            let matchSearch = searchQuery.isEmpty || entry.name.localizedCaseInsensitiveContains(searchQuery)
+            let matchSearch = searchQuery.isEmpty
+                || entry.name.localizedCaseInsensitiveContains(searchQuery)
+                || entry.relativeFolder.localizedCaseInsensitiveContains(searchQuery)
             let matchChip = matchesAssetChip(entry: entry, chip: selectedAssetChipFilter)
-            return matchSearch && matchChip
+            let matchFolder: Bool
+            if selectedFolderFilter == "すべて" {
+                matchFolder = true
+            } else {
+                matchFolder = entry.sourceLabel == "Asset" && entry.topLevelFolder == selectedFolderFilter
+            }
+            return matchSearch && matchChip && matchFolder
         }
         return VStack(spacing: 10) {
             topSearchAndViewBar
@@ -198,6 +315,35 @@ public struct AssetStudioV3View: View {
                 }
                 .padding(.horizontal, 14)
             }
+
+            if !assetFolders.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        Label("フォルダ:", systemImage: "folder.fill")
+                            .font(.caption.bold())
+                            .foregroundColor(.secondary)
+                        chipButton("すべて", selected: selectedFolderFilter == "すべて") {
+                            selectedFolderFilter = "すべて"
+                        }
+                        ForEach(assetFolders, id: \.self) { folder in
+                            chipButton("📁 \(folder)", selected: selectedFolderFilter == folder) {
+                                selectedFolderFilter = folder
+                            }
+                            .contextMenu {
+                                Button("Finderで表示") {
+                                    let folderPath = (paths.assetStudioAssetDir as NSString).appendingPathComponent(folder)
+                                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folderPath)])
+                                }
+                                Button("このフォルダごと削除", role: .destructive) {
+                                    deleteAssetFolder(folder)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                }
+            }
+
             fileCollectionView(entries: filtered, allowDelete: true, onOpen: openAssetFile)
         }
         .padding(.top, 10)
@@ -329,19 +475,34 @@ public struct AssetStudioV3View: View {
     @ViewBuilder
     private func fileCollectionView(entries: [AssetStudioFileEntry], allowDelete: Bool, onOpen: @escaping (AssetStudioFileEntry) -> Void) -> some View {
         if entries.isEmpty {
-            VStack(spacing: 8) {
+            VStack(spacing: 10) {
                 Image(systemName: "tray").font(.largeTitle).foregroundColor(.secondary)
                 Text("表示するファイルがありません").foregroundColor(.secondary)
+                if activeTab == .assetList {
+                    Text("左の「フォルダごと取り込む」または Finder からのドラッグ＆ドロップで外部フォルダを一括追加できます")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                }
             }
+            .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if isIconGridMode {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                     ForEach(entries) { entry in
-                        VStack(spacing: 8) {
+                        VStack(spacing: 6) {
                             Image(systemName: "doc.fill").font(.system(size: 32)).foregroundColor(.accentColor)
                             Text(entry.name).font(.caption.bold()).lineLimit(2).multilineTextAlignment(.center)
-                            Text(entry.ext.uppercased()).font(.caption2).foregroundColor(.secondary)
+                            if !entry.relativeFolder.isEmpty {
+                                Label(entry.relativeFolder, systemImage: "folder")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Text(entry.ext.isEmpty ? "FILE" : entry.ext.uppercased())
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity)
@@ -350,6 +511,9 @@ public struct AssetStudioV3View: View {
                         .onTapGesture(count: 2) { onOpen(entry) }
                         .contextMenu {
                             Button("開く") { onOpen(entry) }
+                            Button("Finderで表示") {
+                                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.path)])
+                            }
                             Button("名称変更") {
                                 renamingEntry = entry
                                 newFileNameInput = entry.name
@@ -367,9 +531,10 @@ public struct AssetStudioV3View: View {
             List(entries) { entry in
                 HStack {
                     Image(systemName: "doc.fill").foregroundColor(.accentColor)
-                    VStack(alignment: .leading) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(entry.name).font(.body)
-                        Text("\(entry.sourceLabel) — \(entry.path)").font(.caption2).foregroundColor(.secondary).lineLimit(1)
+                        let folderPrefix = entry.relativeFolder.isEmpty ? entry.sourceLabel : "\(entry.sourceLabel) / \(entry.relativeFolder)"
+                        Text("\(folderPrefix) — \(entry.path)").font(.caption2).foregroundColor(.secondary).lineLimit(1)
                     }
                     Spacer()
                     Text(ByteCountFormatter.string(fromByteCount: entry.fileSizeBytes, countStyle: .file))
@@ -465,6 +630,38 @@ public struct AssetStudioV3View: View {
         .frame(minWidth: 380)
     }
 
+    private var importSettingsSheet: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("フォルダ・素材取り込み設定").font(.title3.bold())
+            Text("外部フォルダやファイルを素材スタジオ（AssetStudio/Asset）へ取り込む際の動作を設定します。")
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+            Picker("同名のファイル・フォルダがある場合", selection: $importOptions.conflictPolicy) {
+                ForEach(AssetStudioImportConflictPolicy.allCases) { policy in
+                    Text(policy.rawValue).tag(policy)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            Toggle("フォルダの階層構造をそのまま維持して取り込む", isOn: $importOptions.preserveFolderHierarchy)
+            Toggle("隠しファイル・システムファイル（.DS_Store / __MACOSX 等）を除外する", isOn: $importOptions.skipHiddenFiles)
+
+            HStack {
+                Button("閉じる") { isShowingImportSettingsSheet = false }
+                    .buttonStyle(.bordered)
+                Spacer()
+                Button("フォルダを選択して取り込む") {
+                    isShowingImportSettingsSheet = false
+                    importItemsIntoAssetStudio(allowFiles: false, allowDirectories: true)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(20)
+        .frame(minWidth: 460)
+    }
+
     private func icon(for tab: AssetStudioV3Tab) -> String {
         switch tab {
         case .editFiles: return "doc.badge.gearshape"
@@ -506,6 +703,10 @@ public struct AssetStudioV3View: View {
         var assets = scanFiles(in: paths.assetStudioAssetDir, sourceLabel: "Asset", skipOld: false)
         assets.append(contentsOf: scanFiles(in: paths.assetStudioAppsExportDir, sourceLabel: "AppsExport", skipOld: false))
         assetEntries = assets
+        assetFolders = AssetStudioFolderImportService.listTopLevelFolders(in: paths.assetStudioAssetDir)
+        if selectedFolderFilter != "すべて" && !assetFolders.contains(selectedFolderFilter) {
+            selectedFolderFilter = "すべて"
+        }
 
         systemOtherEntries = scanFiles(in: paths.commonProgramDir, sourceLabel: "Program", skipOld: false)
     }
@@ -515,14 +716,16 @@ public struct AssetStudioV3View: View {
         guard fm.fileExists(atPath: dir), let enumerator = fm.enumerator(atPath: dir) else { return [] }
         var out: [AssetStudioFileEntry] = []
         for case let rel as String in enumerator {
-            if rel.hasPrefix(".") || rel.contains("/.") || rel.contains("__pycache__") { continue }
+            if rel.hasPrefix(".") || rel.contains("/.") || rel.contains("__pycache__") || rel.contains("__MACOSX") { continue }
             if skipOld && rel.hasPrefix("Old/") { continue }
             let full = (dir as NSString).appendingPathComponent(rel)
             var isDir: ObjCBool = false
             if fm.fileExists(atPath: full, isDirectory: &isDir), !isDir.boolValue {
                 let attrs = try? fm.attributesOfItem(atPath: full)
-                let size = (attrs?[.size] as? Int64) ?? 0
+                let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
                 let mod = (attrs?[.modificationDate] as? Date) ?? Date()
+                let parentRel = (rel as NSString).deletingLastPathComponent
+                let relativeFolder = (parentRel == "." || parentRel == "/") ? "" : parentRel
                 out.append(AssetStudioFileEntry(
                     id: full,
                     name: (full as NSString).lastPathComponent,
@@ -530,7 +733,8 @@ public struct AssetStudioV3View: View {
                     ext: (full as NSString).pathExtension.lowercased(),
                     fileSizeBytes: size,
                     modifiedAt: mod,
-                    sourceLabel: sourceLabel
+                    sourceLabel: sourceLabel,
+                    relativeFolder: relativeFolder
                 ))
             }
         }
@@ -560,19 +764,103 @@ public struct AssetStudioV3View: View {
         }
     }
 
-    private func importFilesIntoAssetStudio() {
+    private func importItemsIntoAssetStudio(allowFiles: Bool, allowDirectories: Bool) {
         let panel = NSOpenPanel()
-        panel.canChooseFiles = true
+        panel.canChooseFiles = allowFiles
+        panel.canChooseDirectories = allowDirectories
         panel.allowsMultipleSelection = true
-        if panel.runModal() == .OK {
-            try? FileManager.default.createDirectory(atPath: paths.assetStudioAssetDir, withIntermediateDirectories: true)
-            for url in panel.urls {
-                let dest = (paths.assetStudioAssetDir as NSString).appendingPathComponent(url.lastPathComponent)
-                try? FileManager.default.copyItem(atPath: url.path, toPath: dest)
-            }
-            rescanAll()
-            coordinator.showToast("\(panel.urls.count) 件の素材を素材スタジオへ取り込みました")
+        if allowDirectories && !allowFiles {
+            panel.title = "外部フォルダを素材スタジオへ取り込む"
+            panel.message = "取り込みたい外部フォルダを選択してください（複数選択可・階層構造ごとコピーします）"
+            panel.prompt = "フォルダを取り込む"
+        } else {
+            panel.title = "素材・フォルダを素材スタジオへ取り込む"
+            panel.message = "取り込みたいファイルまたはフォルダを選択してください（複数選択可）"
+            panel.prompt = "取り込む"
         }
+
+        if panel.runModal() == .OK, !panel.urls.isEmpty {
+            performImport(urls: panel.urls)
+        }
+    }
+
+    private func handleDroppedProviders(_ providers: [NSItemProvider]) -> Bool {
+        let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !fileProviders.isEmpty else { return false }
+
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var collectedURLs: [URL] = []
+
+        for provider in fileProviders {
+            group.enter()
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                defer { group.leave() }
+                let resolvedURL: URL?
+                if let data = item as? Data {
+                    resolvedURL = URL(dataRepresentation: data, relativeTo: nil)
+                } else if let url = item as? URL {
+                    resolvedURL = url
+                } else if let nsURL = item as? NSURL {
+                    resolvedURL = nsURL as URL
+                } else {
+                    resolvedURL = nil
+                }
+                if let url = resolvedURL, url.isFileURL {
+                    lock.lock()
+                    collectedURLs.append(url)
+                    lock.unlock()
+                }
+            }
+        }
+
+        group.notify(queue: .main) {
+            if !collectedURLs.isEmpty {
+                performImport(urls: collectedURLs)
+            }
+        }
+        return true
+    }
+
+    private func performImport(urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let destRoot = paths.assetStudioAssetDir
+        let options = importOptions
+        isImportingItems = true
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = AssetStudioFolderImportService.importItems(
+                urls: urls,
+                into: destRoot,
+                options: options
+            )
+            DispatchQueue.main.async {
+                isImportingItems = false
+                lastImportResult = result
+                rescanAll()
+                activeTab = .assetList
+                if result.importedRootNames.count == 1, let folderName = result.importedRootNames.first {
+                    selectedFolderFilter = folderName
+                } else if result.importedFoldersCount > 0 {
+                    selectedFolderFilter = "すべて"
+                }
+                coordinator.showToast(result.summaryMessage)
+                appState.addHistory("素材スタジオ: \(result.summaryMessage)")
+                if !result.failedItems.isEmpty {
+                    isShowingImportResultAlert = true
+                }
+            }
+        }
+    }
+
+    private func deleteAssetFolder(_ folderName: String) {
+        let folderPath = (paths.assetStudioAssetDir as NSString).appendingPathComponent(folderName)
+        try? FileManager.default.removeItem(atPath: folderPath)
+        if selectedFolderFilter == folderName {
+            selectedFolderFilter = "すべて"
+        }
+        rescanAll()
+        coordinator.showToast("フォルダを削除しました: \(folderName)")
     }
 
     private func deleteEntry(_ entry: AssetStudioFileEntry) {

@@ -37,4 +37,71 @@ final class TohoStudioV3Tests: XCTestCase {
         XCTAssertEqual(AppExtensionTargetSoftware.slidesScenarioMaker.bundlePriceJPY, 2000)
         XCTAssertEqual(AppExtensionTargetSoftware.movieMaker.bundlePriceJPY, 2500)
     }
+
+    func testAssetStudioFolderImportPreservesHierarchyAndSkipsHidden() throws {
+        let fm = FileManager.default
+        let tempRoot = fm.temporaryDirectory.appendingPathComponent("TohoStudioFolderImportTest_\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: tempRoot) }
+
+        let srcFolder = tempRoot.appendingPathComponent("ExternalPack")
+        let nestedDir = srcFolder.appendingPathComponent("Reimu/Sprites")
+        let destRoot = tempRoot.appendingPathComponent("AssetStudio/Asset")
+
+        try fm.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        try Data("png-data".utf8).write(to: nestedDir.appendingPathComponent("reimu_smile.png"))
+        try Data("bgm-data".utf8).write(to: srcFolder.appendingPathComponent("theme.mp3"))
+        try Data("hidden".utf8).write(to: srcFolder.appendingPathComponent(".DS_Store"))
+
+        let result = AssetStudioFolderImportService.importItems(
+            urls: [srcFolder],
+            into: destRoot.path,
+            options: AssetStudioImportOptions(conflictPolicy: .rename, skipHiddenFiles: true, preserveFolderHierarchy: true)
+        )
+
+        XCTAssertEqual(result.importedFoldersCount, 1)
+        XCTAssertEqual(result.importedFilesCount, 2)
+        XCTAssertEqual(result.skippedCount, 1)
+        XCTAssertTrue(result.failedItems.isEmpty)
+        XCTAssertEqual(result.importedRootNames, ["ExternalPack"])
+        XCTAssertTrue(fm.fileExists(atPath: destRoot.appendingPathComponent("ExternalPack/theme.mp3").path))
+        XCTAssertTrue(fm.fileExists(atPath: destRoot.appendingPathComponent("ExternalPack/Reimu/Sprites/reimu_smile.png").path))
+        XCTAssertFalse(fm.fileExists(atPath: destRoot.appendingPathComponent("ExternalPack/.DS_Store").path))
+
+        // Importing the same folder again with .rename should create "ExternalPack (2)"
+        let second = AssetStudioFolderImportService.importItems(
+            urls: [srcFolder],
+            into: destRoot.path,
+            options: AssetStudioImportOptions(conflictPolicy: .rename, skipHiddenFiles: true, preserveFolderHierarchy: true)
+        )
+        XCTAssertEqual(second.importedRootNames, ["ExternalPack (2)"])
+        XCTAssertEqual(AssetStudioFolderImportService.listTopLevelFolders(in: destRoot.path), ["ExternalPack", "ExternalPack (2)"])
+    }
+
+    func testAssetStudioFolderImportBlocksSelfOrAncestorCopyAndSupportsFlatMode() throws {
+        let fm = FileManager.default
+        let tempRoot = fm.temporaryDirectory.appendingPathComponent("TohoStudioFolderImportGuard_\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: tempRoot) }
+
+        let destRoot = tempRoot.appendingPathComponent("AssetStudio/Asset")
+        try fm.createDirectory(at: destRoot, withIntermediateDirectories: true)
+
+        // Ancestor directory must be rejected to prevent infinite recursion
+        let guardResult = AssetStudioFolderImportService.importItems(urls: [tempRoot], into: destRoot.path)
+        XCTAssertEqual(guardResult.importedFilesCount, 0)
+        XCTAssertEqual(guardResult.failedItems.count, 1)
+
+        // Flattened mode copies nested files directly into destRoot
+        let srcFolder = tempRoot.appendingPathComponent("FlatSource")
+        let sub = srcFolder.appendingPathComponent("Nested")
+        try fm.createDirectory(at: sub, withIntermediateDirectories: true)
+        try Data("hello".utf8).write(to: sub.appendingPathComponent("note.txt"))
+
+        let flatResult = AssetStudioFolderImportService.importItems(
+            urls: [srcFolder],
+            into: destRoot.path,
+            options: AssetStudioImportOptions(conflictPolicy: .overwrite, skipHiddenFiles: true, preserveFolderHierarchy: false)
+        )
+        XCTAssertEqual(flatResult.importedFilesCount, 1)
+        XCTAssertTrue(fm.fileExists(atPath: destRoot.appendingPathComponent("note.txt").path))
+    }
 }

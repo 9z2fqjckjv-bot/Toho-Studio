@@ -1189,33 +1189,40 @@ public final class AppState: ObservableObject {
     public func performImportMaterials() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
+        panel.canChooseDirectories = true
         panel.canChooseFiles = true
-        panel.allowedContentTypes = [.image, .audio, .movie, .text, .pdf]
-        panel.message = "素材スタジオへインポートするファイルを選択してください"
+        panel.message = "素材スタジオへインポートするファイルまたはフォルダを選択してください"
 
-        if panel.runModal() == .OK {
-            for url in panel.urls {
+        if panel.runModal() == .OK, !panel.urls.isEmpty {
+            let destRoot = TohoStudioV3Paths.shared.assetStudioAssetDir
+            let result = AssetStudioFolderImportService.importItems(
+                urls: panel.urls,
+                into: destRoot
+            )
+
+            for filePath in result.importedFilePaths {
+                let url = URL(fileURLWithPath: filePath)
                 let name = url.lastPathComponent
                 let ext = url.pathExtension.lowercased()
                 let type: String
-                if ["png", "jpg", "jpeg", "webp"].contains(ext) { type = "画像" }
-                else if ["wav", "mp3", "m4a", "aac"].contains(ext) { type = "音声" }
-                else if ["mp4", "mov"].contains(ext) { type = "動画" }
+                if ["png", "jpg", "jpeg", "webp", "psd", "gif", "svg"].contains(ext) { type = "画像" }
+                else if ["wav", "mp3", "m4a", "aac", "flac", "ogg", "aif", "aiff"].contains(ext) { type = "音声" }
+                else if ["mp4", "mov", "mkv", "webm"].contains(ext) { type = "動画" }
                 else { type = "ドキュメント" }
 
+                let fileSize = (try? FileManager.default.attributesOfItem(atPath: filePath)[.size] as? NSNumber)?.int64Value ?? 0
                 let item = MaterialItem(
                     title: name,
                     type: type,
-                    category: "インポート",
-                    filePath: url.path,
-                    fileSize: (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0,
+                    category: result.importedFoldersCount > 0 ? "フォルダインポート" : "インポート",
+                    filePath: filePath,
+                    fileSize: fileSize,
                     createdAt: Date()
                 )
                 materials.insert(item, at: 0)
             }
-            log("\(panel.urls.count)件のファイルを素材スタジオにインポートしました")
-            addHistory("編集: インポート (\(panel.urls.count)件)")
+            log(result.summaryMessage)
+            addHistory("編集: インポート (\(result.importedFilesCount)ファイル / \(result.importedFoldersCount)フォルダ)")
         }
     }
 
