@@ -10,6 +10,7 @@ public enum CloudAlignmentStep: Equatable {
     case selectService
     case applyPolicy
     case paidUpsell
+    case applying
     case complete
     case migrationSelectDest
     case migrationSelectData
@@ -40,7 +41,7 @@ public struct CloudAlignmentV3View: View {
     @ObservedObject private var entitlements = PaidEntitlementEngine.shared
     @ObservedObject private var authManager = AccountAuthManager.shared
 
-    @State private var step: CloudAlignmentStep = .selectService
+    @State private var step: CloudAlignmentStep = .checkingAuth
     @State private var selectedCloudService: String = "NanndemoyaCloud"
     @State private var applyPolicy: String = "自動で適用する"
     @State private var isCloudAlignmentDisabledForever: Bool = UserDefaults.standard.bool(forKey: "TohoStudio_V3_CloudAlignmentDisabled")
@@ -78,9 +79,26 @@ public struct CloudAlignmentV3View: View {
 
     public init() {}
 
+    private var stepVirtualPath: String {
+        switch step {
+        case .checkingAuth: return "CloudAlignment/Start/Step1.html"
+        case .selectService: return "CloudAlignment/Start/Step2.html"
+        case .applyPolicy: return "CloudAlignment/Start/Step4.html"
+        case .paidUpsell: return "CloudAlignment/Start/Step5.html"
+        case .applying: return "CloudAlignment/Start/Step6.html"
+        case .complete: return "CloudAlignment/Start/Finish.html"
+        case .migrationSelectDest, .migrationSelectData, .migrationRunning, .migrationDone:
+            return "CloudAlignment/Migration.html"
+        case .originalChooseNewOrExisting, .originalPurpose, .originalDriveType, .originalCatalog, .originalBackupDisk, .originalConfirmCheckout, .originalComplete:
+            return "CloudAlignment/OriginalStorage.html"
+        case .timeMachineChoose, .timeMachineComplete:
+            return "CloudAlignment/TimeMachine.html"
+        }
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
-            V3MiniAppTopBar(virtualPath: "CloudAIignment/Start/Step1.html")
+            V3MiniAppTopBar(virtualPath: stepVirtualPath)
 
             ZStack {
                 V3KeynoteTheme.skyBlue.ignoresSafeArea()
@@ -98,9 +116,9 @@ public struct CloudAlignmentV3View: View {
                             HStack {
                                 Text("CloudAlignment（無料クラウド連携）")
                                     .font(.title2.bold())
-                                    .foregroundColor(.white)
+                                    .foregroundColor(.black)
                                 Spacer()
-                                V3KeynoteButton("SecurityTools↗️", color: V3KeynoteTheme.paleBlue, width: 150, height: 32, font: .caption.bold()) {
+                                V3KeynoteButton("SecurityTools↗️", color: Color.white.opacity(0.9), textColor: .black, width: 150, height: 32, font: .caption.bold()) {
                                     coordinator.open(.securityTools)
                                 }
                             }
@@ -111,12 +129,13 @@ public struct CloudAlignmentV3View: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .colorScheme(.light)
         }
     }
 
     @ViewBuilder
     private var selectServiceView: some View {
-        Text("以下のいずれかのアカウントまたはストレージを選択").font(.title2.bold())
+        Text("Step 2/3: 連携するアカウントまたはストレージを選択").font(.title3.bold()).foregroundColor(.black)
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
             ForEach(["Google", "iCloud", "OneDrive", "NanndemoyaCloud", "GoogleCloud (CloudStorage)"], id: \.self) { svc in
                 serviceCard(svc)
@@ -124,9 +143,15 @@ public struct CloudAlignmentV3View: View {
         }
         Divider()
         HStack(spacing: 12) {
-            Button("独自ストレージ (Original SSD/HDD)") { step = .originalChooseNewOrExisting }.buttonStyle(.borderedProminent)
-            Button("TimeMachine に接続") { step = .timeMachineChoose }.buttonStyle(.bordered)
-            Button("クラウドデータ移行を実施") { step = .migrationSelectDest }.buttonStyle(.bordered)
+            V3KeynoteButton("独自ストレージ (Original SSD/HDD)", color: V3KeynoteTheme.primaryBlue, textColor: .black, height: 36, font: .caption.bold()) {
+                step = .originalChooseNewOrExisting
+            }
+            V3KeynoteButton("TimeMachine に接続", color: Color.white.opacity(0.92), textColor: .black, height: 36, font: .caption.bold()) {
+                step = .timeMachineChoose
+            }
+            V3KeynoteButton("クラウドデータ移行を実施", color: Color.white.opacity(0.92), textColor: .black, height: 36, font: .caption.bold()) {
+                step = .migrationSelectDest
+            }
         }
     }
 
@@ -159,12 +184,38 @@ public struct CloudAlignmentV3View: View {
     private var stepBody: some View {
         switch step {
         case .checkingAuth:
-            ProgressView("既存の認証済みアカウントの有無を確認中です…")
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Step 1: 認証済みクラウドアカウントの確認").font(.title3.bold()).foregroundColor(.black)
+                Text("現在接続されているクラウドアカウントを確認しました。次のステップで保存先クラウドまたは独自ストレージを選択します。")
+                    .font(.callout)
+                    .foregroundColor(.black.opacity(0.8))
+                let linkedCount = [
+                    NanndemoyaWebKitBridge.shared.receivedProfile != nil,
+                    authManager.connections[.googlePersonal] != nil,
+                    authManager.connections[.iCloud] != nil,
+                    authManager.connections[.oneDrive] != nil
+                ].filter { $0 }.count
+                Text("検出された認証済みアカウント: \(linkedCount) 件")
+                    .font(.headline)
+                    .foregroundColor(.black)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.white.opacity(0.85))
+                    .cornerRadius(8)
+                HStack(spacing: 12) {
+                    V3KeynoteButton("次へ（Step 2: クラウド選択）", color: V3KeynoteTheme.primaryBlue, textColor: .black, width: 240, height: 42) {
+                        step = .selectService
+                    }
+                    V3KeynoteButton("SecurityToolsで先に認証する", color: Color.white.opacity(0.92), textColor: .black, width: 220, height: 42, font: .subheadline.bold()) {
+                        coordinator.open(.securityTools)
+                    }
+                }
+            }
         case .selectService:
             selectServiceView
 
         case .applyPolicy:
-            Text("選択中: \(selectedCloudService) — この設定を常時適用しますか？").font(.title2.bold())
+            Text("Step 4: 選択中: \(selectedCloudService) — 適用方法を選択").font(.title3.bold()).foregroundColor(.black)
             ForEach(["自動で適用する", "今回のみ適用する", "手動で選択する"], id: \.self) { opt in
                 Button(action: {
                     applyPolicy = opt
@@ -172,34 +223,63 @@ public struct CloudAlignmentV3View: View {
                 }) {
                     HStack {
                         Image(systemName: applyPolicy == opt ? "checkmark.circle.fill" : "circle")
-                        Text(opt).font(.headline)
+                            .foregroundColor(V3KeynoteTheme.primaryBlue)
+                        Text(opt).font(.headline).foregroundColor(.black)
                         Spacer()
-                    }.padding(12).background(Color(NSColor.controlBackgroundColor)).cornerRadius(8)
+                    }.padding(12).background(Color.white.opacity(0.9)).cornerRadius(8)
                 }.buttonStyle(.plain)
             }
-            Button("この機能を無効化する（※一度無効化すると二度と有効化はできません）", role: .destructive) {
-                isCloudAlignmentDisabledForever = true
-                UserDefaults.standard.set(true, forKey: "TohoStudio_V3_CloudAlignmentDisabled")
-            }.buttonStyle(.bordered)
-            Button("戻る") { step = .selectService }.buttonStyle(.bordered)
+            HStack(spacing: 12) {
+                V3KeynoteButton("戻る", color: Color.white.opacity(0.92), textColor: .black, width: 120, height: 36, font: .subheadline.bold()) {
+                    step = .selectService
+                }
+                V3KeynoteButton("この機能を無効化する（再有効化不可）", color: V3KeynoteTheme.orangeAction, textColor: .black, width: 280, height: 36, font: .caption.bold()) {
+                    isCloudAlignmentDisabledForever = true
+                    UserDefaults.standard.set(true, forKey: "TohoStudio_V3_CloudAlignmentDisabled")
+                }
+            }
 
         case .paidUpsell:
-            VStack(spacing: 16) {
-                Text("この機能はいかがですか？ 有料機能（自動バックアップ＆複数端末同期）で充実させませんか？").font(.title3.bold())
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Step 5: 有料機能（自動バックアップ＆複数端末同期）のご案内").font(.title3.bold()).foregroundColor(.black)
+                Text("この機能はいかがですか？ PaidApp のクラウド拡張プランで自動バックアップと複数端末同期を充実させませんか？")
+                    .foregroundColor(.black.opacity(0.85))
                 HStack(spacing: 14) {
-                    Button("PaidAppを開く↗️") { coordinator.openPaidApp(category: .cloud) }.buttonStyle(.borderedProminent)
-                    Button("いいえ、結構です。（設定を反映して完了）") { step = .complete }.buttonStyle(.bordered)
+                    V3KeynoteButton("PaidAppを開く↗️", color: V3KeynoteTheme.primaryBlue, textColor: .black, width: 180, height: 40) {
+                        coordinator.openPaidApp(category: .cloud)
+                    }
+                    V3KeynoteButton("いいえ、結構です（Step 6へ進む）", color: Color.white.opacity(0.92), textColor: .black, width: 260, height: 40, font: .subheadline.bold()) {
+                        step = .applying
+                    }
+                }
+            }
+
+        case .applying:
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Step 6: クラウド連携設定を反映中…").font(.title3.bold()).foregroundColor(.black)
+                Text("保存先: \(selectedCloudService) / 適用ルール: \(applyPolicy)")
+                    .foregroundColor(.black.opacity(0.85))
+                ProgressView()
+                    .progressViewStyle(.linear)
+                V3KeynoteButton("反映を完了する (Finish)", color: V3KeynoteTheme.primaryBlue, textColor: .black, width: 220, height: 40) {
+                    step = .complete
                 }
             }
 
         case .complete:
             VStack(alignment: .leading, spacing: 14) {
-                Label("クラウド保存の設定は終わりました！", systemImage: "checkmark.seal.fill").font(.title2.bold()).foregroundColor(.green)
-                Text("保存先: \(selectedCloudService)（適用ルール: \(applyPolicy)）。素材スタジオから保存したファイルを見れます。")
+                Label("Finish: クラウド保存の設定は終わりました！", systemImage: "checkmark.seal.fill").font(.title2.bold()).foregroundColor(.green)
+                Text("保存先: \(selectedCloudService)（適用ルール: \(applyPolicy)）。素材スタジオから保存したファイルを見れます。").foregroundColor(.black)
                 HStack(spacing: 12) {
-                    Button("素材スタジオを開く↗️") { coordinator.open(.assetStudio) }.buttonStyle(.borderedProminent)
-                    Button("データ移行を実施") { step = .migrationSelectDest }.buttonStyle(.bordered)
-                    Button("最初に戻る") { step = .selectService }.buttonStyle(.bordered)
+                    V3KeynoteButton("素材スタジオを開く↗️", color: V3KeynoteTheme.primaryBlue, textColor: .black, width: 180, height: 38, font: .subheadline.bold()) {
+                        coordinator.open(.assetStudio)
+                    }
+                    V3KeynoteButton("データ移行を実施", color: Color.white.opacity(0.92), textColor: .black, width: 160, height: 38, font: .subheadline.bold()) {
+                        step = .migrationSelectDest
+                    }
+                    V3KeynoteButton("最初に戻る", color: Color.white.opacity(0.92), textColor: .black, width: 130, height: 38, font: .subheadline.bold()) {
+                        step = .checkingAuth
+                    }
                 }
             }
 

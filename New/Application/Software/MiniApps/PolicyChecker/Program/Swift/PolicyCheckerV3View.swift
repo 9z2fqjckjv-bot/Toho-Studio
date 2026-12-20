@@ -79,6 +79,7 @@ public struct PolicyCheckerV3View: View {
                     .padding(10)
                     .frame(width: 205)
                     .background(V3KeynoteTheme.sidebarBg)
+                    .colorScheme(.light)
 
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
@@ -90,6 +91,7 @@ public struct PolicyCheckerV3View: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(V3KeynoteTheme.skyBlue)
                     .foregroundColor(.black)
+                    .colorScheme(.light)
 
                     if let spec = rightSidebarArticleSpec {
                         VStack(spacing: 8) {
@@ -103,6 +105,7 @@ public struct PolicyCheckerV3View: View {
                         .padding(10)
                         .frame(width: 145)
                         .background(V3KeynoteTheme.sidebarBg)
+                        .colorScheme(.light)
                     }
                 }
             }
@@ -145,33 +148,33 @@ public struct PolicyCheckerV3View: View {
     private var sectionDetailView: some View {
         switch section {
         case .tohoTerms:
-            articleTabs(count: 6, labelPrefix: "第", labelSuffix: "項")
-            Text(tohoTermsText(article: articleIndex)).font(.body).textSelection(.enabled)
-            Button("原文ドキュメントを開く") {
+            Text("\(section.rawValue) — 第\(articleIndex)項").font(.title3.bold()).foregroundColor(.black)
+            Text(tohoTermsText(article: articleIndex)).font(.body).foregroundColor(.black).textSelection(.enabled)
+            V3KeynoteButton("原文ドキュメントを開く", color: Color.white.opacity(0.92), textColor: .black, width: 220, height: 36, font: .subheadline.bold()) {
                 coordinator.openDocument(relativePath: "Helps/ポリシー/TohoStudio利用規約.md", title: "TohoStudio利用規約")
-            }.buttonStyle(.bordered)
+            }
 
         case .tohoPrivacy:
-            articleTabs(count: 6, labelPrefix: "第", labelSuffix: "項")
-            Text(tohoPrivacyText(article: articleIndex)).font(.body).textSelection(.enabled)
-            Button("原文ドキュメントを開く") {
+            Text("\(section.rawValue) — 第\(articleIndex)項").font(.title3.bold()).foregroundColor(.black)
+            Text(tohoPrivacyText(article: articleIndex)).font(.body).foregroundColor(.black).textSelection(.enabled)
+            V3KeynoteButton("原文ドキュメントを開く", color: Color.white.opacity(0.92), textColor: .black, width: 220, height: 36, font: .subheadline.bold()) {
                 coordinator.openDocument(relativePath: "Helps/ポリシー/TohoStudioプライバシーポリシー.md", title: "TohoStudioプライバシーポリシー")
-            }.buttonStyle(.bordered)
+            }
 
         case .tohoSCTL:
             Text("Toho-Studio 特定商取引法に基づく表記").font(.title2.bold())
             Text("開発者: zuyasi / 提携パートナー: 何でも屋\n支払い方法: Toho-Studioの課金にはベースパックのみ利用できます。\n返品・キャンセル: デジタルコンテンツの性質上、お客様都合による返品・返金は原則不可（何でも屋例外規定またはクーリングオフ適用時を除く）。")
 
         case .nanndemoyaTerms:
-            articleTabs(count: 8, labelPrefix: "第", labelSuffix: "項")
-            Text(nanndemoyaTermsText(article: articleIndex)).font(.body).textSelection(.enabled)
-            Button("パートナー規約 (Browzerで開く↗️)") {
+            Text("\(section.rawValue) — 第\(articleIndex)項").font(.title3.bold()).foregroundColor(.black)
+            Text(nanndemoyaTermsText(article: articleIndex)).font(.body).foregroundColor(.black).textSelection(.enabled)
+            V3KeynoteButton("パートナー規約 (Browzerで開く↗️)", color: Color.white.opacity(0.92), textColor: .black, width: 260, height: 36, font: .subheadline.bold()) {
                 coordinator.openBrowzer(url: "https://www.nanndemoya.net/policy/terms")
-            }.buttonStyle(.bordered)
+            }
 
         case .nanndemoyaPrivacy:
-            articleTabs(count: 8, labelPrefix: "第", labelSuffix: "条")
-            Text(nanndemoyaPrivacyText(article: articleIndex)).font(.body).textSelection(.enabled)
+            Text("\(section.rawValue) — 第\(articleIndex)条").font(.title3.bold()).foregroundColor(.black)
+            Text(nanndemoyaPrivacyText(article: articleIndex)).font(.body).foregroundColor(.black).textSelection(.enabled)
 
         case .nanndemoyaSCTL:
             Text("「何でも屋」 特定商取引法に基づく表記").font(.title2.bold())

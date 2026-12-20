@@ -19,7 +19,6 @@ client_secret*.json
 
 # Large media & legacy project resources (exceeding GitHub limits or managed separately)
 参考資料/
-/Documents/
 Application/Documents/
 *.mp4
 *.mov

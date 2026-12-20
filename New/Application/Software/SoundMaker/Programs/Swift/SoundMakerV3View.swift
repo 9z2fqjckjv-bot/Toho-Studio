@@ -431,7 +431,7 @@ public struct SoundMakerV3View: View {
     private var soundEditorScreen: some View {
         VStack(spacing: 0) {
             V3QuickToolbarBar(
-                title: "TohoStudio サウンドメーカー v3.0.0",
+                title: "TohoStudio サウンドメーカー \(V3StudioCoordinator.displayVersion)",
                 addActionLabel: "サウンドを追加",
                 onHome: { screen = .home },
                 onSearch: { coordinator.showToast("音声クリップ＆辞書検索を開きました") },
@@ -442,21 +442,29 @@ public struct SoundMakerV3View: View {
             )
 
             HStack(spacing: 10) {
-                Picker("レイアウト", selection: $activeTemplate) {
-                    ForEach(SoundMakerV3Template.allCases) { tpl in
-                        Text(tpl.rawValue).tag(tpl)
+                HStack(spacing: 6) {
+                    Text("レイアウト:")
+                        .font(.caption.bold())
+                        .fixedSize(horizontal: true, vertical: false)
+                    Picker("", selection: $activeTemplate) {
+                        ForEach(SoundMakerV3Template.allCases) { tpl in
+                            Text(tpl.rawValue).tag(tpl)
+                        }
                     }
+                    .labelsHidden()
+                    .frame(minWidth: 240, maxWidth: 340)
                 }
-                .frame(maxWidth: 340)
 
                 if defaultOptions.liveRecordingEnabled {
                     Button { isShowingInstrumentSheet = true } label: {
                         Label("新規収録・内蔵楽器", systemImage: "pianokeys")
+                            .fixedSize(horizontal: true, vertical: false)
                     }.buttonStyle(.bordered).controlSize(.small)
                 }
 
                 Button("オプション") { isShowingOptions = true }
                     .buttonStyle(.bordered).controlSize(.small)
+                    .fixedSize(horizontal: true, vertical: false)
                 Spacer()
             }
             .padding(.horizontal, 12)
@@ -465,40 +473,83 @@ public struct SoundMakerV3View: View {
 
             Divider()
 
-            // Keynote SoundMaker.key 準拠: 左にテンプレートパネル（DAWインスペクタと統合切替）、右にタイムライン、下部に全機能一覧バーを配置
+            // Keynote SoundMaker.key Slides 33-42 準拠: 左にテンプレートパネル、中央にタイムライン、右に全機能一覧ペインを配置
             SoundMakerView(
                 embeddedLeftPanel: AnyView(soundLeftTemplatePanel),
-                embeddedBottomBar: AnyView(soundAllFeaturesBottomBar),
+                embeddedRightPanel: AnyView(soundAllFeaturesRightPane),
+                embeddedBottomBar: nil,
                 useEmbeddedTemplateLayout: true
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    private var soundAllFeaturesBottomBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                Text("全機能一覧:")
-                    .font(.caption.bold())
-                    .foregroundColor(.white.opacity(0.85))
-                Button("セリフ生成") { screen = .dialogueSourcePicker }
-                Button("一括音声生成") { appState.activeModal = .batchVoiceGenerator }
-                Button("SE詳細設定") { isShowingSEBasicModal = true }
-                if defaultOptions.liveRecordingEnabled {
-                    Button("肉声・内蔵楽器収録") { isShowingInstrumentSheet = true }
+    private var soundAllFeaturesRightPane: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("全機能一覧")
+                    .font(.headline)
+                    .foregroundColor(.white)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("基本機能")
+                        .font(.caption.bold())
+                        .foregroundColor(.white.opacity(0.75))
+                    allFeaturePaneButton("セリフ音声生成", icon: "waveform.badge.mic") { screen = .dialogueSourcePicker }
+                    allFeaturePaneButton("スライドから一括音声生成", icon: "sparkles.rectangle.stack") { appState.activeModal = .batchVoiceGenerator }
+                    allFeaturePaneButton("SE詳細設定 (時間式/単語式)", icon: "slider.horizontal.3") { isShowingSEBasicModal = true }
+                    allFeaturePaneButton("肉声・内蔵楽器収録", icon: "pianokeys") { isShowingInstrumentSheet = true }
+                    allFeaturePaneButton("サウンドメーカー設定", icon: "gearshape") { isShowingOptions = true }
                 }
-                Button("AI楽譜生成") { activeTemplate = .template8ScoreInfo }
-                Button("アプリ拡張管理") { coordinator.openPaidApp(category: .appExtension) }
-                Button("ストア追加機能") { coordinator.open(.store) }
-                Button("オプション") { isShowingOptions = true }
+
+                Divider().background(Color.white.opacity(0.2))
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("アプリ拡張")
+                        .font(.caption.bold())
+                        .foregroundColor(.white.opacity(0.75))
+                    allFeaturePaneButton("AI楽譜生成＆タイムライン反映", icon: "music.note.list") { activeTemplate = .template8ScoreInfo }
+                    allFeaturePaneButton("LogicPro / Audition 拡張管理", icon: "puzzlepiece.extension") { coordinator.openPaidApp(category: .appExtension) }
+                }
+
+                Divider().background(Color.white.opacity(0.2))
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("ストア追加機能")
+                        .font(.caption.bold())
+                        .foregroundColor(.white.opacity(0.75))
+                    allFeaturePaneButton("BGM・SE・ボイスパックを探す", icon: "bag.fill") { coordinator.open(.store) }
+                    allFeaturePaneButton("AquesTalk ライセンス管理", icon: "key.fill") { coordinator.open(.aquesTalk) }
+                }
+
+                Spacer(minLength: 8)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(12)
         }
-        .frame(maxWidth: .infinity)
-        .background(Color.black.opacity(0.92))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.14, green: 0.15, blue: 0.17))
+    }
+
+    private func allFeaturePaneButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.caption)
+                    .foregroundColor(V3KeynoteTheme.cyanButton)
+                    .frame(width: 18)
+                Text(title)
+                    .font(.caption.bold())
+                    .foregroundColor(.white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(Color.white.opacity(0.08))
+            .cornerRadius(6)
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder

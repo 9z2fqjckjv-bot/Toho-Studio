@@ -39,6 +39,7 @@ public struct RreseterV3View: View {
                 V3KeynoteTheme.skyBlue.ignoresSafeArea()
                 if let cat = selectedCategory {
                     categoryDetailView(cat)
+                        .colorScheme(.light)
                 } else {
                     topSelectionView
                 }
@@ -90,7 +91,8 @@ public struct RreseterV3View: View {
             case .works:
                 selectableListView(items: ["MovieMaker/Project", "SoundMaker/Project", "CharacterMaker/Project", "GameMaker/Project", "Slides&ScenarioMaker/Project"])
                 HStack {
-                    Button("全選択 / 全解除") { toggleAll(["MovieMaker/Project", "SoundMaker/Project", "CharacterMaker/Project", "GameMaker/Project", "Slides&ScenarioMaker/Project"]) }
+                    Button("前の画面に戻る") { selectedCategory = nil }.buttonStyle(.bordered)
+                    Button("全選択 / 全解除") { toggleAll(["MovieMaker/Project", "SoundMaker/Project", "CharacterMaker/Project", "GameMaker/Project", "Slides&ScenarioMaker/Project"]) }.buttonStyle(.bordered)
                     Spacer()
                     Button("選択した作品データを削除", role: .destructive) {
                         let swRoot = TohoStudioV3Paths.shared.softwareDir
@@ -111,7 +113,8 @@ public struct RreseterV3View: View {
             case .assets:
                 selectableListView(items: ["AssetStudio/Asset (素材)", "AssetStudio/AppsExport (書き出し完成品)", "Browser & App キャッシュ / Cookie", "閲覧履歴"])
                 HStack {
-                    Button("全選択 / 全解除") { toggleAll(["AssetStudio/Asset (素材)", "AssetStudio/AppsExport (書き出し完成品)", "Browser & App キャッシュ / Cookie", "閲覧履歴"]) }
+                    Button("前の画面に戻る") { selectedCategory = nil }.buttonStyle(.bordered)
+                    Button("全選択 / 全解除") { toggleAll(["AssetStudio/Asset (素材)", "AssetStudio/AppsExport (書き出し完成品)", "Browser & App キャッシュ / Cookie", "閲覧履歴"]) }.buttonStyle(.bordered)
                     Spacer()
                     Button("選択した素材・キャッシュを削除", role: .destructive) {
                         let paths = TohoStudioV3Paths.shared
@@ -150,7 +153,8 @@ public struct RreseterV3View: View {
             case .paid:
                 selectableListView(items: paidNames)
                 HStack {
-                    Button("全選択 / 全解除") { toggleAll(paidNames) }
+                    Button("前の画面に戻る") { selectedCategory = nil }.buttonStyle(.bordered)
+                    Button("全選択 / 全解除") { toggleAll(paidNames) }.buttonStyle(.bordered)
                     Spacer()
                     Button("利用を一時停止") {
                         entitlements.pauseOrCancelPaidFeatures(cancel: false)
@@ -169,7 +173,8 @@ public struct RreseterV3View: View {
             case .miniApps:
                 selectableListView(items: miniAppNames)
                 HStack {
-                    Button("全選択 / 全解除") { toggleAll(miniAppNames) }
+                    Button("前の画面に戻る") { selectedCategory = nil }.buttonStyle(.bordered)
+                    Button("全選択 / 全解除") { toggleAll(miniAppNames) }.buttonStyle(.bordered)
                     Spacer()
                     Button("選択したミニソフトの設定・Cookie・キャッシュを削除", role: .destructive) {
                         statusMessage = "選択された \(selectedItems.count) 個のミニソフト設定およびキャッシュを初期化しました。"

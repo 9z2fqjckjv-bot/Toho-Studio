@@ -39,17 +39,20 @@ public struct MovieMakerView: View {
     private let embeddedRightPanel: AnyView?
     private let useEmbeddedTemplateLayout: Bool
     private let showNativeInspectorInRightSlot: Bool
+    private let useSlide9SplitLayout: Bool
 
     public init(
         embeddedLeftPanel: AnyView? = nil,
         embeddedRightPanel: AnyView? = nil,
         useEmbeddedTemplateLayout: Bool = false,
-        showNativeInspectorInRightSlot: Bool = false
+        showNativeInspectorInRightSlot: Bool = false,
+        useSlide9SplitLayout: Bool = false
     ) {
         self.embeddedLeftPanel = embeddedLeftPanel
         self.embeddedRightPanel = embeddedRightPanel
         self.useEmbeddedTemplateLayout = useEmbeddedTemplateLayout
         self.showNativeInspectorInRightSlot = showNativeInspectorInRightSlot
+        self.useSlide9SplitLayout = useSlide9SplitLayout
     }
 
     public var body: some View {
@@ -129,13 +132,49 @@ public struct MovieMakerView: View {
 
     private var editorContentView: some View {
         VStack(spacing: 0) {
-            // Top Toolbar & Extension Badges
-            movieMakerTopBar
+            // Top Toolbar & Actions (V3組み込み時は冗長なタイトル/拡張バッジを省き、Keynote Slide 9の簡素バーに統合)
+            if useEmbeddedTemplateLayout {
+                compactEmbeddedActionBar
+            } else {
+                movieMakerTopBar
+            }
 
             Divider()
 
             // Main Editor Area (Preview + Timeline) - Keynote UI テンプレート統合レイアウト
-            if useEmbeddedTemplateLayout {
+            if useEmbeddedTemplateLayout && useSlide9SplitLayout {
+                // Keynote MovieMaker.key Slide 9 (テンプレート1):
+                // 左上: 動画プレビュー / 左下: マルチトラックタイムライン / 右上: 素材スタジオ / 右下: 選択中の素材情報
+                HSplitView {
+                    VSplitView {
+                        VStack(spacing: 10) {
+                            previewCanvas
+                            playbackControlBar
+                        }
+                        .frame(minHeight: 240, maxHeight: .infinity)
+                        .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 10)
+
+                        timelineTrackView
+                            .frame(minHeight: 160, idealHeight: timelineHeightForLayout)
+                            .background(Color(NSColor.windowBackgroundColor))
+                    }
+                    .frame(minWidth: 520, maxWidth: .infinity)
+
+                    VSplitView {
+                        if let topRight = embeddedLeftPanel {
+                            topRight
+                                .frame(minHeight: 180, maxHeight: .infinity)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
+                        }
+                        if let bottomRight = embeddedRightPanel {
+                            bottomRight
+                                .frame(minHeight: 160, maxHeight: .infinity)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
+                        }
+                    }
+                    .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
+                }
+            } else if useEmbeddedTemplateLayout {
                 HSplitView {
                     // Left: Keynote Template Slot (always left for 2-col & 3-col templates)
                     if let leftPanel = embeddedLeftPanel {
@@ -163,6 +202,13 @@ public struct MovieMakerView: View {
                             .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
                     }
                 }
+
+                Divider()
+
+                // Bottom Timeline Tracks
+                timelineTrackView
+                    .frame(height: timelineHeightForLayout)
+                    .background(Color(NSColor.windowBackgroundColor))
             } else {
                 HSplitView {
                     // Left: Preview & Scene Info
@@ -180,14 +226,14 @@ public struct MovieMakerView: View {
                             .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
                     }
                 }
+
+                Divider()
+
+                // Bottom Timeline Tracks
+                timelineTrackView
+                    .frame(height: timelineHeightForLayout)
+                    .background(Color(NSColor.windowBackgroundColor))
             }
-
-            Divider()
-
-            // Bottom Timeline Tracks
-            timelineTrackView
-                .frame(height: timelineHeightForLayout)
-                .background(Color(NSColor.windowBackgroundColor))
         }
         .sheet(isPresented: $showExportSheet) {
             exportSheetView
@@ -357,6 +403,80 @@ public struct MovieMakerView: View {
         .background(Color(NSColor.windowBackgroundColor))
     }
 
+    // V3組み込み時のコンパクトアクションバー（圧縮拡張バッジを廃止し、縦潰れを防止）
+    private var compactEmbeddedActionBar: some View {
+        HStack(spacing: 10) {
+            Menu {
+                Button("スライド＆シナリオファイルを選択 (.tspm / .key)...") {
+                    let panel = NSOpenPanel()
+                    panel.allowsMultipleSelection = false
+                    panel.canChooseFiles = true
+                    panel.canChooseDirectories = false
+                    panel.message = "ムービーメーカーへインポートするスライド＆シナリオファイル (.tspm / .key) を選択してください"
+                    if panel.runModal() == .OK, let url = panel.url {
+                        appState.importSlideScenarioFile(from: url, targetModule: .movieMaker)
+                        appState.resolveMovieScenesMedia()
+                    }
+                }
+                if !appState.slides.isEmpty {
+                    Button("現在のスライド＆シナリオ (\(appState.slides.count)枚) からタイムライン生成") {
+                        appState.importCurrentSlides(to: .movieMaker)
+                        appState.resolveMovieScenesMedia()
+                    }
+                }
+            } label: {
+                Label("スライド読込", systemImage: "arrow.down.doc")
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .menuStyle(.borderedButton)
+            .controlSize(.small)
+
+            Menu {
+                Button("サウンドメーカーファイルを選択 (.tssm)...") {
+                    let panel = NSOpenPanel()
+                    panel.allowsMultipleSelection = false
+                    panel.canChooseFiles = true
+                    panel.canChooseDirectories = false
+                    panel.message = "音声を自動割り当てするサウンドメーカーファイル (.tssm) を選択してください"
+                    if panel.runModal() == .OK, let url = panel.url {
+                        let res = appState.assignAudioFromSoundMaker(url: url, autoFitDuration: autoFitDurationWithVoice)
+                        lastAssignSummary = res.message
+                        showAssignAlert = true
+                    }
+                }
+                if !appState.soundClips.isEmpty {
+                    Button("現在のサウンドメーカー音声 (\(appState.soundClips.count)件) を自動割り当て") {
+                        let res = appState.assignAudioFromSoundMaker(url: nil, autoFitDuration: autoFitDurationWithVoice)
+                        lastAssignSummary = res.message
+                        showAssignAlert = true
+                    }
+                }
+                Divider()
+                Button("全シーンの表示秒数を割り当て音声に一括同期") {
+                    appState.syncSceneAndClipTimings(autoFitDuration: true)
+                }
+                Toggle("音声長さに合わせてシーン秒数を自動調整", isOn: $autoFitDurationWithVoice)
+            } label: {
+                Label("音声自動割当", systemImage: "waveform.badge.plus")
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .menuStyle(.borderedButton)
+            .controlSize(.small)
+
+            Spacer()
+
+            Button(action: { showExportSheet = true }) {
+                Label("動画を書き出し", systemImage: "square.and.arrow.up")
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(Color(NSColor.controlBackgroundColor).opacity(0.65))
+    }
+
     private func extensionBadge(title: String, isUnlocked: Bool) -> some View {
         HStack(spacing: 4) {
             Circle()
@@ -364,12 +484,15 @@ public struct MovieMakerView: View {
                 .frame(width: 6, height: 6)
             Text(title)
                 .font(.caption2)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundColor(isUnlocked ? .primary : .secondary)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
         .background(Color.secondary.opacity(0.1))
         .cornerRadius(4)
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     // MARK: - Preview Canvas

@@ -69,9 +69,9 @@ public struct LanguageAreaV3View: View {
                         }
                         switch section {
                         case .top: topMenuView
-                        case .language: languageSettingsView
-                        case .area: areaSettingsView
-                        case .reset: resetSettingsView
+                        case .language: languageSettingsView.colorScheme(.light)
+                        case .area: areaSettingsView.colorScheme(.light)
+                        case .reset: resetSettingsView.colorScheme(.light)
                         }
                     }
                 }

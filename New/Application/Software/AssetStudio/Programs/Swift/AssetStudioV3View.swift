@@ -80,12 +80,12 @@ public struct AssetStudioV3View: View {
     // Built-in Text/Code Editor Modal (main.md lines 872-873)
     @State private var isShowingTextEditor: Bool = false
     @State private var editingFileName: String = "new_extension.swift"
-    @State private var editingFileContent: String = "// Toho-Studio v3.0.0 追加機能・テキストファイル\n"
+    @State private var editingFileContent: String = "// Toho-Studio \(V3StudioCoordinator.displayVersion) 追加機能・テキストファイル\n"
     @State private var isShowingRenameSheet: Bool = false
     @State private var renamingEntry: AssetStudioFileEntry? = nil
     @State private var newFileNameInput: String = ""
 
-    private let projectExtChips = ["すべて", "tsvm", "tscm", "tsmm", "tsgm", "tssm", "tsssm"]
+    private let projectExtChips = ["すべて", "tsvm", "tscm", "tsmm", "tsgm", "tssm"]
     private let assetFilterChips = ["すべて", "mp4", "mp3", "ymmp", "jpg", "Microsoft", "Google", "Apple", "Adobe", "テキスト"]
 
     public init() {}
@@ -123,24 +123,21 @@ public struct AssetStudioV3View: View {
 
                     V3KeynoteButton("新規テキスト/コード作成", color: V3KeynoteTheme.paleBlue, height: 30, font: .caption.bold()) {
                         editingFileName = "custom_script.py"
-                        editingFileContent = "# Toho-Studio v3.0.2 Custom Add-on\n"
+                        editingFileContent = "# Toho-Studio \(V3StudioCoordinator.displayVersion) Custom Add-on\n"
                         isShowingTextEditor = true
                     }
 
-                    HStack(spacing: 6) {
-                        Button("取り込み設定") { isShowingImportSettingsSheet = true }
-                            .buttonStyle(.bordered).controlSize(.mini)
-                        Button("ストア↗️") { coordinator.open(.store) }
-                            .buttonStyle(.bordered).controlSize(.mini)
-                        Button("クラウド↗️") { coordinator.open(.cloudAlignment) }
-                            .buttonStyle(.bordered).controlSize(.mini)
+                    HStack(spacing: 4) {
+                        sidebarMiniActionButton("取り込み設定") { isShowingImportSettingsSheet = true }
+                        sidebarMiniActionButton("ストア↗️") { coordinator.open(.store) }
+                        sidebarMiniActionButton("クラウド↗️") { coordinator.open(.cloudAlignment) }
                     }
                 }
 
                 Spacer()
 
                 Button("ドキュメント（ヘルプ）はこちら↗️") {
-                    coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.2 取扱説明書・ヘルプ")
+                    coordinator.openDocument(relativePath: nil, title: "Toho-Studio \(V3StudioCoordinator.displayVersion) 取扱説明書・ヘルプ")
                 }
                 .buttonStyle(.plain)
                 .font(.caption.bold())
@@ -157,20 +154,37 @@ public struct AssetStudioV3View: View {
             .padding(.horizontal, 12)
             .frame(width: 225)
             .background(Color.white)
+            .colorScheme(.light)
 
-            // Right Main Area: Light-gray Top Bar + Pure Black Content Canvas + Drag & Drop Folder Import
+            // Right Main Area: Light-gray Top Bar (unified single search bar) + Dark Gray Content Canvas + Drag & Drop Folder Import
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundColor(.pink.opacity(0.75))
-                    TextField("検索...", text: $searchQuery)
-                        .textFieldStyle(.plain)
-                        .foregroundColor(.black)
-                        .frame(maxWidth: 200)
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundColor(Color(white: 0.35))
+                        TextField("", text: $searchQuery, prompt: Text("ファイル名・拡張子・キーワードで検索").foregroundColor(Color(white: 0.42)))
+                            .textFieldStyle(.plain)
+                            .foregroundColor(.black)
+                        if !searchQuery.isEmpty {
+                            Button { searchQuery = "" } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundColor(Color(white: 0.45))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.white)
+                    .cornerRadius(8)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.18), lineWidth: 1))
+                    .frame(maxWidth: 340)
+
                     Spacer()
-                    Text("TohoStudio v3.0.2")
+                    Text("TohoStudio \(V3StudioCoordinator.displayVersion)")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.black)
+                        .fixedSize(horizontal: true, vertical: false)
                     Button(action: { coordinator.returnToAppTop() }) {
                         Image(systemName: "house.fill")
                             .foregroundColor(V3KeynoteTheme.primaryBlue)
@@ -179,13 +193,14 @@ public struct AssetStudioV3View: View {
                     .help("アプリトップを表示")
                 }
                 .padding(.horizontal, 14)
-                .frame(height: 36)
+                .frame(height: 40)
                 .background(V3KeynoteTheme.miniAppTopBarGray)
+                .colorScheme(.light)
 
                 ZStack {
                     tabContentView
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(V3KeynoteTheme.editorBlack)
+                        .background(Color(red: 0.11, green: 0.12, blue: 0.14))
                         .environment(\.colorScheme, .dark)
 
                     if isDropTargeted {
@@ -457,25 +472,40 @@ public struct AssetStudioV3View: View {
 
     // MARK: - Shared Subviews & File Helpers
 
+    private func sidebarMiniActionButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption2.bold())
+                .foregroundColor(.black)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 5)
+                .background(Color(white: 0.90))
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.black.opacity(0.2), lineWidth: 1))
+                .cornerRadius(5)
+        }
+        .buttonStyle(.plain)
+    }
+
     private var topSearchAndViewBar: some View {
         HStack(spacing: 10) {
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundColor(.secondary)
-                TextField("ファイル名・拡張子・キーワードで検索", text: $searchQuery)
-                    .textFieldStyle(.plain)
-            }
-            .padding(7)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(8)
+            Text(activeTab.rawValue)
+                .font(.subheadline.bold())
+                .foregroundColor(.white)
+            Spacer()
 
-            Picker("表示", selection: $isIconGridMode) {
+            Picker("", selection: $isIconGridMode) {
                 Label("アイコン式", systemImage: "square.grid.2x2").tag(true)
                 Label("リスト式", systemImage: "list.bullet").tag(false)
             }
+            .labelsHidden()
             .pickerStyle(.segmented)
             .frame(width: 190)
 
-            Button("更新") { rescanAll() }.buttonStyle(.bordered)
+            Button("更新") { rescanAll() }
+                .buttonStyle(.bordered)
+                .fixedSize(horizontal: true, vertical: false)
         }
         .padding(.horizontal, 14)
     }

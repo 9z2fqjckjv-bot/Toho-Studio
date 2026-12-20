@@ -57,6 +57,7 @@ public struct SecurityToolsV3View: View {
                 .padding(10)
                 .frame(width: 215)
                 .background(V3KeynoteTheme.sidebarBg)
+                .colorScheme(.light)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -67,6 +68,7 @@ public struct SecurityToolsV3View: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(V3KeynoteTheme.skyBlue)
+                .colorScheme(.light)
             }
         }
         .sheet(isPresented: $isShowingNanndemoyaWebAuth) {
@@ -97,28 +99,54 @@ public struct SecurityToolsV3View: View {
     private var detailView: some View {
         switch selectedTab {
         case .top:
-            Text("SecurityToolsミニソフトへようこそ — 設定したいサービスを選択してください。").font(.title2.bold())
+            Text("SecurityToolsミニソフトへようこそ — 設定したいサービスを選択してください。")
+                .font(.title2.bold())
+                .foregroundColor(.black)
+
+            Text("クラウドサービス (5種)")
+                .font(.headline)
+                .foregroundColor(.black)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                ForEach([SecurityToolsServiceTab.nanndemoyaCloud, .google, .googleCloud, .github, .iCloud, .localAccount, .linuxAuth, .openCommonsReadOnly]) { t in
+                ForEach([SecurityToolsServiceTab.nanndemoyaCloud, .google, .googleCloud, .github, .iCloud]) { t in
                     Button(action: { selectedTab = t }) {
                         HStack {
-                            Image(systemName: t == .openCommonsReadOnly ? "magnifyingglass.circle.fill" : "lock.shield.fill")
-                                .foregroundColor(.blue)
-                            Text(t.rawValue).font(.headline).foregroundColor(.primary)
+                            Image(systemName: "lock.shield.fill")
+                                .foregroundColor(V3KeynoteTheme.primaryBlue)
+                            Text(t.rawValue).font(.headline).foregroundColor(.black)
                             Spacer()
-                            Image(systemName: "chevron.right")
+                            Image(systemName: "chevron.right").foregroundColor(.gray)
                         }
-                        .padding(14).background(Color(NSColor.controlBackgroundColor)).cornerRadius(10)
+                        .padding(14).background(Color.white.opacity(0.9)).cornerRadius(10)
                     }.buttonStyle(.plain)
                 }
             }
-            GroupBox("クラウド機能比較表 (SecurityTools.key Slide 2)") {
+
+            Text("ローカル認証・公開作品データベース")
+                .font(.headline)
+                .foregroundColor(.black)
+                .padding(.top, 4)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                ForEach([SecurityToolsServiceTab.localAccount, .linuxAuth, .openCommonsReadOnly]) { t in
+                    Button(action: { selectedTab = t }) {
+                        HStack {
+                            Image(systemName: t == .openCommonsReadOnly ? "magnifyingglass.circle.fill" : "person.badge.key.fill")
+                                .foregroundColor(V3KeynoteTheme.primaryBlue)
+                            Text(t.rawValue).font(.headline).foregroundColor(.black)
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundColor(.gray)
+                        }
+                        .padding(14).background(Color.white.opacity(0.9)).cornerRadius(10)
+                    }.buttonStyle(.plain)
+                }
+            }
+
+            GroupBox("クラウド機能比較表") {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("・NanndemoyaCloud: 有料機能・TohoAIStudio定額・独自ストレージ・全機能対応 (組織限定 @nanndemoya.*)")
                     Text("・Googleアカウント: Googleドライブ(15GB)・GoogleAuthPlatform OAuth2対応 (有料機能非対応)")
                     Text("・ローカルアカウント: ローカル完結・Linux認証プログラム併用で2FA/復旧対応")
                     Text("・iCloud / GitHub / GoogleCloud: 外部ストレージ・開発者連携")
-                }.font(.caption).padding(6)
+                }.font(.caption).foregroundColor(.black).padding(6)
             }
 
         case .nanndemoyaCloud:

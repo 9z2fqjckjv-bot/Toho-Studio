@@ -62,11 +62,11 @@ public struct AquesTalkV3View: View {
                     case .top:
                         aquesTalkTopView
                     case .checkStatus:
-                        aquesTalkStatusView
+                        aquesTalkStatusView.colorScheme(.light)
                     case .configureKeys:
-                        aquesTalkSettingView
+                        aquesTalkSettingView.colorScheme(.light)
                     case .purchaseCatalog:
-                        aquesTalkPurchaseCatalogView
+                        aquesTalkPurchaseCatalogView.colorScheme(.light)
                     }
                 }
             }

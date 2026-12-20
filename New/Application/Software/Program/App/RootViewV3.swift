@@ -177,7 +177,7 @@ public struct RootViewV3: View {
     private func v3SystemModalSheet(for modal: ActiveModal) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("\(modal.rawValue) — Toho-Studio v3.0.2").font(.title3.bold())
+                Text("\(modal.rawValue) — Toho-Studio \(V3StudioCoordinator.displayVersion)").font(.title3.bold())
                 Spacer()
                 Button("閉じる") { appState.activeModal = nil }.buttonStyle(.borderedProminent)
             }
@@ -206,7 +206,7 @@ public struct RootViewV3: View {
             case .fileInfo, .sceneInfo:
                 VStack(alignment: .leading, spacing: 6) {
                     Text("プロジェクト名: \(appState.currentProjectName)")
-                    Text("バージョン: Toho-Studio v3.0.2")
+                    Text("バージョン: Toho-Studio \(V3StudioCoordinator.displayVersion)")
                     Text("アクティブソフト: \(coordinator.activeDestination.rawValue)")
                     Text("保存ルート: \(TohoStudioV3Paths.shared.applicationRoot)")
                     Text("シーン数: \(appState.movieScenes.count) / 音声クリップ数: \(appState.soundClips.count)")
@@ -215,7 +215,7 @@ public struct RootViewV3: View {
                 Text("編集メモ・備考録").font(.headline)
                 Text("プロジェクト横断メモは自動保存されます。").font(.caption).foregroundColor(.secondary)
             default:
-                Text("「\(modal.rawValue)」は Toho-Studio v3.0.2 の各内蔵ソフトおよびミニソフトと連携して動作します。")
+                Text("「\(modal.rawValue)」は Toho-Studio \(V3StudioCoordinator.displayVersion) の各内蔵ソフトおよびミニソフトと連携して動作します。")
                     .foregroundColor(.secondary)
             }
             Spacer()

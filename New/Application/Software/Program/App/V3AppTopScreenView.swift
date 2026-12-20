@@ -12,13 +12,13 @@ public struct V3AppTopScreenView: View {
 
     @State private var isShowingLinuxConnectAlert: Bool = false
 
-    // Exact Slide 118 order for the 6 Built-in Software icons
+    // Exact Keynote main.key (Slide 103) order for the 6 Built-in Software icons
     private let slide118BaseOrder: [V3AppDestination] = [
         .movieMaker,
         .characterMaker,
-        .slidesScenarioMaker,
-        .gameMaker,
         .soundMaker,
+        .gameMaker,
+        .slidesScenarioMaker,
         .assetStudio
     ]
 
@@ -43,28 +43,9 @@ public struct V3AppTopScreenView: View {
             V3KeynoteTheme.skyBlue.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Top Row: Subtle utility strip on left, Centered white "TohoStudio / アプリトップ", Top-right red Book icon "ドキュメントを見る"
+                // Top Row: Centered white "TohoStudio / アプリトップ", Top-right red Book icon "ドキュメントを見る"
                 ZStack(alignment: .top) {
-                    // Top-left subtle status / quick links
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(authBridge.receivedProfile.map { "認証済み: \($0.name)" } ?? "未認証 (SecurityToolsで設定)")
-                                .font(.caption2.bold())
-                                .foregroundColor(.black.opacity(0.75))
-                            HStack(spacing: 6) {
-                                Button("PaidApp") { coordinator.open(.paidApp) }
-                                Button("Paid-Info") { coordinator.openPaidInfo() }
-                                Button("初回ツアー") { coordinator.isShowingOnboarding = true }
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                        }
-                        Spacer()
-                    }
-                    .padding(.top, 14)
-                    .padding(.leading, 20)
-
-                    // Center White Title (Slide 118 exact typography)
+                    // Center White Title (Slide 103/118 exact typography)
                     VStack(spacing: 4) {
                         Text("TohoStudio")
                             .font(.system(size: 40, weight: .bold))
@@ -173,15 +154,10 @@ public struct V3AppTopScreenView: View {
     private func baseSoftwareIconButton(_ dest: V3AppDestination) -> some View {
         Button(action: { coordinator.open(dest) }) {
             VStack(spacing: 10) {
-                if dest == .characterMaker {
-                    // Slide 118 uses the landscape artwork / app logo for CharacterMaker
-                    AppLogoView(size: 94, cornerRadius: 4)
-                } else {
-                    Image(systemName: keynoteBaseIconName(for: dest))
-                        .font(.system(size: 76, weight: .regular))
-                        .foregroundColor(V3KeynoteTheme.darkRedIcon)
-                        .frame(width: 106, height: 94)
-                }
+                Image(systemName: keynoteBaseIconName(for: dest))
+                    .font(.system(size: 76, weight: .regular))
+                    .foregroundColor(V3KeynoteTheme.darkRedIcon)
+                    .frame(width: 106, height: 94)
                 Text(dest.rawValue)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(.white)

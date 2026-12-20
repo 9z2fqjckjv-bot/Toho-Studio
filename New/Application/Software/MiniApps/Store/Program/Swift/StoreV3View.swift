@@ -117,11 +117,9 @@ public struct StoreV3View: View {
                     V3KeynoteSidebarButton("ストア設定", isSelected: mainNav == .storeSettings, height: 32, font: .caption.bold()) {
                         mainNav = .storeSettings
                     }
-                    Button("最新DB同期 (RAM)") {
+                    V3KeynoteButton("最新DB同期 (RAM)", color: Color(white: 0.88), textColor: .black, height: 30, font: .caption.bold()) {
                         commons.syncStoreCatalogIntoMemory()
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                     .frame(maxWidth: .infinity)
 
                     Spacer()
@@ -129,6 +127,7 @@ public struct StoreV3View: View {
                 .padding(10)
                 .frame(width: 185)
                 .background(V3KeynoteTheme.sidebarBg)
+                .colorScheme(.light)
 
                 // Right Content on SkyBlue Background (Store.key Slide 3)
                 VStack(spacing: 0) {
@@ -139,12 +138,15 @@ public struct StoreV3View: View {
                     } else {
                         storefrontView
                     }
-                    Divider()
-                    V3AdFrameBanner(slotLabel: "ストア広告枠", adType: .store)
-                        .padding(8)
+                    if mainNav != .search {
+                        Divider()
+                        V3AdFrameBanner(slotLabel: "ストア広告枠", adType: .store)
+                            .padding(8)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(V3KeynoteTheme.skyBlue)
+                .colorScheme(.light)
             }
         }
         .onAppear {
@@ -177,12 +179,13 @@ public struct StoreV3View: View {
                         .padding(.top, 12)
 
                     HStack(spacing: 8) {
-                        TextField("🔍 作品名、素材名、作成者名、コンテンツID、タグ、価格フィルター、開発者提供機能など…", text: $searchQuery)
+                        TextField("", text: $searchQuery, prompt: Text("🔍 作品名、素材名、作成者名、コンテンツID、タグ、価格フィルター、開発者提供機能など…").foregroundColor(Color(white: 0.35)))
                             .textFieldStyle(.plain)
                             .foregroundColor(.black)
                             .padding(.horizontal, 14)
                             .frame(height: 38)
-                            .background(Color(white: 0.84))
+                            .background(Color.white.opacity(0.92))
+                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.black.opacity(0.2), lineWidth: 1))
                             .onSubmit { commons.syncStoreCatalogIntoMemory() }
                         V3KeynoteButton("検索", color: V3KeynoteTheme.primaryBlue, width: 80, height: 38) {
                             commons.syncStoreCatalogIntoMemory()
@@ -220,12 +223,13 @@ public struct StoreV3View: View {
                 .frame(maxWidth: .infinity)
             } else {
                 HStack {
-                    TextField("🔍 作品名、素材名、作成者名、コンテンツID (ts0000001)、タグ、価格フィルター…", text: $searchQuery)
+                    TextField("", text: $searchQuery, prompt: Text("🔍 作品名、素材名、作成者名、コンテンツID (ts0000001)、タグ、価格フィルター…").foregroundColor(Color(white: 0.35)))
                         .textFieldStyle(.plain)
                         .foregroundColor(.black)
                         .padding(.horizontal, 12)
                         .frame(height: 34)
-                        .background(Color(white: 0.88))
+                        .background(Color.white.opacity(0.92))
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.black.opacity(0.2), lineWidth: 1))
                     V3KeynoteButton("検索", color: V3KeynoteTheme.primaryBlue, width: 80, height: 34) {
                         commons.syncStoreCatalogIntoMemory()
                     }

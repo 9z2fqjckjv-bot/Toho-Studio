@@ -112,7 +112,7 @@ public struct SlidesScenarioMakerV3View: View {
     private var slidesEditorScreen: some View {
         VStack(spacing: 0) {
             V3QuickToolbarBar(
-                title: "TohoStudio スライド＆シナリオメーカー v3.0.0",
+                title: "TohoStudio スライド＆シナリオメーカー \(V3StudioCoordinator.displayVersion)",
                 addActionLabel: "スライドの追加",
                 onHome: { screen = .home },
                 onSearch: { coordinator.showToast("スライド＆ノート検索を開きました") },
@@ -133,36 +133,43 @@ public struct SlidesScenarioMakerV3View: View {
                 onInfo: { appState.activeModal = .fileInfo }
             )
 
-            HStack(spacing: 10) {
-                Picker("形式", selection: $aspectRatio) {
-                    ForEach(V3AspectRatio.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 280)
-                .onChange(of: aspectRatio) { newAspect in
-                    if newAspect != .landscape && activeTemplate == .t1SlideOnly {
-                        activeTemplate = .t2ListAndNotes
+            HStack(spacing: 12) {
+                HStack(spacing: 6) {
+                    Text("形式:")
+                        .font(.caption.bold())
+                        .fixedSize(horizontal: true, vertical: false)
+                    Picker("", selection: $aspectRatio) {
+                        ForEach(V3AspectRatio.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 270)
+                    .onChange(of: aspectRatio) { newAspect in
+                        if newAspect != .landscape && activeTemplate == .t1SlideOnly {
+                            activeTemplate = .t2ListAndNotes
+                        }
                     }
                 }
 
-                Picker("テンプレート", selection: $activeTemplate) {
-                    ForEach(SlidesV3Template.available(for: aspectRatio)) { tpl in
-                        Text(tpl.rawValue).tag(tpl)
+                HStack(spacing: 6) {
+                    Text("テンプレート:")
+                        .font(.caption.bold())
+                        .fixedSize(horizontal: true, vertical: false)
+                    Picker("", selection: $activeTemplate) {
+                        ForEach(SlidesV3Template.available(for: aspectRatio)) { tpl in
+                            Text(tpl.rawValue).tag(tpl)
+                        }
                     }
+                    .labelsHidden()
+                    .frame(minWidth: 220, maxWidth: 330)
                 }
-                .frame(maxWidth: 330)
 
                 Spacer()
 
-                Button("全内蔵ソフトへ同期") {
-                    SlideRecognitionService.shared.syncToMovieMaker(slides: appState.slides)
-                    SlideRecognitionService.shared.syncToSoundMaker(slides: appState.slides)
-                    SlideRecognitionService.shared.syncToGameMaker(slides: appState.slides)
-                    SlideRecognitionService.shared.syncToMaterialStudio(slides: appState.slides)
-                    coordinator.showToast("全 \(appState.slides.count) 枚のスライドをムービー・サウンド・ゲーム・素材スタジオへ同期しました")
-                }.buttonStyle(.borderedProminent).controlSize(.small)
-
-                Button("オプション") { isShowingOptions = true }.buttonStyle(.bordered).controlSize(.small)
+                Button("オプション") { isShowingOptions = true }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -303,6 +310,16 @@ public struct SlidesScenarioMakerV3View: View {
             }
             Divider()
             Form {
+                Section("他ソフト連携・同期") {
+                    Button("全内蔵ソフトへスライドを同期 (\(appState.slides.count)枚)") {
+                        SlideRecognitionService.shared.syncToMovieMaker(slides: appState.slides)
+                        SlideRecognitionService.shared.syncToSoundMaker(slides: appState.slides)
+                        SlideRecognitionService.shared.syncToGameMaker(slides: appState.slides)
+                        SlideRecognitionService.shared.syncToMaterialStudio(slides: appState.slides)
+                        coordinator.showToast("全 \(appState.slides.count) 枚のスライドをムービー・サウンド・ゲーム・素材スタジオへ同期しました")
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
                 Section("有料機能スイッチ (PaidApp 管理)") {
                     LabeledContent("対応拡張子", value: entitlements.activeExtensionTier.rawValue)
                     LabeledContent("Keynote", value: entitlements.hasAppExtension(software: .slidesScenarioMaker, feature: "Keynote") ? "オン" : "オフ")

@@ -160,7 +160,7 @@ public struct MovieMakerV3View: View {
     private var movieEditorScreen: some View {
         VStack(spacing: 0) {
             V3QuickToolbarBar(
-                title: "TohoStudio ムービーメーカー v3.0.0",
+                title: "TohoStudio ムービーメーカー \(V3StudioCoordinator.displayVersion)",
                 addActionLabel: "シーンの新規追加",
                 onHome: { screen = .home },
                 onSearch: { coordinator.showToast("タイムライン＆シーン検索を開きました") },
@@ -240,12 +240,13 @@ public struct MovieMakerV3View: View {
                 MovieFullScreenPlayerView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                // Keynote MovieMaker.key 準拠: テンプレートを既存 MovieMakerView の左/右スロットへ統合し、下部に全幅タイムラインを配置
+                // Keynote MovieMaker.key 準拠: テンプレート1はSlide 9の4分割(左上プレビュー/左下タイムライン/右上素材スタジオ/右下素材情報)
                 MovieMakerView(
                     embeddedLeftPanel: movieLeftTemplatePanel,
                     embeddedRightPanel: movieRightTemplatePanel,
                     useEmbeddedTemplateLayout: true,
-                    showNativeInspectorInRightSlot: activeTemplate == .template2SceneFileInfo
+                    showNativeInspectorInRightSlot: activeTemplate == .template2SceneFileInfo,
+                    useSlide9SplitLayout: activeTemplate == .template1AssetsInfo
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -427,7 +428,7 @@ public struct MovieMakerV3View: View {
                 Text("・横長(16:9) / 縦長(9:16) / 正方形(1:1) 編集対応\n・タイムライン編集・トリミング・分割・再生成\n・倍速再生(2倍速以上ミュート) / 逆再生(ミュート)\n・内蔵カメラ(外/内)＆外部機器からの新規撮影\n・拡張子プラン(無料/100/200/300円)書き出し対応")
                     .font(.caption)
                 Button("完全版マニュアルを開く") {
-                    coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.0 取扱説明書")
+                    coordinator.openDocument(relativePath: nil, title: "Toho-Studio \(V3StudioCoordinator.displayVersion) 取扱説明書")
                 }.buttonStyle(.borderedProminent)
             }
             .padding(12)
@@ -519,7 +520,7 @@ public struct MovieMakerV3View: View {
     private var basicFeaturesView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text("基本機能一覧 (MovieMaker v3.0.0)").font(.headline)
+                Text("基本機能一覧 (MovieMaker \(V3StudioCoordinator.displayVersion))").font(.headline)
                 Text("・動画作成 / タイムライン編集 / トリミング / 分割\n・書き出し対応拡張子: \(entitlements.activeExtensionTier.movieExtensions.joined(separator: ", "))\n・新規撮影 (内蔵カメラ外/内・外部機器)\n・パッケージ保存 (.tsmm / .tsvm)\n・FinalCutPro / AdobePremirePro 拡張対応")
                     .font(.caption)
                 Button("書き出しを実行 (cmd+f+e)") { appState.activeModal = .fileExport }
@@ -706,7 +707,7 @@ public struct MovieMakerV3View: View {
 
     private var cameraCaptureSheet: some View {
         VStack(spacing: 16) {
-            Text("新規撮影 (MovieMaker v3.0.0)").font(.title2.bold())
+            Text("新規撮影 (MovieMaker \(V3StudioCoordinator.displayVersion))").font(.title2.bold())
             Picker("カメラ機器", selection: $cameraSource) {
                 Text("内蔵カメラ (外)").tag("内蔵カメラ (外)")
                 Text("内蔵カメラ (内)").tag("内蔵カメラ (内)")

@@ -79,7 +79,7 @@ public struct OnboardingWizardV3View: View {
                 HStack(spacing: 10) {
                     AppLogoView(size: 28, cornerRadius: 6)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Toho-Studio v3.0.0 初回セットアップ").font(.headline).foregroundColor(.black)
+                        Text("Toho-Studio \(V3StudioCoordinator.displayVersion) 初回セットアップ").font(.headline).foregroundColor(.black)
                         Text("ステップ \(phase.rawValue + 1) / \(V3OnboardingPhase.allCases.count)").font(.caption).foregroundColor(.black.opacity(0.65))
                     }
                     Spacer()
@@ -290,7 +290,7 @@ public struct OnboardingWizardV3View: View {
         case .featureTour:
             let item = tourSlides[tourIndex]
             VStack(spacing: 18) {
-                Text("TohoStudio v3.0.0 の機能をご紹介します… (\(tourIndex + 1) / \(tourSlides.count))").font(.headline).foregroundColor(.secondary)
+                Text("TohoStudio \(V3StudioCoordinator.displayVersion) の機能をご紹介します… (\(tourIndex + 1) / \(tourSlides.count))").font(.headline).foregroundColor(.secondary)
                 Image(systemName: item.icon).font(.system(size: 62)).foregroundColor(.accentColor)
                 Text(item.title).font(.largeTitle.bold())
                 Text(item.subtitle).font(.title3).foregroundColor(.blue)
@@ -309,7 +309,7 @@ public struct OnboardingWizardV3View: View {
                             coordinator.returnToAppTop()
                         }.buttonStyle(.bordered)
                         Button("取扱説明書を開く") {
-                            coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.0 取扱説明書")
+                            coordinator.openDocument(relativePath: nil, title: "Toho-Studio \(V3StudioCoordinator.displayVersion) 取扱説明書")
                         }.buttonStyle(.link)
                     }
                 }

@@ -289,7 +289,7 @@ public struct V3SoftwareHomeShell<ButtonsContent: View>: View {
 
     public var body: some View {
         HStack(spacing: 0) {
-            V3KeynoteAdSideColumn(headerText: "TohoStudio v3.0.0", adType: adType)
+            V3KeynoteAdSideColumn(headerText: "TohoStudio \(V3StudioCoordinator.displayVersion)", adType: adType)
 
             VStack(spacing: 18) {
                 Text(headingText)
@@ -343,7 +343,7 @@ public struct V3AdFrameBanner: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Spacer()
-                Text("Toho-Studio v3.0.0")
+                Text("Toho-Studio \(V3StudioCoordinator.displayVersion)")
                     .font(.caption2)
                     .foregroundColor(.secondary)
             }
@@ -662,6 +662,8 @@ public struct V3QuickToolbarBar: View {
             Text(title)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(.black)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
         .padding(.horizontal, 14)
         .frame(height: 40)
@@ -714,7 +716,7 @@ public struct V3DirectoryFilePickerView: View {
 
     public var body: some View {
         HStack(spacing: 0) {
-            V3KeynoteAdSideColumn(headerText: "TohoStudio v3.0.0", adType: .processing)
+            V3KeynoteAdSideColumn(headerText: "TohoStudio \(V3StudioCoordinator.displayVersion)", adType: .processing)
 
             VStack(spacing: 12) {
                 Text("開くファイルを選択…")
@@ -725,8 +727,8 @@ public struct V3DirectoryFilePickerView: View {
                 // White pill search bar matching Keynote Slide 6/7
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
-                        .foregroundColor(.gray)
-                    TextField("ファイルを検索", text: $searchQuery)
+                        .foregroundColor(Color(white: 0.35))
+                    TextField("", text: $searchQuery, prompt: Text("ファイルを検索").foregroundColor(Color(white: 0.4)))
                         .textFieldStyle(.plain)
                         .foregroundColor(.black)
                     Spacer()
@@ -746,6 +748,7 @@ public struct V3DirectoryFilePickerView: View {
                 .padding(.vertical, 7)
                 .background(Color(white: 0.92))
                 .cornerRadius(14)
+                .colorScheme(.light)
 
                 // File list panel
                 Group {
@@ -1027,10 +1030,21 @@ public struct V3LinuxAuthModalView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("ログインを実行する")
                             .font(.title3.bold())
-                        TextField("UserIDを入力", text: $userIDInput)
-                            .textFieldStyle(.roundedBorder)
-                        SecureField("Passwordを入力", text: $passwordInput)
-                            .textFieldStyle(.roundedBorder)
+                            .foregroundColor(.black)
+                        TextField("", text: $userIDInput, prompt: Text("UserIDを入力").foregroundColor(Color(white: 0.42)))
+                            .textFieldStyle(.plain)
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(Color.white)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.black.opacity(0.28), lineWidth: 1))
+                        SecureField("", text: $passwordInput, prompt: Text("Passwordを入力").foregroundColor(Color(white: 0.42)))
+                            .textFieldStyle(.plain)
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(Color.white)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.black.opacity(0.28), lineWidth: 1))
 
                         if let err = linuxAuth.lastError {
                             Text(err)
@@ -1076,7 +1090,14 @@ public struct V3LinuxAuthModalView: View {
             }
         }
         .padding(24)
-        .frame(minWidth: 480, minHeight: 320)
+        .frame(minWidth: 500, maxWidth: 620, minHeight: 320)
+        .background(Color.white.opacity(0.96))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black.opacity(0.18), lineWidth: 1))
+        .cornerRadius(12)
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+        .foregroundColor(.black)
+        .colorScheme(.light)
+        .padding(20)
         .onAppear {
             if userIDInput.isEmpty {
                 userIDInput = linuxAuth.accountRecord.userID

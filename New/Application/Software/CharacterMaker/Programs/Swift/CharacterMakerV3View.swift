@@ -77,7 +77,7 @@ public struct CharacterMakerV3View: View {
     // MARK: - Slide 4: キャラクターメーカーホーム画面
 
     private var characterHomeScreen: some View {
-        V3SoftwareHomeShell(rightHeaderTitle: "キャラメーカーホーム画面", adType: .processing) {
+        V3SoftwareHomeShell(rightHeaderTitle: "キャラクターメーカーホーム画面", adType: .processing) {
             V3KeynoteButton("素材スタジオから読み込み", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
                 screen = .pickAsset
             }
@@ -105,7 +105,7 @@ public struct CharacterMakerV3View: View {
     private var characterEditorScreen: some View {
         VStack(spacing: 0) {
             V3QuickToolbarBar(
-                title: "TohoStudio キャラクターメーカー v3.0.0",
+                title: "TohoStudio キャラクターメーカー \(V3StudioCoordinator.displayVersion)",
                 addActionLabel: "画像の追加",
                 onHome: { screen = .home },
                 onSearch: { coordinator.showToast("パーツ・立ち絵検索を開きました") },
@@ -157,13 +157,15 @@ public struct CharacterMakerV3View: View {
 
             Divider()
 
-            // Keynote CharacterMaker.key 準拠: テンプレート1は3カラム(左:素材スタジオ / 中央:画像プレビュー / 右:詳細情報)、
-            // テンプレート2〜7は2カラム(左:テンプレート内容 / 右:画像プレビュー)として既存 CharacterMakerView と統合
+            // Keynote CharacterMaker.key Slide 7 準拠:
+            // テンプレート1は 左:画像プレビュー / 右上:素材スタジオ / 右下:詳細情報、
+            // テンプレート2〜7は 左:テンプレート内容 / 右:画像プレビュー として既存 CharacterMakerView と統合
             CharacterMakerView(
                 embeddedLeftPanel: characterLeftTemplatePanel,
                 embeddedRightPanel: characterRightTemplatePanel,
                 useEmbeddedTemplateLayout: true,
-                showLetterboxBars: aspectRatio == .landscape && horizontalPreviewRatio.contains("16:9")
+                showLetterboxBars: aspectRatio == .landscape && horizontalPreviewRatio.contains("16:9"),
+                useSlide7RightStackLayout: activeTemplate == .template1AssetsDetail
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

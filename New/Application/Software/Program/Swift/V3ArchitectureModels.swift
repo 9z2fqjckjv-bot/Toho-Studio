@@ -352,10 +352,17 @@ public struct V3ShortcutBinding: Identifiable, Codable, Equatable {
 public final class V3StudioCoordinator: ObservableObject {
     public static let shared = V3StudioCoordinator()
 
-    public static let appVersion = "3.0.0"
-    public static let versionString = "3.0.0"
-    public static let brandingFooter = "v3.0.0 Powerd By zuyasi & Nanndemoya"
-    public static let brandFooter = "v3.0.0 Powerd By zuyasi & Nanndemoya"
+    public static var appVersion: String {
+        if let shortVer = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+           !shortVer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return shortVer
+        }
+        return "3.0.3"
+    }
+    public static var versionString: String { appVersion }
+    public static var displayVersion: String { "v\(appVersion)" }
+    public static var brandingFooter: String { "\(displayVersion) Powered By zuyasi & Nanndemoya" }
+    public static var brandFooter: String { brandingFooter }
 
     // Navigation
     @Published public var isShowingOnboarding: Bool = false
@@ -470,7 +477,7 @@ public final class V3StudioCoordinator: ObservableObject {
                 action: "OpenModule(\(destination.rawValue))",
                 outcome: "OK"
             )
-            AppState.shared.addHistory("起動: \(destination.rawValue) (v3.0.0)")
+            AppState.shared.addHistory("起動: \(destination.rawValue) (\(V3StudioCoordinator.displayVersion))")
         }
     }
 

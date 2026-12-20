@@ -14,7 +14,7 @@ public struct CharacterMakerView: View {
     @State private var isAIGeneratingPart: Bool = false
 
     @State private var showHomeScreen: Bool = false
-    @State private var canvasViewMode: CanvasViewMode = .studio
+    @State private var canvasViewMode: CanvasViewMode = .composite
     @State private var isHeaderBarsPinned: Bool = false
     @State private var isHoveringTop: Bool = false
     @State private var mouseMonitor: Any? = nil
@@ -47,17 +47,20 @@ public struct CharacterMakerView: View {
     private let embeddedRightPanel: AnyView?
     private let useEmbeddedTemplateLayout: Bool
     private let showLetterboxBars: Bool
+    private let useSlide7RightStackLayout: Bool
 
     public init(
         embeddedLeftPanel: AnyView? = nil,
         embeddedRightPanel: AnyView? = nil,
         useEmbeddedTemplateLayout: Bool = false,
-        showLetterboxBars: Bool = false
+        showLetterboxBars: Bool = false,
+        useSlide7RightStackLayout: Bool = false
     ) {
         self.embeddedLeftPanel = embeddedLeftPanel
         self.embeddedRightPanel = embeddedRightPanel
         self.useEmbeddedTemplateLayout = useEmbeddedTemplateLayout
         self.showLetterboxBars = showLetterboxBars
+        self.useSlide7RightStackLayout = useSlide7RightStackLayout
     }
 
     public enum CanvasViewMode: String, CaseIterable {
@@ -128,7 +131,41 @@ public struct CharacterMakerView: View {
         ZStack(alignment: .top) {
             // メインエディタ領域 (Keynote CharacterMaker.key テンプレート統合レイアウト)
             VStack(spacing: 0) {
-                if useEmbeddedTemplateLayout {
+                if useEmbeddedTemplateLayout && useSlide7RightStackLayout {
+                    // Keynote CharacterMaker.key Slide 7: 左=画像プレビュー / 右上=素材スタジオ / 右下=詳細情報
+                    HSplitView {
+                        VStack(spacing: 0) {
+                            if showLetterboxBars {
+                                Rectangle().fill(Color.black).frame(height: 16)
+                            }
+                            integratedWorkspaceArea
+                                .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
+                            if showLetterboxBars {
+                                Rectangle().fill(Color.black).frame(height: 16)
+                            }
+                        }
+
+                        VSplitView {
+                            if let topRight = embeddedLeftPanel {
+                                topRight
+                                    .frame(minHeight: 180, maxHeight: .infinity)
+                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
+                            }
+                            if let bottomRight = embeddedRightPanel {
+                                VStack(spacing: 0) {
+                                    bottomRight
+                                    if showNativeInspector || appState.layoutMode == "インスペクター重視" {
+                                        Divider()
+                                        inspectorSidebar
+                                    }
+                                }
+                                .frame(minHeight: 160, maxHeight: .infinity)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                            }
+                        }
+                        .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
+                    }
+                } else if useEmbeddedTemplateLayout {
                     HSplitView {
                         if let leftPanel = embeddedLeftPanel {
                             leftPanel

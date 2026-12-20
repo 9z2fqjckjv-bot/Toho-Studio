@@ -90,6 +90,7 @@ public struct SoundMakerView: View {
     @State private var embeddedLeftMode: String = "template" // "template" | "inspector"
 
     private let embeddedLeftPanel: AnyView?
+    private let embeddedRightPanel: AnyView?
     private let embeddedBottomBar: AnyView?
     private let useEmbeddedTemplateLayout: Bool
 
@@ -148,10 +149,12 @@ public struct SoundMakerView: View {
 
     public init(
         embeddedLeftPanel: AnyView? = nil,
+        embeddedRightPanel: AnyView? = nil,
         embeddedBottomBar: AnyView? = nil,
         useEmbeddedTemplateLayout: Bool = false
     ) {
         self.embeddedLeftPanel = embeddedLeftPanel
+        self.embeddedRightPanel = embeddedRightPanel
         self.embeddedBottomBar = embeddedBottomBar
         self.useEmbeddedTemplateLayout = useEmbeddedTemplateLayout
     }
@@ -222,7 +225,7 @@ public struct SoundMakerView: View {
 
             Divider().background(DAWTheme.trackBorder)
 
-            // Main Editor: Keynote SoundMaker.key 準拠（左: テンプレート/インスペクタ統合 + 右: タイムライン + 下: 全機能一覧）
+            // Main Editor: Keynote SoundMaker.key Slides 33-42 準拠（左: テンプレート/インスペクタ統合 + 中央: タイムライン + 右: 全機能一覧）
             if useEmbeddedTemplateLayout {
                 HSplitView {
                     if let leftPanel = embeddedLeftPanel {
@@ -231,6 +234,7 @@ public struct SoundMakerView: View {
                                 Text("テンプレート").tag("template")
                                 Text("DAWインスペクタ").tag("inspector")
                             }
+                            .labelsHidden()
                             .pickerStyle(.segmented)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)
@@ -247,18 +251,25 @@ public struct SoundMakerView: View {
                                     .background(DAWTheme.windowBackground)
                             }
                         }
-                        .frame(minWidth: 280, idealWidth: 340, maxWidth: 460)
+                        .frame(minWidth: 240, idealWidth: 280, maxWidth: 380)
                         .background(DAWTheme.windowBackground)
                     } else if showInspector {
                         dawInspectorAndMixerView
-                            .frame(minWidth: 280, idealWidth: inspectorWidthForLayout, maxWidth: 450)
+                            .frame(minWidth: 260, idealWidth: inspectorWidthForLayout, maxWidth: 420)
                             .background(DAWTheme.windowBackground)
                     }
 
-                    // Right: Timeline Tracks with Waveforms
+                    // Center: Timeline Tracks with Waveforms
                     dawTimelineAreaView
-                        .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
                         .background(DAWTheme.timelineBackground)
+
+                    // Right: Keynote Slide 33-42 全機能一覧ペイン（基本機能＋アプリ拡張＋ストア追加機能）
+                    if let rightPanel = embeddedRightPanel {
+                        rightPanel
+                            .frame(minWidth: 210, idealWidth: 245, maxWidth: 320)
+                            .background(DAWTheme.windowBackground)
+                    }
                 }
 
                 if let bottomBar = embeddedBottomBar {
@@ -357,9 +368,9 @@ public struct SoundMakerView: View {
 
     // MARK: - Top Control Bar (画像指示に基づきLCD表示を削除)
     private var dawControlBar: some View {
-        HStack(spacing: 12) {
-            // Inspector Toggle & Title
-            HStack(spacing: 10) {
+        HStack(spacing: 8) {
+            // Inspector Toggle & Title (V3組み込み時は冗長タイトル・ホームボタンを省略して1408px幅での見切れを解消)
+            HStack(spacing: 8) {
                 Button(action: { withAnimation(.easeInOut(duration: 0.2)) { showInspector.toggle() } }) {
                     Image(systemName: "sidebar.left")
                         .font(.system(size: 14))
@@ -368,27 +379,29 @@ public struct SoundMakerView: View {
                 .buttonStyle(.plain)
                 .help("インスペクターの表示/非表示")
 
-                Label("サウンドメーカー", systemImage: "waveform")
-                    .font(.headline)
-                    .foregroundColor(.white)
+                if !useEmbeddedTemplateLayout {
+                    Label("サウンドメーカー", systemImage: "waveform")
+                        .font(.headline)
+                        .foregroundColor(.white)
 
-                Text("DAW Studio")
-                    .font(.caption2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.blue.opacity(0.2))
-                    .foregroundColor(.cyan)
-                    .cornerRadius(4)
+                    Text("DAW Studio")
+                        .font(.caption2)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.blue.opacity(0.2))
+                        .foregroundColor(.cyan)
+                        .cornerRadius(4)
 
-                Button(action: { showHomeScreen = true }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "house.fill")
-                        Text("ホーム画面 (広告枠あり)")
+                    Button(action: { showHomeScreen = true }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "house.fill")
+                            Text("ホーム画面 (広告枠あり)")
+                        }
+                        .font(.caption2)
                     }
-                    .font(.caption2)
+                    .buttonStyle(.bordered)
+                    .help("仕様書スライド215のホーム画面（Google広告枠あり）を表示します")
                 }
-                .buttonStyle(.bordered)
-                .help("仕様書スライド215のホーム画面（Google広告枠あり）を表示します")
             }
             .fixedSize()
 

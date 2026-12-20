@@ -52,13 +52,15 @@ public struct PaidInfoV3View: View {
                         coordinator.openBrowzer(url: "https://www.nanndemoya.net/cloud/tohostudio")
                     }
                     Spacer()
-                    V3KeynoteButton("PaidApp↗️", color: V3KeynoteTheme.primaryBlue, height: 34, font: .caption.bold()) {
+                    V3KeynoteButton("PaidApp↗️", color: V3KeynoteTheme.primaryBlue, textColor: .black, height: 34, font: .caption.bold()) {
                         coordinator.open(.paidApp)
                     }
+                    .padding(.bottom, 16)
                 }
                 .padding(8)
                 .frame(width: 140)
                 .background(V3KeynoteTheme.sidebarBg)
+                .colorScheme(.light)
 
                 Rectangle().fill(Color.black.opacity(0.12)).frame(width: 1)
 
@@ -84,15 +86,22 @@ public struct PaidInfoV3View: View {
                     }
                     Spacer()
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("残高").font(.caption2).foregroundColor(.secondary)
+                        Text("残高").font(.caption2.bold()).foregroundColor(Color(white: 0.3))
                         Text("¥\(entitlements.basePackBalanceJPY.formatted())")
                             .font(.caption.bold())
-                            .foregroundColor(.green)
+                            .foregroundColor(Color(red: 0.0, green: 0.45, blue: 0.12))
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+                    .background(Color.white)
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.black.opacity(0.15), lineWidth: 1))
+                    .cornerRadius(6)
+                    .padding(.bottom, 16)
                 }
                 .padding(8)
                 .frame(width: 130)
                 .background(V3KeynoteTheme.sidebarBg)
+                .colorScheme(.light)
 
                 // Right Main Area on SkyBlue Background (Slide 5)
                 ScrollView {
@@ -109,6 +118,7 @@ public struct PaidInfoV3View: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(V3KeynoteTheme.skyBlue)
                 .foregroundColor(.black)
+                .colorScheme(.light)
             }
         }
         .onAppear {
@@ -140,7 +150,7 @@ public struct PaidInfoV3View: View {
 
                 if filtered.isEmpty {
                     HStack(spacing: 0) {
-                        Text("[\(billingSubTab == "ストア" ? "Store" : "Official")-Date]").font(.callout.bold()).frame(maxWidth: .infinity).padding(14)
+                        Text("—").font(.callout.bold()).frame(maxWidth: .infinity).padding(14)
                         Rectangle().fill(Color.black).frame(width: 1)
                         Text("\(billingSubTab)の購入履歴はまだありません").font(.callout).frame(maxWidth: .infinity).padding(14)
                         Rectangle().fill(Color.black).frame(width: 1)

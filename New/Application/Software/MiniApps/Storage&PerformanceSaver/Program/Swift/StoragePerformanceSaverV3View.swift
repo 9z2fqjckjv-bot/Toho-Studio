@@ -130,6 +130,7 @@ public struct StoragePerformanceSaverV3View: View {
                         .padding(24)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                    .colorScheme(.light)
 
                 case .performance:
                     let unlockedAdvancedFPS = entitlements.canUsePerformanceAutoOrCustomFrameRate()
@@ -196,6 +197,7 @@ public struct StoragePerformanceSaverV3View: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                    .colorScheme(.light)
                 }
             }
         }

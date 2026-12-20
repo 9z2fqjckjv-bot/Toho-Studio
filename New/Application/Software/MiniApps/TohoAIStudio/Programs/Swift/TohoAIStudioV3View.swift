@@ -36,7 +36,7 @@ public struct TohoAIStudioV3View: View {
     @ObservedObject private var optionalAds = OptionalAdEngine.shared
     @ObservedObject private var authBridge = NanndemoyaWebKitBridge.shared
 
-    @State private var screen: TohoAIV3Screen = .home
+    @State private var screen: TohoAIV3Screen = UserDefaults.standard.bool(forKey: "TohoStudio_V3_AISetupDone") ? .home : .setupWelcome
     @State private var hasFinishedAISetup: Bool = UserDefaults.standard.bool(forKey: "TohoStudio_V3_AISetupDone")
 
     // 5 Recommended Settings (Helps/Guide/TohoAIStudio/推奨設定について.md)
@@ -85,45 +85,72 @@ public struct TohoAIStudioV3View: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            V3MiniAppTopBar(virtualPath: "TohoAIStudio/\(screen == .home ? "top" : "setup").html")
+            V3MiniAppTopBar(virtualPath: "TohoAIStudio/\(screen == .home ? "top" : (screen == .settings ? "settings" : (screen == .options ? "options" : "setup"))).html")
 
-            // Compact Quota & Nav Strip
-            HStack(spacing: 10) {
-                Button(action: { screen = .settings }) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "sparkles").foregroundColor(V3KeynoteTheme.primaryBlue)
-                        Text("\(linuxService.userQuota.plan_name) | 残プロンプト: \(linuxService.userQuota.remaining_prompts) (広告枠: \(linuxService.userQuota.breakdown.ad_bonus_remaining))")
+            // Compact Header Strip (ホーム画面は歯車アイコンで設定へ遷移、サブ画面では戻る・切替を表示)
+            if screen != .setupWelcome && screen != .setupNanndemoyaAuth && screen != .setupPlanConfirm && screen != .setupRecommendedSettings {
+                HStack(spacing: 10) {
+                    if screen != .home {
+                        V3KeynoteButton("◀️ ホーム", color: V3KeynoteTheme.paleBlue, width: 96, height: 28, font: .caption.bold()) {
+                            screen = .home
+                        }
+                    }
+
+                    Button(action: { screen = .settings }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "sparkles").foregroundColor(V3KeynoteTheme.primaryBlue)
+                            Text("\(linuxService.userQuota.plan_name) | 残プロンプト: \(linuxService.userQuota.remaining_prompts) (広告枠: \(linuxService.userQuota.breakdown.ad_bonus_remaining))")
+                                .font(.caption.bold())
+                                .foregroundColor(.black)
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Color.white.opacity(0.9))
+                        .cornerRadius(6)
+                    }.buttonStyle(.plain)
+
+                    Spacer()
+
+                    Button(action: { screen = .options }) {
+                        Label("オプション", systemImage: "slider.horizontal.3")
                             .font(.caption.bold())
                             .foregroundColor(.black)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(screen == .options ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.paleBlue)
+                            .cornerRadius(6)
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Color.white.opacity(0.75))
-                    .cornerRadius(6)
-                }.buttonStyle(.plain)
+                    .buttonStyle(.plain)
 
-                Spacer()
-                V3KeynoteButton("ホーム", color: screen == .home ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.paleBlue, width: 90, height: 28, font: .caption.bold()) { screen = .home }
-                V3KeynoteButton("オプション", color: screen == .options ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.paleBlue, width: 90, height: 28, font: .caption.bold()) { screen = .options }
-                V3KeynoteButton("設定", color: screen == .settings ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.paleBlue, width: 80, height: 28, font: .caption.bold()) { screen = .settings }
+                    Button(action: { screen = .settings }) {
+                        Image(systemName: "gearshape.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(screen == .settings ? .white : .black)
+                            .frame(width: 30, height: 28)
+                            .background(screen == .settings ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.paleBlue)
+                            .cornerRadius(6)
+                    }
+                    .buttonStyle(.plain)
+                    .help("TohoAIStudio 設定を開く")
+                }
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(V3KeynoteTheme.sidebarBg)
+                .colorScheme(.light)
+
+                Divider()
             }
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(V3KeynoteTheme.sidebarBg)
-
-            Divider()
 
             ZStack {
                 V3KeynoteTheme.skyBlue.ignoresSafeArea()
                 switch screen {
                 case .setupWelcome: setupWelcomeView
-                case .setupNanndemoyaAuth: setupNanndemoyaAuthView
-                case .setupPlanConfirm: setupPlanConfirmView
-                case .setupRecommendedSettings: setupRecommendedSettingsView
-                case .home: aiHomeView
+                case .setupNanndemoyaAuth: setupNanndemoyaAuthView.colorScheme(.light)
+                case .setupPlanConfirm: setupPlanConfirmView.colorScheme(.light)
+                case .setupRecommendedSettings: setupRecommendedSettingsView.colorScheme(.light)
+                case .home: aiHomeView.colorScheme(.light)
                 case .aiChat: AIChatProgramView()
                 case .aiEditPicker: aiEditWorkspaceView
                 case .aiMediaGen: aiMediaGenWorkspaceView
-                case .options: aiOptionsView
-                case .settings: aiSettingsView
+                case .options: aiOptionsView.colorScheme(.light)
+                case .settings: aiSettingsView.colorScheme(.light)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -265,11 +292,17 @@ public struct TohoAIStudioV3View: View {
             .frame(maxWidth: 740)
 
             HStack(spacing: 12) {
-                Button("仮想Linux VM ステータス確認") { coordinator.open(.securityTools) }.buttonStyle(.bordered)
-                Button("初回セットアップを再実行") { screen = .setupWelcome }.buttonStyle(.bordered)
+                V3KeynoteButton("仮想Linux VM ステータス確認", color: Color.white.opacity(0.92), textColor: .black, width: 220, height: 34, font: .caption.bold()) {
+                    coordinator.open(.securityTools)
+                }
+                V3KeynoteButton("初回セットアップを再実行", color: Color.white.opacity(0.92), textColor: .black, width: 200, height: 34, font: .caption.bold()) {
+                    screen = .setupWelcome
+                }
             }
             Spacer()
-            Text("TohoStudio v3.0.0 Powered By zuyasi").font(.caption).foregroundColor(.secondary)
+            Text("TohoStudio \(V3StudioCoordinator.displayVersion) Powered By zuyasi")
+                .font(.caption.bold())
+                .foregroundColor(.black.opacity(0.75))
         }
         .padding(24)
     }
@@ -463,7 +496,7 @@ public struct TohoAIStudioV3View: View {
     private var planSettingsDetailView: some View {
         let isSwitchLocked = anyRecommendedSettingOn || !NanndemoyaCloudService.shared.isAuthenticated
         return VStack(alignment: .leading, spacing: 14) {
-            Picker("プラン選択 (v3.0.0 新定額実費枠)", selection: $selectedPlanSettingId) {
+            Picker("プラン選択 (\(V3StudioCoordinator.displayVersion) 新定額実費枠)", selection: $selectedPlanSettingId) {
                 ForEach(FlatRatePlanInfo.defaultPlans) { plan in
                     Text("\(plan.name) (¥\(plan.price_jpy))").tag(plan.plan_id)
                 }

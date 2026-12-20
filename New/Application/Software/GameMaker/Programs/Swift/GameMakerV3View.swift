@@ -193,16 +193,17 @@ public struct GameMakerV3View: View {
             V3KeynoteButton("トップに戻る", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
                 coordinator.returnToAppTop()
             }
-            Button(action: {
+            V3KeynoteButton(
+                "高度な開発機能：\(advancedDevModeEnabled ? "オン" : "オフ")",
+                color: advancedDevModeEnabled ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.paleBlue,
+                textColor: .black,
+                width: 300,
+                height: 40,
+                font: .subheadline.bold()
+            ) {
                 advancedDevModeEnabled.toggle()
                 coordinator.showToast("高度な開発機能を \(advancedDevModeEnabled ? "オン" : "オフ") に切り替えました")
-            }) {
-                Text("高度な開発機能：\(advancedDevModeEnabled ? "オン" : "オフ")")
-                    .font(.headline)
-                    .foregroundColor(.black)
-                    .padding(.top, 4)
             }
-            .buttonStyle(.plain)
         }
     }
 
@@ -211,7 +212,7 @@ public struct GameMakerV3View: View {
     private var gameEditorScreen: some View {
         VStack(spacing: 0) {
             V3QuickToolbarBar(
-                title: "TohoStudio ゲームメーカー v3.0.0",
+                title: "TohoStudio ゲームメーカー \(V3StudioCoordinator.displayVersion)",
                 addActionLabel: "シーンの新規追加",
                 onHome: { screen = .home },
                 onSearch: { coordinator.showToast("ブロック・オブジェクト検索を開きました") },
@@ -224,49 +225,67 @@ public struct GameMakerV3View: View {
                 onInfo: { appState.activeModal = .fileInfo }
             )
 
-            HStack(spacing: 10) {
-                Picker("画面向き", selection: $isVerticalOrientation) {
-                    Text("横長シーン (4テンプレート)").tag(false)
-                    Text("縦長シーン (4×4タブ組合せ)").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 310)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    HStack(spacing: 6) {
+                        Text("画面向き:")
+                            .font(.caption.bold())
+                            .fixedSize(horizontal: true, vertical: false)
+                        Picker("", selection: $isVerticalOrientation) {
+                            Text("横長シーン (4テンプレート)").tag(false)
+                            Text("縦長シーン (4×4タブ組合せ)").tag(true)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: 320)
+                    }
 
-                Picker("コードモード", selection: $codeModeKind) {
-                    Text("Blockly").tag("Blockly")
-                    Text("Web (HTML/JS/CSS)").tag("Web")
+                    HStack(spacing: 6) {
+                        Text("コードモード:")
+                            .font(.caption.bold())
+                            .fixedSize(horizontal: true, vertical: false)
+                        Picker("", selection: $codeModeKind) {
+                            Text("Blockly").tag("Blockly")
+                            Text("Web (HTML/JS/CSS)").tag("Web")
+                            if advancedDevModeEnabled {
+                                Text("高度コード (Swift/Python)").tag("Advanced")
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: advancedDevModeEnabled ? 360 : 230)
+                    }
+
+                    Divider().frame(height: 18)
+
+                    Button { isPlaytestingFullscreen = true } label: {
+                        Label("全画面プレイテスト", systemImage: "play.fill")
+                            .fixedSize(horizontal: true, vertical: false)
+                    }.buttonStyle(.borderedProminent).controlSize(.small)
+
+                    Button {
+                        isRecordingPlaytest.toggle()
+                        if !isRecordingPlaytest {
+                            coordinator.showToast("プレイテスト収録映像をムービーメーカーへ直接インポートしました")
+                        }
+                    } label: {
+                        Label(isRecordingPlaytest ? "収録停止→動画へ" : "プレイテスト収録", systemImage: "record.circle")
+                            .fixedSize(horizontal: true, vertical: false)
+                    }.buttonStyle(.bordered).controlSize(.small)
+
                     if advancedDevModeEnabled {
-                        Text("高度コード (Swift/Python)").tag("Advanced")
+                        Button("Unity/UE/Godot書き出し") { isShowingExportModal = true }
+                            .buttonStyle(.bordered).controlSize(.small)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: advancedDevModeEnabled ? 340 : 210)
 
-                Spacer()
-
-                Button { isPlaytestingFullscreen = true } label: {
-                    Label("全画面プレイテスト", systemImage: "play.fill")
-                }.buttonStyle(.borderedProminent).controlSize(.small)
-
-                Button {
-                    isRecordingPlaytest.toggle()
-                    if !isRecordingPlaytest {
-                        coordinator.showToast("プレイテスト収録映像をムービーメーカーへ直接インポートしました")
-                    }
-                } label: {
-                    Label(isRecordingPlaytest ? "収録停止→動画へ" : "プレイテスト収録", systemImage: "record.circle")
-                }.buttonStyle(.bordered).controlSize(.small)
-
-                if advancedDevModeEnabled {
-                    Button("Unity/UE/Godot書き出し") { isShowingExportModal = true }
+                    Button("Steam/Epic/Roblox公開") { isShowingPublishModal = true }
                         .buttonStyle(.bordered).controlSize(.small)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
-
-                Button("Steam/Epic/Roblox公開") { isShowingPublishModal = true }
-                    .buttonStyle(.bordered).controlSize(.small)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
             .background(Color(NSColor.windowBackgroundColor))
 
             Divider()
@@ -290,46 +309,25 @@ public struct GameMakerV3View: View {
                     .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
                 }
             } else {
-                // Horizontal Scene: Keynote GameMaker.key Slides 9-11 準拠
-                // [左: テンプレート(下部4タブ)] | [右: 上=実際のゲーム画面 / 下=(左列:オブジェクト情報+一覧+シーン情報 | 右列:シーン一覧)]
+                // Horizontal Scene: Keynote GameMaker.key Slides 6, 9, 11 準拠
+                // [左: 上=実際のゲーム画面 / 下=タブ切替インスペクタ(4種)] | [右: テンプレート(ブロックとプログラム/素材スタジオ/任意広告/取扱説明書)]
                 HSplitView {
-                    workspaceTabPane
-                        .frame(minWidth: 380, idealWidth: 520, maxWidth: .infinity)
-
                     VStack(spacing: 0) {
                         gamePreviewViewport(vertical: false)
-                            .frame(minHeight: 240, maxHeight: 360)
+                            .frame(minHeight: 240, maxHeight: 380)
                         Divider()
-                        HStack(spacing: 0) {
-                            VStack(spacing: 0) {
-                                selectedObjectDetailPane
-                                    .frame(minHeight: 90, maxHeight: 140)
-                                Divider()
-                                objectListPane
-                                    .frame(maxHeight: .infinity)
-                                Divider()
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("選択されているシーン情報").font(.caption.bold())
-                                    if sceneNames.indices.contains(selectedSceneIdx) {
-                                        Text("シーン: \(sceneNames[selectedSceneIdx])").font(.caption)
-                                        Text("オブジェクト数: \(objects.count) / ブロック数: \(assembledBlocks.count)")
-                                            .font(.caption2)
-                                            .foregroundColor(.secondary)
-                                    }
-                                }
-                                .padding(8)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .frame(maxWidth: .infinity)
-
+                        VStack(spacing: 0) {
+                            inspectorTabContent
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
                             Divider()
-
-                            sceneListPane
-                                .frame(minWidth: 150, idealWidth: 180, maxWidth: 230)
+                            keynoteInspectorBottomTabBar
                         }
-                        .frame(minHeight: 240, maxHeight: .infinity)
+                        .frame(minHeight: 220, maxHeight: .infinity)
                     }
-                    .frame(minWidth: 420, idealWidth: 480, maxWidth: 620)
+                    .frame(minWidth: 420, idealWidth: 500, maxWidth: .infinity)
+
+                    workspaceTabPane
+                        .frame(minWidth: 380, idealWidth: 480, maxWidth: .infinity)
                 }
             }
         }
@@ -523,7 +521,7 @@ public struct GameMakerV3View: View {
     private var generatedWebCode: String {
         let jsLines = assembledBlocks.map { "  \($0.jsCode)" }.joined(separator: "\n")
         return """
-        <!-- Toho-Studio GameMaker v3.0.0 Web Export -->
+        <!-- Toho-Studio GameMaker \(V3StudioCoordinator.displayVersion) Web Export -->
         <div id="toho-game-stage"></div>
         <script>
         const vars = { affection: {}, flag: true };
@@ -538,7 +536,7 @@ public struct GameMakerV3View: View {
     private var generatedSwiftPythonCode: String {
         let swiftLines = assembledBlocks.map { "    \($0.swiftCode)" }.joined(separator: "\n")
         return """
-        // Toho-Studio GameMaker v3.0.0 Advanced Code Mode (Swift)
+        // Toho-Studio GameMaker \(V3StudioCoordinator.displayVersion) Advanced Code Mode (Swift)
         func runTohoScene() {
         \(swiftLines)
         }

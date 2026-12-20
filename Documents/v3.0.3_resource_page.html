@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toho-Studio v3.0.3 公式リソースページ</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --surface: #171d27;
+      --surface-alt: #1f2735;
+      --border: #2b3648;
+      --text: #eef2f7;
+      --muted: #9aa7bd;
+      --accent: #f59e0b;
+      --accent-2: #3b82f6;
+      --ok: #22c55e;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --sky: #6c9bf2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at top right, #1b2436 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+    header {
+      background: linear-gradient(135deg, #1d283a 0%, #151b26 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.35);
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .badge.version { background: rgba(34,197,94,0.18); color: #86efac; }
+    .badge.arch { background: rgba(59,130,246,0.18); color: #93c5fd; }
+    .badge.path { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .badge.modular { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+    .badge.ai { background: rgba(6,182,212,0.18); color: #67e8f9; }
+    h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: 0.02em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 15px; }
+    h2 {
+      font-size: 20px;
+      margin: 30px 0 14px;
+      padding-left: 12px;
+      border-left: 4px solid var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: #fff;
+    }
+    .card p, .card li {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 6px 0;
+    }
+    .card ul { padding-left: 18px; margin: 8px 0 0; }
+    .dl-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .dl-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .dl-item .title { font-weight: 700; font-size: 15px; }
+    .dl-item .desc { font-size: 13px; color: var(--muted); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--accent-2);
+    }
+    .btn.secondary { background: #334155; }
+    .btn.orange { background: #d97706; }
+    .btn.green { background: #16a34a; }
+    pre {
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      color: #dbeafe;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(255,255,255,0.07);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+    pre code { background: none; padding: 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { background: var(--surface-alt); color: #fff; }
+    td { color: var(--muted); }
+    footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge version">Version v3.0.3（Keynote UI 置換・統一 ＆ 視認性・レイアウト完全修正・2026-12-20）</span>
+        <span class="badge arch">Universal Binary (Apple Silicon arm64 + Intel x86_64)</span>
+        <span class="badge modular">21モジュール SwiftPM + 10ミニソフト + PaidProgram</span>
+        <span class="badge ai">動的バージョン統一 ＆ コントラスト完全保証</span>
+        <span class="badge path">統一配置先: /Volumes/Data/TohoStudio</span>
+      </div>
+      <h1>Toho-Studio v3.0.3 公式リソースページ</h1>
+      <p class="subtitle">東方Project二次創作 統合クリエイティブスイート（macOS 13+）v3.0.3 — Keynote UI指示書（全24ファイル）置換・統一 ＆ 全画面視認性・レイアウト崩れ解消版 配布リソース一式</p>
+    </header>
+
+    <h2>v3.0.3 の主な修正・改善ポイント（v3.0.2 → v3.0.3）</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. 動的バージョン統一 ＆ 開発メモ・未置換表記の完全除去</h3>
+        <ul>
+          <li><code>Info.plist</code> の <code>CFBundleShortVersionString</code> からバージョンを動的取得する <code>V3StudioCoordinator.displayVersion</code> へ全画面を統一（ハードコード <code>v3.0.0</code> を全廃）。</li>
+          <li>フッターの <code>Powerd By</code> タイポを <code>Powered By</code> に修正し、<code>[Official-Date]</code> / <code>(SecurityTools.key Slide 2)</code> 等の未置換プレースホルダー・開発メモを完全除去。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>2. アプリトップ画面 ＆ 全画面の文字コントラスト保証</h3>
+        <ul>
+          <li><strong>アプリトップ (main.key Slide 103)</strong>: 上段6ソフト並び順を <code>ムービー → キャラ → サウンド → ゲーム → スライド → 素材スタジオ</code> に統一、キャラクターメーカーを赤色シンボルアイコン化、左上非仕様ボタン群をメニューバーへ整理。</li>
+          <li><strong>白文字潰れの根絶</strong>: 白・薄灰・水色背景上のライト配色を <code>.colorScheme(.light)</code>＋濃色テキスト＋明示的検索プレースホルダー色へ統一し、ダークモード環境でも視認不能UIを0件化。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>3. ムービー／キャラ／スライド／ゲーム／サウンド／素材スタジオ修正</h3>
+        <ul>
+          <li><strong>ムービーメーカー</strong>: 縦潰れしていた圧縮拡張バッジ・過剰な3段バーを廃止し、テンプレート1を Slide 9 準拠の4分割（左上プレビュー／左下タイムライン／右上素材スタジオ／右下素材情報）へ変更。</li>
+          <li><strong>キャラクターメーカー</strong>: ホーム画面タイトルを <code>キャラクターメーカーホーム画面</code> に統一、初期表示を内蔵キャンバスへ変更して起動直後のサーバー接続エラー全面表示を解消（テンプレート1を Slide 7 構成へ統一）。</li>
+          <li><strong>ゲームメーカー</strong>: 上部ツールバーの <code>画面向き</code>・<code>コードモード</code> 縦潰れ＆重なりを解消、横長下部ペインを4タブ切替へ整理。</li>
+          <li><strong>サウンドメーカー / スライド / 素材スタジオ</strong>: サウンドは右ペイン「全機能一覧」3カラム構成＆1408px幅見切れ解消、素材スタジオは二重検索バーを1つに統合＆左サイドバー白文字潰れを解消。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>4. 10ミニソフト ＆ PaidProgram（PaidApp / Paid-Info）修正</h3>
+        <ul>
+          <li><strong>PolicyChecker / SecurityTools / Browzer</strong>: 重複 <code>第1項〜第6項</code> ボタン削除、サービス一覧5種とローカル認証/公開DBの分離、アドレスバー＆検索欄の視認性改善と余剰下部ボタン削除。</li>
+          <li><strong>CloudAlignment / TohoAIStudio / Store</strong>: CloudAlignment を Step1〜6→Finish 遷移へ分離、TohoAIStudio 初回セットアップ遷移＆歯車設定整理、Store の <code>最新DB同期 (RAM)</code> コントラスト改善。</li>
+          <li><strong>PaidApp / Paid-Info</strong>: Linux認証フォームを白カード＋濃色テキスト化、<code>接続中 → 読み込み中 → ログイン → 購入</code> フロー実装、<code>[Official-Date]</code> 除去、サイドバー下端の見切れ＆残高コントラスト修正。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>内蔵6ソフト UI 準拠レイアウト一覧（v3.0.3 確定版）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>内蔵ソフト</th>
+          <th>v3.0.3 修正後レイアウト・仕様準拠ポイント</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>ムービーメーカー</strong></td><td>テンプレート1: 左上 動画プレビュー / 左下 マルチトラックタイムライン / 右上 素材スタジオ / 右下 選択中素材情報（Slide 9準拠）。圧縮拡張バッジ・3段バーを解消。</td></tr>
+        <tr><td><strong>キャラクターメーカー</strong></td><td>デフォルトで内蔵キャンバスプレビュー表示（起動時サーバーエラー全面表示を解消）。テンプレート1: 左 画像プレビュー / 右上 素材スタジオ / 右下 詳細情報（Slide 7準拠）。</td></tr>
+        <tr><td><strong>スライド＆シナリオメーカー</strong></td><td>テンプレート1〜11（Slide 15準拠）。上部バーのPicker縦潰れ解消および同期アクションをオプションへ整理。</td></tr>
+        <tr><td><strong>ゲームメーカー</strong></td><td>上部バーの <code>画面向き</code>・<code>コードモード</code> ラベル破損を解消。横長・縦長ともに下部4タブ切替インスペクタ＋テンプレート4種構成へ統一。</td></tr>
+        <tr><td><strong>サウンドメーカー</strong></td><td>左: テンプレート1〜9（DAWインスペクタ切替）｜中央: タイムライン｜右: 全機能一覧（基本機能＋アプリ拡張＋ストア追加機能）。上部DAWバーの右端見切れを解消。</td></tr>
+        <tr><td><strong>素材スタジオ</strong></td><td>検索バーを上部グレーバーの1つへ統合（高コントラスト化）。左サイドバーのボタン視認性修正、背景コントラスト緩和、拡張子フィルター整理。</td></tr>
+      </tbody>
+    </table>
+
+    <h2>配布パッケージ・ダウンロード（GitHub Release v3.0.3）</h2>
+    <div class="dl-list">
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.0.3（Universal Binary）</div>
+          <div class="desc">Apple Silicon (M1/M2/M3/M4) および Intel Mac 両対応の標準版（macOS 13+）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.3/v3.0.3.dmg">v3.0.3.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.3/v3.0.3.zip">v3.0.3.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.0.3（Intel Mac 専用 x86_64）</div>
+          <div class="desc">Intel Mac（x86_64）向け軽量スタンドアロン版（Ad-hoc 署名検証済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn orange" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.3/v3.0.3-intel.dmg">v3.0.3-intel.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.3/v3.0.3-intel.zip">v3.0.3-intel.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">最新ソースコード ＆ リソース一式（GitHub）</div>
+          <div class="desc">21 モジュール SwiftPM ソース、Python/Shell ツールチェーン、ドキュメント、統一インストーラー一式</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn green" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.0.3">GitHub Release v3.0.3</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio">リポジトリを見る</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>macOS かんたん導入コマンド（ユーザーデータ保護対応）</h2>
+    <p style="color: var(--muted); font-size: 14px;">以下のコマンドを macOS のターミナルで実行すると、最新の v3.0.3 ソースを取得・ビルド後、既存のユーザープロジェクト・生成データ・認証情報を保護したまま <code>/Volumes/Data/TohoStudio</code>（または指定フォルダ）へ配置します。</p>
+    <pre><code>rm -rf ~/Toho-Studio-v3.0.3 \
+  &amp;&amp; git clone --depth 1 -b main https://github.com/9z2fqjckjv-bot/Toho-Studio.git ~/Toho-Studio-v3.0.3 \
+  &amp;&amp; cd ~/Toho-Studio-v3.0.3 \
+  &amp;&amp; ./scripts/build_and_install_v3.0.3.sh --skip-packages</code></pre>
+
+    <h2>v3.0.3 統一ディレクトリ構成（標準: /Volumes/Data/TohoStudio）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>パス</th>
+          <th>格納内容</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>New/Application/Toho-Studio.app</code></td><td>v3.0.3 macOS ネイティブアプリ本体（Universal Binary: arm64 + x86_64）</td></tr>
+        <tr><td><code>New/Application/Toho-Studio-Intel.app</code></td><td>v3.0.3 Intel Mac 専用アプリ本体（x86_64）</td></tr>
+        <tr><td><code>New/Application/Software/</code></td><td>v3.0.3 モジュラー SwiftPM パッケージ（21 ターゲット・Keynote UI 置換・統一＆視認性修正版）</td></tr>
+        <tr><td><code>New/Application/Documents/</code></td><td>v3.0.3 取扱説明書・ヘルプ・Q&amp;A・リリースノート（<code>Notes.md</code>）</td></tr>
+        <tr><td><code>DMG&amp;ZIP/</code></td><td>配布パッケージ（<code>v3.0.3.dmg</code> / <code>.zip</code> / <code>-intel.dmg</code> / <code>-intel.zip</code>）</td></tr>
+        <tr><td><code>Documents/v3.0.3_resource_page.html</code></td><td>Toho-Studio v3.0.3 公式リソースページ</td></tr>
+        <tr><td><code>scripts/build_and_install_v3.0.3.sh</code> / <code>install_v3.0.3.command</code></td><td>v3.0.3 ビルド・パッケージング・統一インストーラー</td></tr>
+      </tbody>
+    </table>
+
+    <footer>
+      Toho-Studio v3.0.3 — Powered By zuyasi &amp; Nanndemoya ｜ 東方Project 二次創作ガイドライン準拠
+    </footer>
+  </div>
+</body>
+</html>

@@ -88,17 +88,19 @@ public struct BrowzerV3View: View {
                 .help("アプリトップに戻る")
 
                 HStack {
-                    TextField("browzer://New", text: $addressBarText)
+                    TextField("", text: $addressBarText, prompt: Text("browzer://New").foregroundColor(Color(white: 0.4)))
                         .textFieldStyle(.plain)
-                        .foregroundColor(.white)
+                        .foregroundColor(.black)
                         .multilineTextAlignment(.center)
                         .font(.system(size: 13, weight: .semibold))
                         .onSubmit { navigateTo(addressBarText) }
                 }
                 .padding(.horizontal, 14)
                 .frame(height: 28)
-                .background(Color(white: 0.78))
+                .background(Color.white.opacity(0.92))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.black.opacity(0.18), lineWidth: 1))
                 .cornerRadius(6)
+                .colorScheme(.light)
 
                 Button { navigateTo("browzer://settings/ProFiles") } label: {
                     Image(systemName: "gearshape.fill")
@@ -168,12 +170,13 @@ public struct BrowzerV3View: View {
 
                     // Keynote Slide 6 Gray Search Box + Blue Magnifying Glass
                     HStack(spacing: 12) {
-                        TextField("ここに検索したい語句を入力します。", text: $searchInput)
+                        TextField("", text: $searchInput, prompt: Text("ここに検索したい語句を入力します。").foregroundColor(Color(white: 0.35)))
                             .textFieldStyle(.plain)
                             .foregroundColor(.black)
                             .padding(.horizontal, 14)
                             .frame(width: 480, height: 42)
-                            .background(Color(white: 0.84))
+                            .background(Color.white.opacity(0.92))
+                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.black.opacity(0.2), lineWidth: 1))
                             .onSubmit { performSearch() }
 
                         Button(action: performSearch) {
@@ -183,6 +186,7 @@ public struct BrowzerV3View: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    .colorScheme(.light)
 
                     GroupBox("よく利用するWebページ") {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 180))], spacing: 10) {
@@ -205,15 +209,11 @@ public struct BrowzerV3View: View {
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
                 }.frame(maxWidth: 740)
-
-                HStack(spacing: 12) {
-                    Button("設定画面を開く") { navigateTo("browzer://settings/ProFiles") }.buttonStyle(.bordered)
-                    Button("アプリトップに戻る") { coordinator.returnToAppTop() }.buttonStyle(.bordered)
-                }
             }
             .padding(24)
             }
         }
+        .colorScheme(.light)
     }
 
     // MARK: - browzer://home (Slide 8 — includes ↓ここに注目↓ PR/Ad Slot)

@@ -8,6 +8,8 @@ import PaidAppExtensionModule
 // Paid/{Ads, Cloud, Add_supported_extensions, AI, App_Extension, Super_Bundle}.key 完全準拠
 
 public enum PaidAppFlowStep: Equatable {
+    case connecting
+    case loading
     case linuxAuthGate
     case actionMenu
     case purchaseForm
@@ -27,7 +29,7 @@ public struct PaidAppV3View: View {
     @ObservedObject private var linuxAuth = LinuxAuthService.shared
 
     @State private var selectedCategory: V3PaidCategory = .adsFree
-    @State private var step: PaidAppFlowStep = .linuxAuthGate
+    @State private var step: PaidAppFlowStep = .connecting
     @State private var isAuthenticatedForPaidSession: Bool = false
 
     // Category Purchase Form Selections
@@ -94,14 +96,23 @@ public struct PaidAppV3View: View {
 
                         Spacer()
 
-                        Text("残高: ¥\(entitlements.basePackBalanceJPY.formatted())")
-                            .font(.caption.bold())
-                            .foregroundColor(.green)
-                            .padding(.bottom, 6)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("残高").font(.caption2.bold()).foregroundColor(Color(white: 0.3))
+                            Text("¥\(entitlements.basePackBalanceJPY.formatted())")
+                                .font(.caption.bold())
+                                .foregroundColor(Color(red: 0.0, green: 0.45, blue: 0.12))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(8)
+                        .background(Color.white)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.black.opacity(0.15), lineWidth: 1))
+                        .cornerRadius(6)
+                        .padding(.bottom, 16)
                     }
                     .padding(10)
                     .frame(width: 215)
                     .background(V3KeynoteTheme.sidebarBg)
+                    .colorScheme(.light)
 
                     // Right Step View on SkyBlue Background
                     VStack {
@@ -109,6 +120,7 @@ public struct PaidAppV3View: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(V3KeynoteTheme.skyBlue)
+                    .colorScheme(.light)
                 }
             }
 
@@ -131,11 +143,21 @@ public struct PaidAppV3View: View {
         }
         .onAppear {
             selectedCategory = coordinator.paidAppInitialCategory
-            if linuxAuth.isAuthenticatedSession {
-                isAuthenticatedForPaidSession = true
-                step = .actionMenu
-            } else {
-                step = .linuxAuthGate
+            step = .connecting
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                if step == .connecting {
+                    step = .loading
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        if step == .loading {
+                            if linuxAuth.isAuthenticatedSession {
+                                isAuthenticatedForPaidSession = true
+                                step = .actionMenu
+                            } else {
+                                step = .linuxAuthGate
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -143,6 +165,31 @@ public struct PaidAppV3View: View {
     @ViewBuilder
     private var stepContentView: some View {
         switch step {
+        case .connecting:
+            VStack(spacing: 14) {
+                ProgressView().scaleEffect(1.2)
+                Text("PaidApp サーバーへ接続中…")
+                    .font(.title3.bold())
+                    .foregroundColor(.black)
+                Text("対象カテゴリ: \(selectedCategory.rawValue)")
+                    .font(.caption)
+                    .foregroundColor(.black.opacity(0.7))
+            }
+            .padding(28)
+            .background(Color.white.opacity(0.92))
+            .cornerRadius(12)
+
+        case .loading:
+            VStack(spacing: 14) {
+                ProgressView().scaleEffect(1.2)
+                Text("プラン・購入情報を読み込み中…")
+                    .font(.title3.bold())
+                    .foregroundColor(.black)
+            }
+            .padding(28)
+            .background(Color.white.opacity(0.92))
+            .cornerRadius(12)
+
         case .linuxAuthGate:
             V3LinuxAuthModalView(
                 purposeTitle: "PaidApp (\(selectedCategory.rawValue)) — 仮想Linuxアカウント認証",
@@ -282,7 +329,7 @@ public struct PaidAppV3View: View {
                     Text("合計金額: ¥\(PaidEntitlementEngine.cloudPriceJPY(product: selectedCloudProduct, unit: selectedCloudUnit, quantity: selectedCloudQty).formatted())")
                         .font(.title3.bold()).foregroundColor(.purple)
                     Button("機能の違いと仕様に関しては、取扱説明書をご参考ください↗️") {
-                        coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.0 取扱説明書")
+                        coordinator.openDocument(relativePath: nil, title: "Toho-Studio \(V3StudioCoordinator.displayVersion) 取扱説明書")
                     }.buttonStyle(.link)
 
                 case .addSupportedExtensions:
