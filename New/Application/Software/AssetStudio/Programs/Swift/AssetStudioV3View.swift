@@ -595,8 +595,9 @@ public struct AssetStudioV3View: View {
                 Button("キャンセル") { isShowingTextEditor = false }.buttonStyle(.bordered)
                 Spacer()
                 Button("素材スタジオに保存") {
-                    let target = (paths.assetStudioAssetDir as NSString).appendingPathComponent(editingFileName)
-                    try? FileManager.default.createDirectory(atPath: paths.assetStudioAssetDir, withIntermediateDirectories: true)
+                    let assetDir = paths.resolveWritableAssetStudioAssetDir()
+                    let target = (assetDir as NSString).appendingPathComponent(editingFileName)
+                    try? FileManager.default.createDirectory(atPath: assetDir, withIntermediateDirectories: true)
                     try? editingFileContent.write(toFile: target, atomically: true, encoding: .utf8)
                     isShowingTextEditor = false
                     rescanAll()
@@ -637,6 +638,37 @@ public struct AssetStudioV3View: View {
                 .font(.caption)
                 .foregroundColor(.secondary)
 
+            VStack(alignment: .leading, spacing: 6) {
+                Text("現在の保存先フォルダ").font(.caption.bold())
+                HStack {
+                    Text(paths.assetStudioAssetDir)
+                        .font(.caption.monospaced())
+                        .foregroundColor(.secondary)
+                        .lineLimit(2)
+                        .textSelection(.enabled)
+                    Spacer()
+                    Button("保存先を変更...") {
+                        if let picked = TohoStudioPaths.presentFolderOpenPanel(
+                            title: "素材スタジオのデータ保存先ルートを選択",
+                            message: "Toho-Studio のデータ保存先フォルダを選択してください（配下に New/Application/Software/AssetStudio/Asset を作成します）",
+                            initialPath: paths.applicationRoot
+                        ) {
+                            let directSoft = (picked as NSString).appendingPathComponent("Software")
+                            let nextRoot = FileManager.default.fileExists(atPath: directSoft)
+                                ? picked
+                                : (picked as NSString).appendingPathComponent("New/Application")
+                            paths.updateApplicationRoot(nextRoot)
+                            rescanAll()
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+            .padding(10)
+            .background(Color(NSColor.controlBackgroundColor))
+            .cornerRadius(8)
+
             Picker("同名のファイル・フォルダがある場合", selection: $importOptions.conflictPolicy) {
                 ForEach(AssetStudioImportConflictPolicy.allCases) { policy in
                     Text(policy.rawValue).tag(policy)
@@ -659,7 +691,7 @@ public struct AssetStudioV3View: View {
             }
         }
         .padding(20)
-        .frame(minWidth: 460)
+        .frame(minWidth: 500)
     }
 
     private func icon(for tab: AssetStudioV3Tab) -> String {
@@ -824,7 +856,7 @@ public struct AssetStudioV3View: View {
 
     private func performImport(urls: [URL]) {
         guard !urls.isEmpty else { return }
-        let destRoot = paths.assetStudioAssetDir
+        let destRoot = paths.resolveWritableAssetStudioAssetDir()
         let options = importOptions
         isImportingItems = true
 

@@ -1194,7 +1194,7 @@ public final class AppState: ObservableObject {
         panel.message = "素材スタジオへインポートするファイルまたはフォルダを選択してください"
 
         if panel.runModal() == .OK, !panel.urls.isEmpty {
-            let destRoot = TohoStudioV3Paths.shared.assetStudioAssetDir
+            let destRoot = TohoStudioV3Paths.shared.resolveWritableAssetStudioAssetDir()
             let result = AssetStudioFolderImportService.importItems(
                 urls: panel.urls,
                 into: destRoot

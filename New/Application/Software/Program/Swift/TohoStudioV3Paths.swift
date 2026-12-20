@@ -9,6 +9,29 @@ public final class TohoStudioV3Paths: ObservableObject {
     public static let defaultBasePath = "/Volumes/Data/TohoStudio"
     public static let basePathDefaultsKey = "TohoStudioV3_ApplicationRoot"
 
+    /// `/Volumes/Data` が未マウント・書き込み不可な環境でも確実に書き込めるフォールバックルート
+    public static var fallbackApplicationRoot: String {
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.path
+            ?? (NSHomeDirectory() as NSString).appendingPathComponent("Library/Application Support")
+        return ((appSupport as NSString).appendingPathComponent("TohoStudio") as NSString)
+            .appendingPathComponent("New/Application")
+    }
+
+    /// 指定パス（未作成なら存在する最寄りの親ディレクトリ）に書き込み権限があるか判定する
+    public static func isPathWritable(_ path: String, fileManager: FileManager = .default) -> Bool {
+        var current = URL(fileURLWithPath: path).standardizedFileURL.path
+        while true {
+            if fileManager.fileExists(atPath: current) {
+                return fileManager.isWritableFile(atPath: current)
+            }
+            let parent = (current as NSString).deletingLastPathComponent
+            if parent.isEmpty || parent == current {
+                return false
+            }
+            current = parent
+        }
+    }
+
     /// `Application` フォルダのルートパス（例: `/.../New/Application`）
     @Published public var applicationRoot: String
 
@@ -34,17 +57,29 @@ public final class TohoStudioV3Paths: ObservableObject {
         }
         if let saved = UserDefaults.standard.string(forKey: Self.basePathDefaultsKey),
            !saved.isEmpty,
-           fm.fileExists(atPath: saved) {
+           Self.isPathWritable(saved, fileManager: fm) {
             self.applicationRoot = Self.normalize(saved)
             return
         }
+        if let customBase = UserDefaults.standard.string(forKey: TohoStudioPaths.basePathDefaultsKey),
+           !customBase.isEmpty {
+            let normCustom = Self.normalize(customBase)
+            let directSoft = (normCustom as NSString).appendingPathComponent("Software")
+            let candidateRoot = fm.fileExists(atPath: directSoft)
+                ? normCustom
+                : (normCustom as NSString).appendingPathComponent("New/Application")
+            if Self.isPathWritable(candidateRoot, fileManager: fm) {
+                self.applicationRoot = candidateRoot
+                return
+            }
+        }
 
-        // 実行バンドルまたはソースツリーから自動検出
+        // 実行バンドルまたはソースツリーから自動検出（書き込み可能な場合のみ採用）
         var candidate = Bundle.main.bundleURL.deletingLastPathComponent()
         for _ in 0..<8 {
             let soft = candidate.appendingPathComponent("Software").path
             let docs = candidate.appendingPathComponent("Documents").path
-            if fm.fileExists(atPath: soft) && fm.fileExists(atPath: docs) {
+            if fm.fileExists(atPath: soft) && fm.fileExists(atPath: docs) && Self.isPathWritable(soft, fileManager: fm) {
                 self.applicationRoot = candidate.path
                 return
             }
@@ -55,14 +90,19 @@ public final class TohoStudioV3Paths: ObservableObject {
         for _ in 0..<8 {
             let soft = sourceDir.appendingPathComponent("Software").path
             let docs = sourceDir.appendingPathComponent("Documents").path
-            if fm.fileExists(atPath: soft) && fm.fileExists(atPath: docs) {
+            if fm.fileExists(atPath: soft) && fm.fileExists(atPath: docs) && Self.isPathWritable(soft, fileManager: fm) {
                 self.applicationRoot = sourceDir.path
                 return
             }
             sourceDir = sourceDir.deletingLastPathComponent()
         }
 
-        self.applicationRoot = (Self.defaultBasePath as NSString).appendingPathComponent("New/Application")
+        let defaultRoot = (Self.defaultBasePath as NSString).appendingPathComponent("New/Application")
+        if Self.isPathWritable(defaultRoot, fileManager: fm) {
+            self.applicationRoot = defaultRoot
+        } else {
+            self.applicationRoot = Self.fallbackApplicationRoot
+        }
     }
 
     public static func normalize(_ raw: String) -> String {
@@ -76,6 +116,33 @@ public final class TohoStudioV3Paths: ObservableObject {
         applicationRoot = normalized
         UserDefaults.standard.set(normalized, forKey: Self.basePathDefaultsKey)
         ensureStandardDirectoriesExist()
+    }
+
+    /// 素材スタジオの保存先 (`AssetStudio/Asset`) が書き込み可能であることを保証し、
+    /// アクセス権エラーになる場合は自動的に書き込み可能なフォールバック先へ切り替えて返す。
+    public func resolveWritableAssetStudioAssetDir(fileManager: FileManager = .default) -> String {
+        let primary = assetStudioAssetDir
+        do {
+            try fileManager.createDirectory(atPath: primary, withIntermediateDirectories: true)
+            if fileManager.isWritableFile(atPath: primary) {
+                return primary
+            }
+        } catch {
+            // 書き込み権限がないためフォールバックへ移行
+        }
+
+        let fallbackRoot = Self.fallbackApplicationRoot
+        let fallbackAssetDir = (((fallbackRoot as NSString)
+            .appendingPathComponent("Software") as NSString)
+            .appendingPathComponent("AssetStudio") as NSString)
+            .appendingPathComponent("Asset")
+        try? fileManager.createDirectory(atPath: fallbackAssetDir, withIntermediateDirectories: true)
+        DispatchQueue.main.async {
+            if self.applicationRoot != fallbackRoot {
+                self.updateApplicationRoot(fallbackRoot)
+            }
+        }
+        return fallbackAssetDir
     }
 
     // MARK: - Top-level Divisions (Software vs Documents)

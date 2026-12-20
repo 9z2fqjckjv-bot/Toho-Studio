@@ -104,4 +104,16 @@ final class TohoStudioV3Tests: XCTestCase {
         XCTAssertEqual(flatResult.importedFilesCount, 1)
         XCTAssertTrue(fm.fileExists(atPath: destRoot.appendingPathComponent("note.txt").path))
     }
+
+    func testWritablePathDetectionAndFallback() {
+        let fm = FileManager.default
+        let writableTemp = fm.temporaryDirectory.appendingPathComponent("TohoStudioWritableCheck_\(UUID().uuidString)/Nested/Asset").path
+        XCTAssertTrue(TohoStudioV3Paths.isPathWritable(writableTemp))
+        XCTAssertTrue(TohoStudioV3Paths.isPathWritable(TohoStudioV3Paths.fallbackApplicationRoot))
+
+        // Unmounted /Volumes path should not be considered writable on standard non-root macOS environments
+        if !fm.fileExists(atPath: "/Volumes/NonExistentTohoTestVolume") && !fm.isWritableFile(atPath: "/Volumes") {
+            XCTAssertFalse(TohoStudioV3Paths.isPathWritable("/Volumes/NonExistentTohoTestVolume/TohoStudio/New/Application/Software/AssetStudio/Asset"))
+        }
+    }
 }

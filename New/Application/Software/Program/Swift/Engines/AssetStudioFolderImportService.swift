@@ -106,6 +106,13 @@ public enum AssetStudioFolderImportService {
         }
 
         for rawURL in urls {
+            let didAccessSecurityScoped = rawURL.startAccessingSecurityScopedResource()
+            defer {
+                if didAccessSecurityScoped {
+                    rawURL.stopAccessingSecurityScopedResource()
+                }
+            }
+
             let sourceURL = rawURL.standardizedFileURL
             let sourcePath = sourceURL.path
             var isDir: ObjCBool = false
