@@ -159,12 +159,12 @@ public struct TohoStudioV3MenuCommands: Commands {
 
         // 7. ヘルプ (cmd+h)
         CommandMenu("ヘルプ") {
-            Button("取扱説明書 (cmd+h+d)") { coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.1 取扱説明書") }
-            Button("ヘルプガイド (cmd+h+g)") { coordinator.openDocument(relativePath: "Notes.md", title: "v3.0.1 リリースノート＆ヘルプガイド") }
+            Button("取扱説明書 (cmd+h+d)") { coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.2 取扱説明書") }
+            Button("ヘルプガイド (cmd+h+g)") { coordinator.openDocument(relativePath: "Notes.md", title: "v3.0.2 リリースノート＆ヘルプガイド") }
             Button("Q&A (cmd+h+q)") { coordinator.openDocument(relativePath: "Helps/QA.md", title: "Toho-Studio Q&A") }
             Button("困ったときは (cmd+h+n)") { coordinator.openDocument(relativePath: "Helps/Troubleshoot.md", title: "困ったときは") }
             Divider()
-            Button("クレジット (cmd+h+k)") { coordinator.showToast("Toho-Studio v3.0.1 Powerd By zuyasi & Nanndemoya") }
+            Button("クレジット (cmd+h+k)") { coordinator.showToast("Toho-Studio v3.0.2 Powerd By zuyasi & Nanndemoya") }
             Button("ライセンス (cmd+h+l)") { coordinator.open(.policyChecker) }
             Button("サポート依頼 (cmd+h+s)") { coordinator.openBrowzer(url: "https://www.nanndemoya.net/top") }
         }

@@ -3,6 +3,324 @@ import SwiftUI
 import AppKit
 import CryptoKit
 
+// MARK: - Keynote UI Design System (Viewer/*.key 24 Files Unified Theme)
+
+public enum V3KeynoteTheme {
+    /// Primary sky blue background used across App Top, Onboarding, MiniApps, and Paid views
+    public static let skyBlue = Color(red: 0.651, green: 0.824, blue: 0.961)          // #A6D2F5
+    /// Primary action button & active sidebar item fill
+    public static let primaryBlue = Color(red: 0.424, green: 0.608, blue: 0.949)      // #6C9BF2
+    /// Inactive sidebar item & bottom workspace tab fill
+    public static let paleBlue = Color(red: 0.682, green: 0.784, blue: 0.925)         // #AEC8EC
+    /// Built-in software home & file picker action button fill
+    public static let cyanButton = Color(red: 0.165, green: 0.659, blue: 1.0)         // #2AA8FF
+    /// Quit / destructive action button fill (e.g. アプリケーションを終了)
+    public static let orangeAction = Color(red: 0.961, green: 0.545, blue: 0.231)     // #F58B3B
+    /// Secondary return / consent checkbox fill
+    public static let pinkAction = Color(red: 0.961, green: 0.639, blue: 0.780)       // #F5A3C7
+    /// Deep crimson icon tint used on App Top icons and 8-icon editor quick toolbar
+    public static let darkRedIcon = Color(red: 0.553, green: 0.082, blue: 0.0)        // #8D1500
+    /// Editor top toolbar background
+    public static let editorToolbarGray = Color(red: 0.376, green: 0.376, blue: 0.376)// #606060
+    /// Built-in software home center column background
+    public static let homeCenterGray = Color(red: 0.412, green: 0.412, blue: 0.412)   // #696969
+    /// Built-in software home side column header bar
+    public static let homeSideHeaderGray = Color(red: 0.667, green: 0.667, blue: 0.667)// #AAAAAA
+    /// Editor panel background & vertical ad column fill
+    public static let editorBlack = Color.black
+    /// Editor canvas / preview area & bottom tab strip fill
+    public static let previewCanvasGray = Color(red: 0.824, green: 0.824, blue: 0.824)// #D2D2D2
+    /// MiniApp / Paid top navigation bar fill
+    public static let miniAppTopBarGray = Color(red: 0.878, green: 0.878, blue: 0.878)// #E0E0E0
+    /// Light sidebar background for Store, AssetStudio, PolicyChecker, Paid-Info
+    public static let sidebarBg = Color(red: 0.955, green: 0.955, blue: 0.960)        // #F4F4F5
+}
+
+/// Keynote-faithful sharp rectangular action button
+public struct V3KeynoteButton: View {
+    public let title: String
+    public let color: Color
+    public let textColor: Color
+    public let width: CGFloat?
+    public let height: CGFloat
+    public let font: Font
+    public let action: () -> Void
+
+    public init(
+        _ title: String,
+        color: Color = V3KeynoteTheme.primaryBlue,
+        textColor: Color = .black,
+        width: CGFloat? = nil,
+        height: CGFloat = 40,
+        font: Font = .headline,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.color = color
+        self.textColor = textColor
+        self.width = width
+        self.height = height
+        self.font = font
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(font)
+                .foregroundColor(textColor)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
+                .frame(width: width, height: height)
+                .frame(minWidth: width == nil ? 120 : nil)
+                .background(color)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Keynote-faithful sidebar button (pale blue when inactive, primary blue when selected)
+public struct V3KeynoteSidebarButton: View {
+    public let title: String
+    public let isSelected: Bool
+    public let height: CGFloat
+    public let font: Font
+    public let action: () -> Void
+
+    public init(
+        _ title: String,
+        isSelected: Bool,
+        height: CGFloat = 38,
+        font: Font = .subheadline.bold(),
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.isSelected = isSelected
+        self.height = height
+        self.font = font
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(font)
+                .foregroundColor(isSelected ? .black : Color(white: 0.22))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+                .background(isSelected ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.paleBlue)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Keynote-faithful MiniApp / Paid top navigation bar:
+/// [AppLogo]      [<-]  Virtual/Path.html  [->]      [Blue Home Icon]
+public struct V3MiniAppTopBar: View {
+    public let virtualPath: String
+    public let showNavArrows: Bool
+    public let onBack: (() -> Void)?
+    public let onForward: (() -> Void)?
+    public let onHome: () -> Void
+
+    public init(
+        virtualPath: String,
+        showNavArrows: Bool = false,
+        onBack: (() -> Void)? = nil,
+        onForward: (() -> Void)? = nil,
+        onHome: @escaping () -> Void = { V3StudioCoordinator.shared.returnToAppTop() }
+    ) {
+        self.virtualPath = virtualPath
+        self.showNavArrows = showNavArrows
+        self.onBack = onBack
+        self.onForward = onForward
+        self.onHome = onHome
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            AppLogoView(size: 24, cornerRadius: 4)
+
+            Spacer()
+
+            HStack(spacing: 18) {
+                if showNavArrows {
+                    Button(action: { onBack?() }) {
+                        Image(systemName: "arrow.left")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(onBack != nil ? V3KeynoteTheme.primaryBlue : Color.gray.opacity(0.45))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(onBack == nil)
+                }
+
+                Text(virtualPath)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(.black)
+                    .lineLimit(1)
+
+                if showNavArrows {
+                    Button(action: { onForward?() }) {
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(onForward != nil ? V3KeynoteTheme.primaryBlue : Color.gray.opacity(0.45))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(onForward == nil)
+                }
+            }
+
+            Spacer()
+
+            Button(action: onHome) {
+                Image(systemName: "house.fill")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(V3KeynoteTheme.primaryBlue)
+            }
+            .buttonStyle(.plain)
+            .help("アプリトップを表示")
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 36)
+        .background(
+            LinearGradient(
+                colors: [Color(white: 0.94), V3KeynoteTheme.miniAppTopBarGray],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
+        .overlay(
+            Rectangle()
+                .fill(Color.black.opacity(0.15))
+                .frame(height: 1),
+            alignment: .bottom
+        )
+    }
+}
+
+/// Keynote-faithful vertical black Ad Frame side column for Built-in Software Home & Picker screens
+public struct V3KeynoteAdSideColumn: View {
+    public let headerText: String
+    public let adType: AdsFreeProductType
+
+    @ObservedObject private var entitlements = PaidEntitlementEngine.shared
+    @ObservedObject private var adManager = AdManager.shared
+
+    public init(headerText: String, adType: AdsFreeProductType = .processing) {
+        self.headerText = headerText
+        self.adType = adType
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            Text(headerText)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(.black)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .frame(height: 32)
+                .background(V3KeynoteTheme.homeSideHeaderGray)
+
+            ZStack {
+                V3KeynoteTheme.editorBlack
+                if entitlements.isAdFree(for: adType) && !adManager.isForceShowAdsForTesting {
+                    VStack(spacing: 10) {
+                        AppLogoView(size: 48, cornerRadius: 10)
+                        Text("広告フリー有効中")
+                            .font(.caption.bold())
+                            .foregroundColor(.white.opacity(0.7))
+                    }
+                    .padding(12)
+                } else {
+                    let ad = adManager.sampleAds[adManager.currentLeftAdIndex % max(1, adManager.sampleAds.count)]
+                    VStack(spacing: 14) {
+                        Spacer()
+                        Text("広告枠")
+                            .font(.title3.bold())
+                            .foregroundColor(.white)
+                        Text(ad.title)
+                            .font(.caption.bold())
+                            .foregroundColor(.white.opacity(0.8))
+                            .multilineTextAlignment(.center)
+                        Text(ad.headline)
+                            .font(.caption2)
+                            .foregroundColor(.white.opacity(0.6))
+                            .multilineTextAlignment(.center)
+                            .lineLimit(3)
+                        Button(ad.callToAction) {
+                            V3StudioCoordinator.shared.openBrowzer(url: ad.targetURL.absoluteString)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        Spacer()
+                    }
+                    .padding(14)
+                }
+            }
+            .padding(8)
+            .background(V3KeynoteTheme.homeSideHeaderGray)
+        }
+        .frame(minWidth: 210, idealWidth: 245, maxWidth: 270)
+    }
+}
+
+/// Keynote-faithful 3-column Home Shell shared by MovieMaker, CharacterMaker, SoundMaker, GameMaker, Slides&ScenarioMaker
+public struct V3SoftwareHomeShell<ButtonsContent: View>: View {
+    public let rightHeaderTitle: String
+    public let headingText: String
+    public let adType: AdsFreeProductType
+    public let buttonsContent: () -> ButtonsContent
+
+    public init(
+        rightHeaderTitle: String,
+        headingText: String = "いずれかを選択",
+        adType: AdsFreeProductType = .processing,
+        @ViewBuilder buttonsContent: @escaping () -> ButtonsContent
+    ) {
+        self.rightHeaderTitle = rightHeaderTitle
+        self.headingText = headingText
+        self.adType = adType
+        self.buttonsContent = buttonsContent
+    }
+
+    public var body: some View {
+        HStack(spacing: 0) {
+            V3KeynoteAdSideColumn(headerText: "TohoStudio v3.0.0", adType: adType)
+
+            VStack(spacing: 18) {
+                Text(headingText)
+                    .font(.system(size: 26, weight: .medium))
+                    .foregroundColor(.black)
+                    .padding(.top, 20)
+
+                Spacer(minLength: 8)
+
+                VStack(spacing: 16) {
+                    buttonsContent()
+                }
+                .frame(maxWidth: 320)
+
+                Spacer(minLength: 8)
+
+                Text("TohoStudio")
+                    .font(.system(size: 48, weight: .regular))
+                    .foregroundColor(.black)
+                    .padding(.bottom, 16)
+            }
+            .padding(.horizontal, 28)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(V3KeynoteTheme.homeCenterGray)
+
+            V3KeynoteAdSideColumn(headerText: rightHeaderTitle, adType: adType)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 // MARK: - Keynote-Faithful Shared UI Components for Toho-Studio v3.0.0
 
 public struct V3AdFrameBanner: View {
@@ -290,7 +608,7 @@ public struct V3PaidTemplateGateView<Content: View>: View {
     }
 }
 
-/// Common v3.0.0 Quick Toolbar (MovieMaker / CharacterMaker / SoundMaker / GameMaker / Slides&ScenarioMaker)
+/// Common v3.0.0 Quick Toolbar (Keynote-faithful dark gray bar + 8 deep crimson icons + right title)
 public struct V3QuickToolbarBar: View {
     public let title: String
     public let addActionLabel: String
@@ -322,69 +640,47 @@ public struct V3QuickToolbarBar: View {
     }
 
     public var body: some View {
-        HStack(spacing: 8) {
-            Button(action: onHome) {
-                Label("ホーム", systemImage: "house.fill")
+        HStack(spacing: 14) {
+            // 8 Keynote Quick Toolbar Icons in Deep Crimson (#8D1500)
+            quickIcon("house.fill", help: "ホーム画面に戻る", action: onHome)
+            quickIcon("magnifyingglass", help: "検索ツール", action: onSearch)
+            quickIcon("plus.circle.fill", help: addActionLabel, action: onAdd)
+            quickIcon("arrow.uturn.backward", help: "操作の取り消し (cmd+z)", action: onUndo)
+            quickIcon("arrow.uturn.forward", help: "操作のやり直し (cmd+shift+z)", action: onRedo)
+            quickIcon("star.circle.fill", help: "お気に入り操作一覧") {
+                V3StudioCoordinator.shared.isShowingFeatureList = true
             }
-            .help("ホーム画面に戻る")
-
-            Divider().frame(height: 16)
-
-            Button(action: onSearch) {
-                Image(systemName: "magnifyingglass")
+            quickIcon("info.circle.fill", help: "バックグラウンドプロセス一覧・ファイル情報") {
+                onInfo()
             }
-            .help("検索ツール")
-
-            Button(action: onAdd) {
-                Label(addActionLabel, systemImage: "plus.circle.fill")
+            quickIcon("gearshape.fill", help: "クイックツールバーの設定") {
+                V3StudioCoordinator.shared.isShowingMenuBarOptions = true
             }
-            .help(addActionLabel)
-
-            Button(action: onUndo) {
-                Image(systemName: "arrow.uturn.backward")
-            }
-            .help("操作の取り消し (cmd+z)")
-
-            Button(action: onRedo) {
-                Image(systemName: "arrow.uturn.forward")
-            }
-            .help("操作のやり直し (cmd+shift+z)")
-
-            Button(action: { V3StudioCoordinator.shared.isShowingFeatureList = true }) {
-                Image(systemName: "star.circle")
-            }
-            .help("お気に入り操作一覧")
-
-            Button(action: { AppState.shared.activeModal = .backgroundProcess }) {
-                Image(systemName: "gearshape.2")
-            }
-            .help("バックフランウドプロセス一覧")
-
-            Button(action: { V3StudioCoordinator.shared.isShowingMenuBarOptions = true }) {
-                Image(systemName: "slider.horizontal.3")
-            }
-            .help("クイックツールバーの設定")
 
             Spacer()
 
             Text(title)
-                .font(.headline)
-                .foregroundColor(.primary)
-
-            Button(action: onInfo) {
-                Image(systemName: "info.circle")
-            }
-            .help("ファイル情報・アプリ情報")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(.black)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(Color(NSColor.controlBackgroundColor))
+        .padding(.horizontal, 14)
+        .frame(height: 40)
+        .background(V3KeynoteTheme.editorToolbarGray)
+    }
+
+    private func quickIcon(_ systemName: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundColor(V3KeynoteTheme.darkRedIcon)
+                .frame(width: 28, height: 28)
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 }
 
-/// Reusable File Picker Screen matching Keynote `s&s選択画面` / `Asset選択画面` / `Project選択画面`
+/// Reusable File Picker Screen matching Keynote `s&s選択画面` / `Asset選択画面` / `Project選択画面` (3-column layout)
 public struct V3DirectoryFilePickerView: View {
     public let title: String
     public let directoryPath: String
@@ -417,88 +713,100 @@ public struct V3DirectoryFilePickerView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.title2.bold())
-                    Text("参照パス: \(directoryPath)")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                Spacer()
-                Button("Finderから選択…") {
-                    let panel = NSOpenPanel()
-                    panel.canChooseFiles = true
-                    panel.canChooseDirectories = false
-                    panel.allowsMultipleSelection = false
-                    if panel.runModal() == .OK, let url = panel.url {
-                        onOpenFile(url.path)
+        HStack(spacing: 0) {
+            V3KeynoteAdSideColumn(headerText: "TohoStudio v3.0.0", adType: .processing)
+
+            VStack(spacing: 12) {
+                Text("開くファイルを選択…")
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundColor(.black)
+                    .padding(.top, 12)
+
+                // White pill search bar matching Keynote Slide 6/7
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(.gray)
+                    TextField("ファイルを検索", text: $searchQuery)
+                        .textFieldStyle(.plain)
+                        .foregroundColor(.black)
+                    Spacer()
+                    Button("Finderから選択…") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseFiles = true
+                        panel.canChooseDirectories = false
+                        panel.allowsMultipleSelection = false
+                        if panel.runModal() == .OK, let url = panel.url {
+                            onOpenFile(url.path)
+                        }
                     }
-                }
-                .buttonStyle(.bordered)
-                Button("ホーム画面に戻る", action: onBackHome)
                     .buttonStyle(.bordered)
-            }
+                    .controlSize(.small)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Color(white: 0.92))
+                .cornerRadius(14)
 
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(.secondary)
-                TextField("ファイルを検索", text: $searchQuery)
-                    .textFieldStyle(.plain)
-            }
-            .padding(8)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(8)
-
-            if filteredFiles.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "folder.badge.questionmark")
-                        .font(.system(size: 36))
-                        .foregroundColor(.secondary)
-                    Text("開くファイルが見つかりませんでした")
-                        .font(.headline)
-                    Text("「Finderから選択…」または素材スタジオからファイルを追加してください。")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                // File list panel
+                Group {
+                    if filteredFiles.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: "folder.badge.questionmark")
+                                .font(.system(size: 36))
+                                .foregroundColor(.white.opacity(0.75))
+                            Text("開くファイルが見つかりませんでした")
+                                .font(.headline)
+                                .foregroundColor(.white)
+                            Text("参照パス: \(directoryPath)")
+                                .font(.caption2)
+                                .foregroundColor(.white.opacity(0.65))
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.black.opacity(0.78))
+                    } else {
+                        List(filteredFiles, id: \.self, selection: $selectedFile) { path in
+                            HStack {
+                                Image(systemName: "doc.fill")
+                                    .foregroundColor(V3KeynoteTheme.cyanButton)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text((path as NSString).lastPathComponent)
+                                        .font(.body.bold())
+                                    Text(path)
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Button("開く") { onOpenFile(path) }
+                                    .buttonStyle(.borderedProminent)
+                                    .controlSize(.small)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                List(filteredFiles, id: \.self, selection: $selectedFile) { path in
-                    HStack {
-                        Image(systemName: "doc.fill")
-                            .foregroundColor(.blue)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text((path as NSString).lastPathComponent)
-                                .font(.body.bold())
-                            Text(path)
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
+
+                // Bottom 2 Cyan Buttons: ホーム画面に戻る / ファイルを開く
+                HStack {
+                    V3KeynoteButton("ホーム画面に戻る", color: V3KeynoteTheme.cyanButton, width: 170, height: 42, action: onBackHome)
+                    Spacer()
+                    V3KeynoteButton("ファイルを開く", color: selectedFile != nil ? V3KeynoteTheme.cyanButton : V3KeynoteTheme.cyanButton.opacity(0.45), width: 170, height: 42) {
+                        if let sel = selectedFile {
+                            onOpenFile(sel)
                         }
-                        Spacer()
-                        Button("開く") { onOpenFile(path) }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
                     }
-                    .padding(.vertical, 2)
+                    .disabled(selectedFile == nil)
                 }
+                .padding(.bottom, 12)
             }
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(V3KeynoteTheme.homeCenterGray)
 
-            HStack {
-                Spacer()
-                Button("ファイルを開く") {
-                    if let sel = selectedFile {
-                        onOpenFile(sel)
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(selectedFile == nil)
-            }
-
-            V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
+            V3KeynoteAdSideColumn(headerText: title, adType: .processing)
         }
-        .padding(20)
         .onAppear(perform: scanDirectory)
     }
 

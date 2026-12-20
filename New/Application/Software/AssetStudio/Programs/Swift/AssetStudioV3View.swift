@@ -91,112 +91,118 @@ public struct AssetStudioV3View: View {
     public init() {}
 
     public var body: some View {
-        VStack(spacing: 0) {
-            // Shared Header (AseetsStudio.key Slides 3-7)
-            HStack(spacing: 12) {
-                AppLogoView(size: 32, cornerRadius: 8)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("素材スタジオ").font(.title2.bold())
-                    Text("TohoStudio v3.0.1 — 全作品・編集ファイル・素材・外部フォルダ・クラウドの一元管理中枢")
-                        .font(.caption).foregroundColor(.secondary)
-                }
-                Spacer()
-                Button("ドキュメント（ヘルプ）はこちら↗️") {
-                    coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.1 取扱説明書・ヘルプ")
-                }
-                .buttonStyle(.bordered)
-                Button("アプリトップ") { coordinator.returnToAppTop() }
-                    .buttonStyle(.borderedProminent)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(Color(NSColor.controlBackgroundColor))
+        HStack(spacing: 0) {
+            // Left White Sidebar (Exact AseetsStudio.key Slides 3-7 + v3.0.1 External Folder Import)
+            VStack(spacing: 10) {
+                Text("素材スタジオ")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundColor(.black)
+                    .padding(.top, 14)
+                    .padding(.bottom, 4)
 
-            Divider()
-
-            HSplitView {
-                // Left 5-Tab Shell (Exact Keynote Navigation)
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(spacing: 8) {
                     ForEach(AssetStudioV3Tab.allCases) { tab in
-                        Button(action: { activeTab = tab }) {
-                            HStack(spacing: 10) {
-                                Image(systemName: icon(for: tab))
-                                Text(tab.rawValue).font(.headline)
-                                Spacer()
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(activeTab == tab ? Color.accentColor.opacity(0.18) : Color.clear)
-                            .foregroundColor(activeTab == tab ? .accentColor : .primary)
-                            .cornerRadius(8)
+                        V3KeynoteSidebarButton(tab.rawValue, isSelected: activeTab == tab, height: 42) {
+                            activeTab = tab
                         }
-                        .buttonStyle(.plain)
                     }
-                    Divider().padding(.vertical, 6)
-                    Button(action: { importItemsIntoAssetStudio(allowFiles: true, allowDirectories: true) }) {
-                        Label("素材をインポート (cmd+e+i)", systemImage: "square.and.arrow.down")
-                            .frame(maxWidth: .infinity)
+                }
+
+                Divider().padding(.vertical, 6)
+
+                VStack(spacing: 6) {
+                    V3KeynoteButton("素材をインポート", color: V3KeynoteTheme.primaryBlue, height: 32, font: .caption.bold()) {
+                        importItemsIntoAssetStudio(allowFiles: true, allowDirectories: true)
                     }
-                    .buttonStyle(.borderedProminent)
                     .disabled(isImportingItems)
 
-                    Button(action: { importItemsIntoAssetStudio(allowFiles: false, allowDirectories: true) }) {
-                        Label("フォルダごと取り込む", systemImage: "folder.badge.plus")
-                            .frame(maxWidth: .infinity)
+                    V3KeynoteButton("フォルダごと取り込む", color: V3KeynoteTheme.paleBlue, height: 30, font: .caption.bold()) {
+                        importItemsIntoAssetStudio(allowFiles: false, allowDirectories: true)
                     }
-                    .buttonStyle(.bordered)
                     .disabled(isImportingItems)
 
-                    Button(action: { isShowingImportSettingsSheet = true }) {
-                        Label("取り込み設定...", systemImage: "slider.horizontal.3")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-
-                    Button("新規テキスト/コード作成") {
+                    V3KeynoteButton("新規テキスト/コード作成", color: V3KeynoteTheme.paleBlue, height: 30, font: .caption.bold()) {
                         editingFileName = "custom_script.py"
-                        editingFileContent = "# Toho-Studio v3.0.0 Custom Add-on\n"
+                        editingFileContent = "# Toho-Studio v3.0.2 Custom Add-on\n"
                         isShowingTextEditor = true
                     }
-                    .buttonStyle(.bordered)
-                    .frame(maxWidth: .infinity)
-                    Button("ストアへ公開・出品↗️") { coordinator.open(.store) }
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity)
-                    Button("クラウド連携↗️") { coordinator.open(.cloudAlignment) }
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity)
-                    Spacer()
-                    Text("外部フォルダやファイルを右エリアへドラッグ＆ドロップしても取り込めます")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                        .padding(.top, 4)
-                }
-                .padding(12)
-                .frame(minWidth: 200, idealWidth: 220, maxWidth: 250)
 
-                // Right Active Tab Content
-                ZStack {
-                    VStack(spacing: 0) {
-                        tabContentView
+                    HStack(spacing: 6) {
+                        Button("取り込み設定") { isShowingImportSettingsSheet = true }
+                            .buttonStyle(.bordered).controlSize(.mini)
+                        Button("ストア↗️") { coordinator.open(.store) }
+                            .buttonStyle(.bordered).controlSize(.mini)
+                        Button("クラウド↗️") { coordinator.open(.cloudAlignment) }
+                            .buttonStyle(.bordered).controlSize(.mini)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+
+                Spacer()
+
+                Button("ドキュメント（ヘルプ）はこちら↗️") {
+                    coordinator.openDocument(relativePath: nil, title: "Toho-Studio v3.0.2 取扱説明書・ヘルプ")
+                }
+                .buttonStyle(.plain)
+                .font(.caption.bold())
+                .foregroundColor(.black)
+                .underline()
+                .multilineTextAlignment(.center)
+                .padding(.bottom, 6)
+
+                V3KeynoteButton("アプリトップ", color: V3KeynoteTheme.primaryBlue, height: 34, font: .caption.bold()) {
+                    coordinator.returnToAppTop()
+                }
+                .padding(.bottom, 12)
+            }
+            .padding(.horizontal, 12)
+            .frame(width: 225)
+            .background(Color.white)
+
+            // Right Main Area: Light-gray Top Bar + Pure Black Content Canvas + Drag & Drop Folder Import
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(.pink.opacity(0.75))
+                    TextField("検索...", text: $searchQuery)
+                        .textFieldStyle(.plain)
+                        .foregroundColor(.black)
+                        .frame(maxWidth: 200)
+                    Spacer()
+                    Text("TohoStudio v3.0.2")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.black)
+                    Button(action: { coordinator.returnToAppTop() }) {
+                        Image(systemName: "house.fill")
+                            .foregroundColor(V3KeynoteTheme.primaryBlue)
+                    }
+                    .buttonStyle(.plain)
+                    .help("アプリトップを表示")
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background(V3KeynoteTheme.miniAppTopBarGray)
+
+                ZStack {
+                    tabContentView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(V3KeynoteTheme.editorBlack)
+                        .environment(\.colorScheme, .dark)
 
                     if isDropTargeted {
                         RoundedRectangle(cornerRadius: 12)
                             .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8, 6]))
-                            .background(Color.accentColor.opacity(0.10).cornerRadius(12))
+                            .background(Color.accentColor.opacity(0.16).cornerRadius(12))
                             .overlay(
                                 VStack(spacing: 10) {
                                     Image(systemName: "folder.badge.plus")
                                         .font(.system(size: 44))
-                                        .foregroundColor(.accentColor)
+                                        .foregroundColor(.white)
                                     Text("ここにフォルダまたはファイルをドロップして素材スタジオへ取り込む")
                                         .font(.headline)
+                                        .foregroundColor(.white)
                                     Text(importOptions.preserveFolderHierarchy ? "フォルダの階層構造を維持して AssetStudio/Asset にコピーします" : "配下のファイルをフラットに AssetStudio/Asset へコピーします")
                                         .font(.caption)
-                                        .foregroundColor(.secondary)
+                                        .foregroundColor(.white.opacity(0.85))
                                 }
                                 .padding(24)
                             )
@@ -206,15 +212,16 @@ public struct AssetStudioV3View: View {
 
                     if isImportingItems {
                         ZStack {
-                            Color.black.opacity(0.25)
+                            Color.black.opacity(0.45)
                             VStack(spacing: 12) {
                                 ProgressView()
                                     .controlSize(.large)
                                 Text("フォルダ・素材を取り込み中...")
                                     .font(.headline)
+                                    .foregroundColor(.white)
                             }
                             .padding(24)
-                            .background(Color(NSColor.windowBackgroundColor))
+                            .background(Color(white: 0.15))
                             .cornerRadius(12)
                             .shadow(radius: 8)
                         }
@@ -224,6 +231,7 @@ public struct AssetStudioV3View: View {
                     handleDroppedProviders(providers)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear { rescanAll() }
         .sheet(isPresented: $isShowingTextEditor) { textCodeEditorSheet }

@@ -167,59 +167,42 @@ public struct SoundMakerV3View: View {
         .sheet(isPresented: $isShowingInstrumentSheet) { instrumentRecordingSheet }
     }
 
-    // MARK: - Slide 4: サウンドメーカーホーム画面
+    // MARK: - Slide 4-5: サウンドメーカーホーム画面 (3カラム Keynote 準拠)
 
     private var soundHomeScreen: some View {
-        VStack(spacing: 18) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("サウンドメーカーホーム画面").font(.largeTitle.bold())
-                    Text("AquesTalkセリフ生成・BGM/SE編集・AI楽譜・新規収録 — 対応拡張子: \(entitlements.activeExtensionTier.soundExtensions.joined(separator: ", "))")
-                        .font(.subheadline).foregroundColor(.secondary)
-                }
-                Spacer()
-                AppLogoView(size: 48, cornerRadius: 10)
+        V3SoftwareHomeShell(rightHeaderTitle: "サウンドメーカーホーム画面", adType: .processing) {
+            V3KeynoteButton("セリフ音声ファイルを生成", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
+                screen = .dialogueSourcePicker
             }
-
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                soundCard("セリフ音声ファイルを生成", "スライド・既存プロジェクト・テキスト・新規セリフから生成", "waveform.badge.plus", .purple) {
-                    screen = .dialogueSourcePicker
-                }
-                soundCard("素材スタジオから読み込み", "AssetStudio/Asset の音声ファイルを読み込み", "folder.badge.gearshape", .blue) {
-                    screen = .pickAsset
-                }
-                soundCard("既存ファイルの読み込み", "SoundMaker/Project (.tssm) を開く", "music.note.list", .indigo) {
-                    screen = .pickProject
-                }
-                soundCard("空のファイルを作成", "タイムライン編集画面を新規作成", "plus.circle.fill", .green) {
-                    appState.currentProjectName = "新規サウンド.tssm"
-                    screen = .editor
-                }
-                soundCard("ストアを起動", "LogicPro / AdobeAudition / 独自機能・音源素材", "bag.fill", .orange) {
-                    coordinator.open(.store)
-                }
-                soundCard("オブションを開く", "デフォルトオプション8項目・有料スイッチ・保存先・任意広告", "gearshape.fill", .teal) {
-                    isShowingOptions = true
-                }
+            V3KeynoteButton("素材スタジオから読み込み", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
+                screen = .pickAsset
             }
-
-            HStack {
-                Button(action: { coordinator.returnToAppTop() }) {
-                    Label("トップに戻る", systemImage: "square.grid.2x2")
-                }.buttonStyle(.bordered)
-                if defaultOptions.liveRecordingEnabled {
-                    Button(action: { isShowingInstrumentSheet = true }) {
-                        Label("新規収録 (肉声・内蔵楽器)", systemImage: "mic.fill")
-                    }.buttonStyle(.bordered)
-                }
-                Spacer()
-                Button("現在のタイムライン編集画面へ") { screen = .editor }
-                    .buttonStyle(.borderedProminent)
+            V3KeynoteButton("既存ファイルの読み込み", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
+                screen = .pickProject
             }
-            Spacer()
-            V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
+            V3KeynoteButton("空のファイルを作成", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
+                appState.currentProjectName = "新規サウンド.tssm"
+                screen = .editor
+            }
+            V3KeynoteButton("ストアを起動", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
+                coordinator.open(.store)
+            }
+            V3KeynoteButton("オブションを開く", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
+                isShowingOptions = true
+            }
+            V3KeynoteButton("トップに戻る", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
+                coordinator.returnToAppTop()
+            }
+            if defaultOptions.liveRecordingEnabled {
+                Button("新規収録 (肉声・内蔵楽器)") {
+                    isShowingInstrumentSheet = true
+                }
+                .buttonStyle(.plain)
+                .font(.caption.bold())
+                .foregroundColor(.black)
+                .underline()
+            }
         }
-        .padding(24)
     }
 
     // MARK: - Slides 8-31: Dialogue Generation Wizard

@@ -173,57 +173,37 @@ public struct GameMakerV3View: View {
         .sheet(isPresented: $isShowingPublishModal) { storePublishSheet }
     }
 
-    // MARK: - Slide 3: ゲームメーカーホーム画面
+    // MARK: - Slide 5: ゲームメーカーホーム画面 (3カラム Keynote 準拠)
 
     private var gameHomeScreen: some View {
-        VStack(spacing: 18) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ゲームメーカーホーム画面").font(.largeTitle.bold())
-                    Text("Google Blockly＆スライドを用いたゲーム制作 (.tsgm) — 音声/画像編集は他ソフトを呼び出します")
-                        .font(.subheadline).foregroundColor(.secondary)
-                }
-                Spacer()
-                AppLogoView(size: 48, cornerRadius: 10)
+        V3SoftwareHomeShell(rightHeaderTitle: "ゲームメーカーホーム画面", adType: .processing) {
+            V3KeynoteButton("素材スタジオから読み込み", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                screen = .pickAsset
             }
-
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                gameCard("素材スタジオから読み込み", "AssetStudio/Asset から背景・キャラ・オブジェクトを読み込み", "photo.stack", .cyan) {
-                    screen = .pickAsset
-                }
-                gameCard("既存ファイルの読み込み", "GameMaker/Project (.tsgm) を開く", "gamecontroller.fill", .orange) {
-                    screen = .pickProject
-                }
-                gameCard("空のファイルを作成", "空っぽのシーンで、編集ファイルを１から作成します。", "plus.rectangle.fill", .green) {
-                    appState.currentProjectName = "新規ゲーム.tsgm"
-                    screen = .editor
-                }
-                gameCard("ストアを起動", "公式＆サードパーティ製の追加ブロックや素材を導入", "bag.fill", .blue) {
-                    coordinator.open(.store)
-                }
-                gameCard(
-                    "高度な開発機能：\(advancedDevModeEnabled ? "オン" : "オフ")",
-                    "Unity / Unreal Engine / Godot 書き出し＆高度コードモード切替",
-                    "cpu.fill",
-                    advancedDevModeEnabled ? .purple : .gray
-                ) {
-                    advancedDevModeEnabled.toggle()
-                    coordinator.showToast("高度な開発機能を \(advancedDevModeEnabled ? "オン" : "オフ") に切り替えました")
-                }
-                gameCard("トップに戻る", "アプリトップ画面に戻ります", "square.grid.2x2", .secondary) {
-                    coordinator.returnToAppTop()
-                }
+            V3KeynoteButton("既存ファイルの読み込み", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                screen = .pickProject
             }
-
-            HStack {
-                Spacer()
-                Button("現在の編集画面へ移動") { screen = .editor }
-                    .buttonStyle(.borderedProminent)
+            V3KeynoteButton("空のファイルを作成", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                appState.currentProjectName = "新規ゲーム.tsgm"
+                screen = .editor
             }
-            Spacer()
-            V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
+            V3KeynoteButton("ストアを起動", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                coordinator.open(.store)
+            }
+            V3KeynoteButton("トップに戻る", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                coordinator.returnToAppTop()
+            }
+            Button(action: {
+                advancedDevModeEnabled.toggle()
+                coordinator.showToast("高度な開発機能を \(advancedDevModeEnabled ? "オン" : "オフ") に切り替えました")
+            }) {
+                Text("高度な開発機能：\(advancedDevModeEnabled ? "オン" : "オフ")")
+                    .font(.headline)
+                    .foregroundColor(.black)
+                    .padding(.top, 4)
+            }
+            .buttonStyle(.plain)
         }
-        .padding(24)
     }
 
     // MARK: - Horizontal (4 templates) & Vertical (4×4 = 16 combinations) Editor Chrome

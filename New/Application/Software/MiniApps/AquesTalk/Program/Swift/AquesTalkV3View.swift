@@ -32,55 +32,83 @@ public struct AquesTalkV3View: View {
 
     public init() {}
 
+    private var aquesTalkVirtualPath: String {
+        switch section {
+        case .top: return "AquesTalk/top.html"
+        case .checkStatus: return "AquesTalk/License_Check/\(selectedTab).html"
+        case .configureKeys: return "AquesTalk/License_Setting/\(selectedTab).html"
+        case .purchaseCatalog: return "AquesTalk/Purchase.html"
+        }
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                AppLogoView(size: 28, cornerRadius: 6)
-                Text("AquesTalk ミニソフト v3.0.0").font(.title3.bold())
-                Spacer()
-                if section != .top {
-                    Button("トップに戻る") { section = .top }.buttonStyle(.bordered)
+            V3MiniAppTopBar(virtualPath: aquesTalkVirtualPath)
+
+            ZStack {
+                V3KeynoteTheme.skyBlue.ignoresSafeArea()
+                VStack(spacing: 0) {
+                    if section != .top {
+                        HStack {
+                            V3KeynoteButton("◀️トップに戻る", color: V3KeynoteTheme.paleBlue, width: 150, height: 32, font: .caption.bold()) {
+                                section = .top
+                            }
+                            Spacer()
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 12)
+                    }
+                    switch section {
+                    case .top:
+                        aquesTalkTopView
+                    case .checkStatus:
+                        aquesTalkStatusView
+                    case .configureKeys:
+                        aquesTalkSettingView
+                    case .purchaseCatalog:
+                        aquesTalkPurchaseCatalogView
+                    }
                 }
-                Button("◀️アプリトップ") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
             }
-            .padding(12)
-            .background(Color(NSColor.controlBackgroundColor))
-
-            Divider()
-
-            switch section {
-            case .top:
-                aquesTalkTopView
-            case .checkStatus:
-                aquesTalkStatusView
-            case .configureKeys:
-                aquesTalkSettingView
-            case .purchaseCatalog:
-                aquesTalkPurchaseCatalogView
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     private var aquesTalkTopView: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 24) {
             Spacer()
-            Text("AquesTalkミニソフトへようこそ").font(.largeTitle.bold())
-            Text("設定したい項目を選択してください。").foregroundColor(.secondary)
-            HStack(spacing: 16) {
-                aqCard("ライセンス認証", "AquesTalk1/2/10・AqKanji2Koe・Pi・ESP32・Standardの認証状況確認", "checkmark.shield.fill", .green) {
+            Text("AquesTalkミニソフトへようこそ")
+                .font(.system(size: 40, weight: .bold))
+                .foregroundColor(.white)
+            Text("設定したい項目を選択してください。")
+                .font(.system(size: 26, weight: .medium))
+                .foregroundColor(.white)
+
+            // Keynote AquesTalk.key Slide 4: 4 horizontal primary blue buttons
+            HStack(spacing: 18) {
+                V3KeynoteButton("ライセンス認証", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .headline) {
                     section = .checkStatus
                 }
-                aqCard("ライセンス設定", "使用・開発・商用ライセンスキーの入力と認証・紐付け保存", "key.fill", .blue) {
+                V3KeynoteButton("ライセンス設定", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .headline) {
                     syncInputsForSelectedTab()
                     section = .configureKeys
                 }
-                aqCard("ライセンス購入↗️", "AquesTalk Powered By Nanndemoya 価格表・関連製品・公式ショップ", "cart.fill", .orange) {
+                V3KeynoteButton("ライセンス購入↗️", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .headline) {
                     section = .purchaseCatalog
                 }
+                V3KeynoteButton("◀️アプリトップ", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .headline) {
+                    coordinator.returnToAppTop()
+                }
             }
+            .padding(.top, 10)
+
             Button("ライセンスキーの種類と詳細ヘルプを開く") {
                 coordinator.openDocument(relativePath: "Helps/記事/AquesTalk/AquesTalkのライセンスキーの種類と詳細.md", title: "AquesTalkのライセンスキーの種類と詳細")
-            }.buttonStyle(.link)
+            }
+            .buttonStyle(.plain)
+            .foregroundColor(.black)
+            .underline()
+            .font(.callout.bold())
             Spacer()
         }.padding(24)
     }

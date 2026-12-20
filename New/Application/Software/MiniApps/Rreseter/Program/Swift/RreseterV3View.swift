@@ -33,56 +33,48 @@ public struct RreseterV3View: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                AppLogoView(size: 28, cornerRadius: 6)
-                Text("Rreseter ミニソフト v3.0.0").font(.title3.bold())
-                Spacer()
-                if selectedCategory != nil {
-                    Button("前の画面に戻る") {
-                        selectedCategory = nil
-                        selectedItems.removeAll()
-                    }.buttonStyle(.bordered)
+            V3MiniAppTopBar(virtualPath: selectedCategory.map { "Rreseter/\($0.rawValue).html" } ?? "Rreseter/top.html")
+
+            ZStack {
+                V3KeynoteTheme.skyBlue.ignoresSafeArea()
+                if let cat = selectedCategory {
+                    categoryDetailView(cat)
+                } else {
+                    topSelectionView
                 }
-                Button("アプリトップ") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
             }
-            .padding(12)
-            .background(Color(NSColor.controlBackgroundColor))
-
-            Divider()
-
-            if let cat = selectedCategory {
-                categoryDetailView(cat)
-            } else {
-                topSelectionView
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     private var topSelectionView: some View {
-        VStack(spacing: 20) {
-            Text("初期化内容を選択").font(.largeTitle.bold()).padding(.top, 20)
-            Text("初期化（データの削除）をしたい内容を選択してください。").foregroundColor(.secondary)
+        VStack(spacing: 24) {
+            Spacer()
+            Text("初期化内容を選択")
+                .font(.system(size: 42, weight: .bold))
+                .foregroundColor(.white)
+            Text("初期化（データの削除）をしたい内容を選択")
+                .font(.system(size: 24, weight: .medium))
+                .foregroundColor(.white)
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+            // Keynote Slide 3: Single horizontal row of 6 primary blue buttons
+            HStack(spacing: 12) {
                 ForEach(RreseterCategory.allCases) { cat in
-                    Button(action: { selectedCategory = cat; selectedItems.removeAll() }) {
-                        VStack(spacing: 10) {
-                            Image(systemName: icon(for: cat))
-                                .font(.system(size: 34))
-                                .foregroundColor(cat == .fullReset || cat == .authSystem ? .red : .orange)
-                            Text(cat.rawValue).font(.headline).foregroundColor(.primary)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 110)
-                        .padding(12)
-                        .background(Color(NSColor.controlBackgroundColor))
-                        .cornerRadius(12)
-                    }.buttonStyle(.plain)
+                    V3KeynoteButton(cat.rawValue, color: V3KeynoteTheme.primaryBlue, width: 150, height: 50, font: .headline) {
+                        selectedCategory = cat
+                        selectedItems.removeAll()
+                    }
                 }
             }
-            .frame(maxWidth: 780)
+            .padding(.top, 16)
 
             if !statusMessage.isEmpty {
-                Text(statusMessage).font(.callout.bold()).foregroundColor(.blue)
+                Text(statusMessage)
+                    .font(.callout.bold())
+                    .foregroundColor(.black)
+                    .padding(10)
+                    .background(Color.white.opacity(0.75))
+                    .cornerRadius(6)
             }
             Spacer()
         }

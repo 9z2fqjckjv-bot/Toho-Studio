@@ -61,64 +61,54 @@ public struct PaidAppV3View: View {
     public var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                // PaidApp Top Header
-                HStack(spacing: 12) {
-                    AppLogoView(size: 28, cornerRadius: 6)
-                    Text("TohoStudio-PaidApp v3.0.0").font(.title3.bold())
-                    Text("ベースパック残高: ¥\(entitlements.basePackBalanceJPY.formatted())")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Color.green.opacity(0.16))
-                        .foregroundColor(.green)
-                        .cornerRadius(6)
-                    Spacer()
-                    Button("Paid-Info (課金＆使用量)↗️") { coordinator.openPaidInfo() }.buttonStyle(.bordered)
-                    Button("ストアアプリに戻る") { coordinator.open(.store) }.buttonStyle(.bordered)
-                    Button("プログラムを終了") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
-                }
-                .controlSize(.small)
-                .padding(12)
-                .background(Color(NSColor.controlBackgroundColor))
+                V3MiniAppTopBar(virtualPath: "Paid/PaidApp/\(selectedCategory.rawValue).html")
 
-                Divider()
+                HStack(spacing: 0) {
+                    // Left Category Sidebar (Keynote White Sidebar + Pale/Primary Blue Buttons)
+                    VStack(spacing: 7) {
+                        Text("公式有料機能")
+                            .font(.headline)
+                            .foregroundColor(.black)
+                            .padding(.top, 4)
 
-                HSplitView {
-                    // Left Category Sidebar
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("公式有料機能カテゴリ").font(.caption.bold()).foregroundColor(.secondary)
                         ForEach(V3PaidCategory.allCases) { cat in
-                            Button(action: {
+                            V3KeynoteSidebarButton(cat.rawValue, isSelected: selectedCategory == cat, height: 38, font: .caption.bold()) {
                                 selectedCategory = cat
                                 if isAuthenticatedForPaidSession {
                                     step = .actionMenu
                                 }
-                            }) {
-                                HStack {
-                                    Text(cat.rawValue).font(.subheadline.bold())
-                                    Spacer()
-                                }
-                                .padding(9)
-                                .background(selectedCategory == cat ? Color.purple.opacity(0.18) : Color.clear)
-                                .foregroundColor(selectedCategory == cat ? .purple : .primary)
-                                .cornerRadius(8)
-                            }.buttonStyle(.plain)
+                            }
                         }
-                        Divider().padding(.vertical, 6)
-                        Button("有料機能お試し券 (お試し広告)") {
+
+                        Divider().padding(.vertical, 4)
+
+                        V3KeynoteSidebarButton("有料機能お試し券", isSelected: step == .trialVouchers, height: 34, font: .caption.bold()) {
                             if isAuthenticatedForPaidSession { step = .trialVouchers }
                         }
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity)
-                        Spacer()
-                    }
-                    .padding(12)
-                    .frame(minWidth: 210, idealWidth: 230, maxWidth: 260)
+                        V3KeynoteSidebarButton("Paid-Info↗️", isSelected: false, height: 34, font: .caption.bold()) {
+                            coordinator.openPaidInfo()
+                        }
+                        V3KeynoteSidebarButton("ストアに戻る", isSelected: false, height: 34, font: .caption.bold()) {
+                            coordinator.open(.store)
+                        }
 
-                    // Right Step View
+                        Spacer()
+
+                        Text("残高: ¥\(entitlements.basePackBalanceJPY.formatted())")
+                            .font(.caption.bold())
+                            .foregroundColor(.green)
+                            .padding(.bottom, 6)
+                    }
+                    .padding(10)
+                    .frame(width: 215)
+                    .background(V3KeynoteTheme.sidebarBg)
+
+                    // Right Step View on SkyBlue Background
                     VStack {
                         stepContentView
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(V3KeynoteTheme.skyBlue)
                 }
             }
 

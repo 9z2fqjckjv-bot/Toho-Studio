@@ -81,51 +81,30 @@ public struct SlidesScenarioMakerV3View: View {
         .sheet(isPresented: $isShowingOptions) { slidesOptionsSheet }
     }
 
-    // MARK: - Slide 4: スライド＆シナリオメーカーホーム画面
+    // MARK: - Slide 5: スライド＆シナリオメーカーホーム画面 (3カラム Keynote 準拠)
 
     private var slidesHomeScreen: some View {
-        VStack(spacing: 18) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("スライド＆シナリオメーカーホーム画面").font(.largeTitle.bold())
-                    Text(".key / .gslides / .pptx / .txt / .md / .csv 認識＆キャラクターDB照合 (.tsssm)")
-                        .font(.subheadline).foregroundColor(.secondary)
-                }
-                Spacer()
-                AppLogoView(size: 48, cornerRadius: 10)
+        V3SoftwareHomeShell(rightHeaderTitle: "スライド＆シナリオメーカーホーム画面", adType: .processing) {
+            V3KeynoteButton("素材スタジオから読み込み", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                screen = .pickAsset
             }
-
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                slideCard("素材スタジオから読み込み", "AssetStudio/Asset のスライド・シナリオを読み込み", "folder.badge.gearshape", .teal) {
-                    screen = .pickAsset
-                }
-                slideCard("既存ファイルの読み込み", "Slides&ScenarioMaker/Project (.tsssm) を開く", "doc.richtext.fill", .blue) {
-                    screen = .pickProject
-                }
-                slideCard("空のファイルを作成", "空っぽのシーンを挿入し、編集ファイルを１から作成します。", "plus.rectangle.on.rectangle", .green) {
-                    appState.currentProjectName = "新規スライドシナリオ.tsssm"
-                    screen = .editor
-                }
-                slideCard("ストアを起動", "Keynote / PowerPoint / 独自機能拡張・テンプレートを導入", "bag.fill", .orange) {
-                    coordinator.open(.store)
-                }
-                slideCard("オブションを開く", "有料機能スイッチ・保存先・任意広告設定", "gearshape.fill", .purple) {
-                    isShowingOptions = true
-                }
-                slideCard("トップに戻る", "アプリトップ画面へ戻ります", "square.grid.2x2", .gray) {
-                    coordinator.returnToAppTop()
-                }
+            V3KeynoteButton("既存ファイルの読み込み", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                screen = .pickProject
             }
-
-            HStack {
-                Spacer()
-                Button("現在のスライド編集画面へ") { screen = .editor }
-                    .buttonStyle(.borderedProminent)
+            V3KeynoteButton("空のファイルを作成", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                appState.currentProjectName = "新規スライドシナリオ.tsssm"
+                screen = .editor
             }
-            Spacer()
-            V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
+            V3KeynoteButton("ストアを起動", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                coordinator.open(.store)
+            }
+            V3KeynoteButton("オブションを開く", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                isShowingOptions = true
+            }
+            V3KeynoteButton("トップに戻る", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                coordinator.returnToAppTop()
+            }
         }
-        .padding(24)
     }
 
     // MARK: - Editor Screen (3 Aspect Ratios × 11 Templates + Real SlideScenarioMakerView)

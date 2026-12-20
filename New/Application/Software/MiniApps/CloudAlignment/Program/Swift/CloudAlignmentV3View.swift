@@ -80,36 +80,37 @@ public struct CloudAlignmentV3View: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                AppLogoView(size: 28, cornerRadius: 6)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("CloudAlignment v3.0.0（無料機能）").font(.title3.bold())
-                    Text("クラウド接続・データ移行・独自ストレージ・TimeMachine（※有料のバックアップ＆同期とは別の無料連携機能です）")
-                        .font(.caption2).foregroundColor(.secondary)
-                }
-                Spacer()
-                Button("SecurityTools↗️") { coordinator.open(.securityTools) }.buttonStyle(.bordered)
-                Button("アプリトップを表示") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
-            }
-            .padding(12)
-            .background(Color(NSColor.controlBackgroundColor))
+            V3MiniAppTopBar(virtualPath: "CloudAIignment/Start/Step1.html")
 
-            Divider()
-
-            if isCloudAlignmentDisabledForever {
-                VStack(spacing: 12) {
-                    Image(systemName: "icloud.slash.fill").font(.system(size: 48)).foregroundColor(.secondary)
-                    Text("CloudAlignment は無効化されています（一度無効化すると再有効化できません）。").font(.headline)
-                    Button("アプリトップに戻る") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        stepBody
+            ZStack {
+                V3KeynoteTheme.skyBlue.ignoresSafeArea()
+                if isCloudAlignmentDisabledForever {
+                    VStack(spacing: 14) {
+                        Image(systemName: "icloud.slash.fill").font(.system(size: 48)).foregroundColor(.white)
+                        Text("CloudAlignment は無効化されています（一度無効化すると再有効化できません）。").font(.headline).foregroundColor(.black)
+                        V3KeynoteButton("アプリトップに戻る", color: V3KeynoteTheme.primaryBlue, width: 200, height: 42) {
+                            coordinator.returnToAppTop()
+                        }
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            HStack {
+                                Text("CloudAlignment（無料クラウド連携）")
+                                    .font(.title2.bold())
+                                    .foregroundColor(.white)
+                                Spacer()
+                                V3KeynoteButton("SecurityTools↗️", color: V3KeynoteTheme.paleBlue, width: 150, height: 32, font: .caption.bold()) {
+                                    coordinator.open(.securityTools)
+                                }
+                            }
+                            stepBody
+                        }
+                        .padding(26)
                     }
-                    .padding(24)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 

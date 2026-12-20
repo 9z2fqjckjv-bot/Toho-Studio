@@ -125,85 +125,33 @@ public struct MovieMakerV3View: View {
         }
     }
 
-    // MARK: - Slide 4: ムービーメーカーホーム画面
+    // MARK: - Slide 4-5: ムービーメーカーホーム画面 (3カラム Keynote 準拠)
 
     private var movieHomeScreen: some View {
-        VStack(spacing: 18) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ムービーメーカーホーム画面")
-                        .font(.largeTitle.bold())
-                    Text("いずれかを選択 — 拡張子プラン: \(entitlements.activeExtensionTier.rawValue) (\(entitlements.activeExtensionTier.movieExtensions.joined(separator: ", ")))")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
-                Spacer()
-                AppLogoView(size: 48, cornerRadius: 10)
+        V3SoftwareHomeShell(rightHeaderTitle: "ムービーメーカーホーム画面", adType: .processing) {
+            V3KeynoteButton("スライド＆シナリオメーカーから読み込み", color: V3KeynoteTheme.cyanButton, width: 310, height: 42, font: .subheadline.bold()) {
+                screen = .pickSlideScenario
             }
-
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                homeActionCard(
-                    title: "スライド＆シナリオメーカーから読み込み",
-                    subtitle: "Application/Software/Slides&ScenarioMaker/Project から読み込み",
-                    icon: "doc.richtext.fill",
-                    color: .teal
-                ) { screen = .pickSlideScenario }
-
-                homeActionCard(
-                    title: "素材スタジオから読み込み",
-                    subtitle: "Application/Software/AssetStudio/Asset の動画素材を読み込み",
-                    icon: "folder.badge.gearshape",
-                    color: .indigo
-                ) { screen = .pickAsset }
-
-                homeActionCard(
-                    title: "既存ファイルの読み込み",
-                    subtitle: "Application/Software/MovieMaker/Project (.tsmm / .tsvm) を開く",
-                    icon: "film.stack",
-                    color: .blue
-                ) { screen = .pickProject }
-
-                homeActionCard(
-                    title: "空のファイルを作成",
-                    subtitle: "タイムラインに何も入れずに、編集ファイルを１から作成します。",
-                    icon: "plus.rectangle.on.folder",
-                    color: .green
-                ) {
-                    appState.currentProjectName = "新規ムービープロジェクト.tsmm"
-                    screen = .editor
-                }
-
-                homeActionCard(
-                    title: "ストアを起動",
-                    subtitle: "有料機能の購入とインストールが出来ます。",
-                    icon: "bag.fill",
-                    color: .orange
-                ) { coordinator.open(.store) }
-
-                homeActionCard(
-                    title: "オブションを開く",
-                    subtitle: "入出力・有料機能スイッチ・保存先・任意広告の設定",
-                    icon: "gearshape.fill",
-                    color: .purple
-                ) { isShowingOptionsModal = true }
+            V3KeynoteButton("素材スタジオから読み込み", color: V3KeynoteTheme.cyanButton, width: 310, height: 42) {
+                screen = .pickAsset
             }
-
-            HStack {
-                Button(action: { coordinator.returnToAppTop() }) {
-                    Label("トップに戻る（アプリトップを表示します。）", systemImage: "square.grid.2x2")
-                }
-                .buttonStyle(.bordered)
-                Spacer()
-                Button(action: { screen = .editor }) {
-                    Label("現在の編集画面へ直接移動", systemImage: "arrow.right.circle.fill")
-                }
-                .buttonStyle(.borderedProminent)
+            V3KeynoteButton("既存ファイルの読み込み", color: V3KeynoteTheme.cyanButton, width: 310, height: 42) {
+                screen = .pickProject
             }
-
-            Spacer()
-            V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
+            V3KeynoteButton("空のファイルを作成", color: V3KeynoteTheme.cyanButton, width: 310, height: 42) {
+                appState.currentProjectName = "新規ムービープロジェクト.tsmm"
+                screen = .editor
+            }
+            V3KeynoteButton("ストアを起動", color: V3KeynoteTheme.cyanButton, width: 310, height: 42) {
+                coordinator.open(.store)
+            }
+            V3KeynoteButton("オブションを開く", color: V3KeynoteTheme.cyanButton, width: 310, height: 42) {
+                isShowingOptionsModal = true
+            }
+            V3KeynoteButton("トップに戻る", color: V3KeynoteTheme.cyanButton, width: 310, height: 42) {
+                coordinator.returnToAppTop()
+            }
         }
-        .padding(24)
     }
 
     // MARK: - Editor Screen (3 Aspect Ratios + Templates + Quick Toolbar + Edit Bar + Playback Bar)

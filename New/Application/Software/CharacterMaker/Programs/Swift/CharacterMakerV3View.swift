@@ -77,49 +77,27 @@ public struct CharacterMakerV3View: View {
     // MARK: - Slide 4: キャラクターメーカーホーム画面
 
     private var characterHomeScreen: some View {
-        VStack(spacing: 18) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("キャラクターメーカーホーム画面").font(.largeTitle.bold())
-                    Text("PSDTool準拠・立ち絵改変・背景・テロップ制作 — 対応拡張子: \(entitlements.activeExtensionTier.characterExtensions.joined(separator: ", "))")
-                        .font(.subheadline).foregroundColor(.secondary)
-                }
-                Spacer()
-                AppLogoView(size: 48, cornerRadius: 10)
+        V3SoftwareHomeShell(rightHeaderTitle: "キャラメーカーホーム画面", adType: .processing) {
+            V3KeynoteButton("素材スタジオから読み込み", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                screen = .pickAsset
             }
-
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                charCard("素材スタジオから読み込み", "AssetStudio/Asset の画像・PSD素材を読み込み", "photo.on.rectangle.angled", .pink) {
-                    screen = .pickAsset
-                }
-                charCard("既存ファイルの読み込み", "CharacterMaker/Project (.tscm) を開く", "folder.fill", .purple) {
-                    screen = .pickProject
-                }
-                charCard("空のファイルを作成", "ゼロからペイント・立ち絵・背景・テロップを作成", "paintbrush.pointed.fill", .blue) {
-                    appState.currentProjectName = "新規キャラクター.tscm"
-                    screen = .editor
-                }
-                charCard("ストアを起動", "有料機能・立ち絵・素材パックを取得", "bag.fill", .orange) {
-                    coordinator.open(.store)
-                }
-                charCard("オブションを開く", "有料機能スイッチ・保存先・任意広告設定", "gearshape.fill", .teal) {
-                    isShowingOptions = true
-                }
-                charCard("トップに戻る", "アプリトップ画面へ戻ります", "square.grid.2x2", .gray) {
-                    coordinator.returnToAppTop()
-                }
+            V3KeynoteButton("既存ファイルの読み込み", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                screen = .pickProject
             }
-
-            HStack {
-                Spacer()
-                Button("現在の編集画面へ移動") { screen = .editor }
-                    .buttonStyle(.borderedProminent)
+            V3KeynoteButton("空のファイルを作成", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                appState.currentProjectName = "新規キャラクター.tscm"
+                screen = .editor
             }
-
-            Spacer()
-            V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
+            V3KeynoteButton("ストアを起動", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                coordinator.open(.store)
+            }
+            V3KeynoteButton("オブションを開く", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                isShowingOptions = true
+            }
+            V3KeynoteButton("トップに戻る", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+                coordinator.returnToAppTop()
+            }
         }
-        .padding(24)
     }
 
     // MARK: - Editor Screen (3 Aspect Ratios × 7 Templates + Real CharacterMakerCanvas)

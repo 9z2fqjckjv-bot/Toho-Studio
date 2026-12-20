@@ -72,31 +72,38 @@ public struct OnboardingWizardV3View: View {
     public init() {}
 
     public var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                AppLogoView(size: 32, cornerRadius: 8)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Toho-Studio v3.0.0 初回セットアップ").font(.headline)
-                    Text("ステップ \(phase.rawValue + 1) / \(V3OnboardingPhase.allCases.count)").font(.caption).foregroundColor(.secondary)
-                }
-                Spacer()
-                ProgressView(value: Double(phase.rawValue + 1), total: Double(V3OnboardingPhase.allCases.count))
-                    .frame(width: 180)
-            }
-            .padding(14)
-            .background(Color(NSColor.controlBackgroundColor))
+        ZStack {
+            V3KeynoteTheme.skyBlue.ignoresSafeArea()
 
-            Divider()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    phaseView
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    AppLogoView(size: 28, cornerRadius: 6)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Toho-Studio v3.0.0 初回セットアップ").font(.headline).foregroundColor(.black)
+                        Text("ステップ \(phase.rawValue + 1) / \(V3OnboardingPhase.allCases.count)").font(.caption).foregroundColor(.black.opacity(0.65))
+                    }
+                    Spacer()
+                    ProgressView(value: Double(phase.rawValue + 1), total: Double(V3OnboardingPhase.allCases.count))
+                        .frame(width: 180)
+                        .tint(V3KeynoteTheme.primaryBlue)
                 }
-                .padding(28)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(V3KeynoteTheme.miniAppTopBarGray)
+
+                Divider()
+
+                ScrollView {
+                    VStack(alignment: .center, spacing: 20) {
+                        phaseView
+                    }
+                    .padding(32)
+                    .frame(maxWidth: .infinity)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: 780, minHeight: 580)
+        .frame(minWidth: 820, minHeight: 600)
         .sheet(isPresented: $isShowingAuthWebView) {
             VStack(spacing: 0) {
                 HStack {
@@ -156,25 +163,39 @@ public struct OnboardingWizardV3View: View {
             }
 
         case .accountChoice:
-            VStack(alignment: .leading, spacing: 16) {
-                Text("TohoStudioへようこそ").font(.largeTitle.bold())
-                Text("まず手始めに、以下のいずれかをお選びください。").foregroundColor(.secondary)
-                HStack(spacing: 14) {
-                    accountOptionCard("NanndemoyaCloud", "有料機能・TohoAIStudio・独自ストレージ全対応 (推奨)", "cloud.fill", .blue) {
+            VStack(spacing: 22) {
+                Text("TohoStudioへようこそ")
+                    .font(.system(size: 40, weight: .bold))
+                    .foregroundColor(.white)
+                Text("まず手始めに、以下のいずれかをお選びください。")
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundColor(.white)
+
+                VStack(spacing: 16) {
+                    V3KeynoteButton("NanndemoyaCloud", color: V3KeynoteTheme.primaryBlue, width: 280, height: 50, font: .title3.bold()) {
                         phase = .nanndemoyaDomainAuth
                     }
-                    accountOptionCard("Googleアカウント", "GoogleAuthPlatform 認証＋Googleドライブ15GB連携", "g.circle.fill", .green) {
+                    V3KeynoteButton("Googleアカウント", color: V3KeynoteTheme.primaryBlue, width: 280, height: 50, font: .title3.bold()) {
                         authBridge.acceptProfile(NanndemoyaAuthenticatedProfile(accountType: "Google", email: "creator@gmail.com", name: "Googleユーザー", domain: "gmail.com"))
                         phase = .featureTour
                     }
-                    accountOptionCard("ローカルアカウント", "氏名・生年月日・電話番号・パスワード登録 (予備認証対応)", "person.crop.circle.fill", .orange) {
+                    V3KeynoteButton("ローカルアカウント", color: V3KeynoteTheme.primaryBlue, width: 280, height: 50, font: .title3.bold()) {
                         phase = .localAccountSetup
                     }
                 }
-                Button("困った時は…（アカウントヘルプを開く）") {
+                .padding(.top, 10)
+
+                Button("困った時は…") {
                     coordinator.openDocument(relativePath: "Helps/Guide/SetUp/account/アカウント.md", title: "アカウントについて")
-                }.buttonStyle(.link)
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(.black)
+                .underline()
+                .font(.callout.bold())
+                .padding(.top, 4)
             }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
 
         case .nanndemoyaDomainAuth:
             VStack(alignment: .leading, spacing: 16) {
@@ -354,54 +375,113 @@ public struct OnboardingWizardV3View: View {
             }
 
         case .policyConsent:
-            VStack(alignment: .leading, spacing: 14) {
-                Text("TohoStudioを使うための準備が出来ました！ あとはポリシーの同意のみです。").font(.title2.bold())
+            VStack(spacing: 18) {
+                Text("TohoStudioを使うための準備が出来ました！")
+                    .font(.system(size: 32, weight: .bold))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+                Text("あとはポリシーの同意またはスキップのみです！")
+                    .font(.headline)
+                    .foregroundColor(.black)
+
                 Picker("表示ドキュメント", selection: $policyTab) {
                     Text("利用規約 (\(termsPage)/10)").tag("利用規約")
                     Text("プライバシーポリシー (\(privacyPage)/6)").tag("プライバシーポリシー")
-                }.pickerStyle(.segmented)
-
-                GroupBox(policyTab) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if policyTab == "利用規約" {
-                            Text("TohoStudio利用規約 (ページ \(termsPage) / 10) — 本規約・東方二次創作ガイドライン・何でも屋ポリシー・内蔵6ソフト＆ミニソフト10種の遵守規定。")
-                            HStack {
-                                Button("前のページ") { termsPage = max(1, termsPage - 1) }.disabled(termsPage <= 1)
-                                Button("次のページ") { termsPage = min(10, termsPage + 1) }.disabled(termsPage >= 10)
-                                Spacer()
-                                Button("利用規約ドキュメントを開く") {
-                                    coordinator.openDocument(relativePath: "Helps/ポリシー/TohoStudio利用規約.md", title: "TohoStudio利用規約")
-                                }
-                            }.buttonStyle(.bordered).controlSize(.small)
-                        } else {
-                            Text("TohoStudioプライバシーポリシー (ページ \(privacyPage) / 6) — パスワード・ローカルパスキー・編集ファイル・非公開素材は取得しません。")
-                            HStack {
-                                Button("前のページ") { privacyPage = max(1, privacyPage - 1) }.disabled(privacyPage <= 1)
-                                Button("次のページ") { privacyPage = min(6, privacyPage + 1) }.disabled(privacyPage >= 6)
-                                Spacer()
-                                Button("プライバシーポリシーを開く") {
-                                    coordinator.openDocument(relativePath: "Helps/ポリシー/TohoStudioプライバシーポリシー.md", title: "TohoStudioプライバシーポリシー")
-                                }
-                            }.buttonStyle(.bordered).controlSize(.small)
-                        }
-                    }.padding(6)
                 }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 420)
 
-                Toggle("「TohoStudio」利用規約に同意します", isOn: $coordinator.agreedToTermsV3)
-                Toggle("「TohoStudio」プライバシーポリシー（仮想Mac環境情報・日次プログラム実行ログ送信を含む）に同意します", isOn: $coordinator.agreedToPrivacyV3)
+                VStack(alignment: .leading, spacing: 8) {
+                    if policyTab == "利用規約" {
+                        Text("TohoStudio利用規約 (ページ \(termsPage) / 10) — 本規約・東方二次創作ガイドライン・何でも屋ポリシー・内蔵6ソフト＆ミニソフト10種の遵守規定。")
+                            .foregroundColor(.black)
+                        HStack {
+                            Button("前のページ") { termsPage = max(1, termsPage - 1) }.disabled(termsPage <= 1)
+                            Button("次のページ") { termsPage = min(10, termsPage + 1) }.disabled(termsPage >= 10)
+                            Spacer()
+                            Button("ドキュメントを開く") {
+                                coordinator.openDocument(relativePath: "Helps/ポリシー/TohoStudio利用規約.md", title: "TohoStudio利用規約")
+                            }
+                            Button("利用規約をスキップ") {
+                                coordinator.agreedToTermsV3 = true
+                                policyTab = "プライバシーポリシー"
+                            }
+                        }.buttonStyle(.bordered).controlSize(.small)
+                    } else {
+                        Text("TohoStudioプライバシーポリシー (ページ \(privacyPage) / 6) — パスワード・ローカルパスキー・編集ファイル・非公開素材は取得しません。")
+                            .foregroundColor(.black)
+                        HStack {
+                            Button("前のページ") { privacyPage = max(1, privacyPage - 1) }.disabled(privacyPage <= 1)
+                            Button("次のページ") { privacyPage = min(6, privacyPage + 1) }.disabled(privacyPage >= 6)
+                            Spacer()
+                            Button("ドキュメントを開く") {
+                                coordinator.openDocument(relativePath: "Helps/ポリシー/TohoStudioプライバシーポリシー.md", title: "TohoStudioプライバシーポリシー")
+                            }
+                            Button("プライバシーポリシーをスキップ") {
+                                coordinator.agreedToPrivacyV3 = true
+                            }
+                        }.buttonStyle(.bordered).controlSize(.small)
+                    }
+                }
+                .padding(14)
+                .background(Color.white.opacity(0.72))
+                .cornerRadius(8)
+                .frame(maxWidth: 660)
 
+                // Keynote Slide 115 exact pink consent checkboxes
+                VStack(spacing: 14) {
+                    HStack {
+                        Text("「TohoStudio」利用規約")
+                            .font(.headline)
+                            .foregroundColor(.black)
+                        Spacer()
+                        Button(action: { coordinator.agreedToTermsV3.toggle() }) {
+                            ZStack {
+                                Rectangle()
+                                    .fill(V3KeynoteTheme.pinkAction)
+                                    .frame(width: 28, height: 28)
+                                if coordinator.agreedToTermsV3 {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundColor(.black)
+                                }
+                            }
+                        }.buttonStyle(.plain)
+                    }
+                    HStack {
+                        Text("「TohoStudio」プライバシーポリシー")
+                            .font(.headline)
+                            .foregroundColor(.black)
+                        Spacer()
+                        Button(action: { coordinator.agreedToPrivacyV3.toggle() }) {
+                            ZStack {
+                                Rectangle()
+                                    .fill(V3KeynoteTheme.pinkAction)
+                                    .frame(width: 28, height: 28)
+                                if coordinator.agreedToPrivacyV3 {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundColor(.black)
+                                }
+                            }
+                        }.buttonStyle(.plain)
+                    }
+                }
+                .frame(maxWidth: 420)
+                .padding(.vertical, 8)
+
+                // Keynote Slide 115 bottom row: Orange Quit (left) & Blue Proceed (right)
                 HStack {
-                    Button("アプリケーションを終了", role: .destructive) { NSApplication.shared.terminate(nil) }.buttonStyle(.bordered)
-                    Button("利用規約をスキップ") {
-                        coordinator.agreedToTermsV3 = true
-                        policyTab = "プライバシーポリシー"
-                    }.buttonStyle(.bordered)
-                    Button("プライバシーポリシーをスキップ") {
-                        coordinator.agreedToPrivacyV3 = true
-                    }.buttonStyle(.bordered)
+                    V3KeynoteButton("アプリケーションを終了", color: V3KeynoteTheme.orangeAction, width: 210, height: 46) {
+                        NSApplication.shared.terminate(nil)
+                    }
                     Spacer()
-                    // Per main.key Slide 100: button disabled until BOTH checkboxes checked!
-                    Button("全て選択して次へ") {
+                    V3KeynoteButton(
+                        "全て選択して次へ",
+                        color: (coordinator.agreedToTermsV3 && coordinator.agreedToPrivacyV3) ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.primaryBlue.opacity(0.45),
+                        width: 210,
+                        height: 46
+                    ) {
                         phase = .finalVerification
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
                             linuxAuth.sendDeviceRegistrationTelemetry()
@@ -411,9 +491,10 @@ public struct OnboardingWizardV3View: View {
                             coordinator.returnToAppTop()
                         }
                     }
-                    .buttonStyle(.borderedProminent)
                     .disabled(!(coordinator.agreedToTermsV3 && coordinator.agreedToPrivacyV3))
                 }
+                .frame(maxWidth: 680)
+                .padding(.top, 10)
             }
 
         case .finalVerification:

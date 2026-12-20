@@ -37,43 +37,73 @@ public struct PolicyCheckerV3View: View {
 
     public init() {}
 
+    private var policyVirtualPath: String {
+        switch section {
+        case .tohoTerms: return "PolicyChecker/Toho-Stuido/Terms_of_service/\(articleIndex)st.html"
+        case .tohoPrivacy: return "PolicyChecker/Toho-Stuido/Privacy_Policy/\(articleIndex)st.html"
+        case .tohoSCTL: return "PolicyChecker/Toho-Stuido/SCTL.html"
+        case .nanndemoyaTerms: return "PolicyChecker/Nanndemoya/Terms_of_service/\(articleIndex)st.html"
+        case .nanndemoyaPrivacy: return "PolicyChecker/Nanndemoya/Privacy_Policy/\(articleIndex)st.html"
+        case .nanndemoyaSCTL: return "PolicyChecker/Nanndemoya/SCTL.html"
+        case .legalRegulations: return "PolicyChecker/Legal_Regulations.html"
+        case .complianceAudit: return "PolicyChecker/Compliance_Audit.html"
+        }
+    }
+
+    private var rightSidebarArticleSpec: (count: Int, suffix: String)? {
+        switch section {
+        case .tohoTerms, .tohoPrivacy: return (6, "項")
+        case .nanndemoyaTerms: return (8, "項")
+        case .nanndemoyaPrivacy: return (8, "条")
+        default: return nil
+        }
+    }
+
     public var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                HStack {
-                    AppLogoView(size: 28, cornerRadius: 6)
-                    Text("PolicyChecker ミニソフト v3.0.0").font(.title3.bold())
-                    Spacer()
-                    Button("アプリトップに戻ります") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
-                }
-                .padding(12)
-                .background(Color(NSColor.controlBackgroundColor))
+                // Keynote Slide 3 Top Bar
+                V3MiniAppTopBar(virtualPath: policyVirtualPath)
 
-                Divider()
-
-                HSplitView {
-                    VStack(alignment: .leading, spacing: 5) {
+                // Keynote Slide 3 3-Column Layout: [Left Sidebar] [SkyBlue Content] [Right Article Sidebar]
+                HStack(spacing: 0) {
+                    VStack(spacing: 8) {
                         ForEach(PolicyCheckerSection.allCases) { sec in
-                            Button(action: { section = sec; articleIndex = 1 }) {
-                                Text(sec.rawValue)
-                                    .font(.caption.bold())
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(8)
-                                    .background(section == sec ? Color.green.opacity(0.18) : Color.clear)
-                                    .cornerRadius(8)
-                            }.buttonStyle(.plain)
+                            V3KeynoteSidebarButton(sec.rawValue, isSelected: section == sec, height: 42, font: .caption.bold()) {
+                                section = sec
+                                articleIndex = 1
+                            }
                         }
                         Spacer()
                     }
-                    .padding(10).frame(minWidth: 225, idealWidth: 245)
+                    .padding(10)
+                    .frame(width: 205)
+                    .background(V3KeynoteTheme.sidebarBg)
 
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 16) {
                             sectionDetailView
                         }
-                        .padding(22)
+                        .padding(28)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(V3KeynoteTheme.skyBlue)
+                    .foregroundColor(.black)
+
+                    if let spec = rightSidebarArticleSpec {
+                        VStack(spacing: 8) {
+                            ForEach(1...spec.count, id: \.self) { idx in
+                                V3KeynoteSidebarButton("第\(idx)\(spec.suffix)", isSelected: articleIndex == idx, height: 40, font: .subheadline.bold()) {
+                                    articleIndex = idx
+                                }
+                            }
+                            Spacer()
+                        }
+                        .padding(10)
+                        .frame(width: 145)
+                        .background(V3KeynoteTheme.sidebarBg)
+                    }
                 }
             }
 

@@ -85,35 +85,34 @@ public struct TohoAIStudioV3View: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            // Top Bar
-            HStack(spacing: 12) {
-                AppLogoView(size: 28, cornerRadius: 6)
-                Text("TohoAIStudio v3.0.0").font(.title3.bold())
+            V3MiniAppTopBar(virtualPath: "TohoAIStudio/\(screen == .home ? "top" : "setup").html")
+
+            // Compact Quota & Nav Strip
+            HStack(spacing: 10) {
                 Button(action: { screen = .settings }) {
                     HStack(spacing: 6) {
-                        Image(systemName: "sparkles").foregroundColor(.cyan)
+                        Image(systemName: "sparkles").foregroundColor(V3KeynoteTheme.primaryBlue)
                         Text("\(linuxService.userQuota.plan_name) | 残プロンプト: \(linuxService.userQuota.remaining_prompts) (広告枠: \(linuxService.userQuota.breakdown.ad_bonus_remaining))")
                             .font(.caption.bold())
+                            .foregroundColor(.black)
                     }
                     .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Color.cyan.opacity(0.14))
-                    .cornerRadius(8)
+                    .background(Color.white.opacity(0.75))
+                    .cornerRadius(6)
                 }.buttonStyle(.plain)
 
                 Spacer()
-                Button("ホーム") { screen = .home }
-                Button("オプション") { screen = .options }
-                Button("設定") { screen = .settings }
-                Button("アプリトップ") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
+                V3KeynoteButton("ホーム", color: screen == .home ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.paleBlue, width: 90, height: 28, font: .caption.bold()) { screen = .home }
+                V3KeynoteButton("オプション", color: screen == .options ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.paleBlue, width: 90, height: 28, font: .caption.bold()) { screen = .options }
+                V3KeynoteButton("設定", color: screen == .settings ? V3KeynoteTheme.primaryBlue : V3KeynoteTheme.paleBlue, width: 80, height: 28, font: .caption.bold()) { screen = .settings }
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .padding(10)
-            .background(Color(NSColor.controlBackgroundColor))
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(V3KeynoteTheme.sidebarBg)
 
             Divider()
 
-            Group {
+            ZStack {
+                V3KeynoteTheme.skyBlue.ignoresSafeArea()
                 switch screen {
                 case .setupWelcome: setupWelcomeView
                 case .setupNanndemoyaAuth: setupNanndemoyaAuthView
@@ -140,15 +139,24 @@ public struct TohoAIStudioV3View: View {
     // MARK: - Slides 3-14: Setup Wizard
 
     private var setupWelcomeView: some View {
-        VStack(spacing: 20) {
+        // Keynote TohoAIStudio.key Slide 3 exact layout: SkyBlue + White Title + Blue Start + Pink Return
+        VStack(spacing: 22) {
             Spacer()
-            AppLogoView(size: 72, cornerRadius: 16)
-            Text("TohoAIStudioへようこそ。").font(.largeTitle.bold())
-            Text("ご利用になられる前に、初回設定をします。").foregroundColor(.secondary)
-            HStack(spacing: 14) {
-                Button("アプリトップに戻る") { coordinator.returnToAppTop() }.buttonStyle(.bordered)
-                Button("初回設定を始める") { screen = .setupNanndemoyaAuth }.buttonStyle(.borderedProminent)
+            Text("TohoAIStudioへようこそ。")
+                .font(.system(size: 40, weight: .bold))
+                .foregroundColor(.white)
+            Text("ご利用になられる前に、初回設定をします。")
+                .font(.system(size: 26, weight: .medium))
+                .foregroundColor(.white)
+            VStack(spacing: 16) {
+                V3KeynoteButton("初回設定を始める", color: V3KeynoteTheme.primaryBlue, width: 240, height: 50, font: .title3.bold()) {
+                    screen = .setupNanndemoyaAuth
+                }
+                V3KeynoteButton("アプリトップに戻る", color: V3KeynoteTheme.pinkAction, width: 240, height: 50, font: .title3.bold()) {
+                    coordinator.returnToAppTop()
+                }
             }
+            .padding(.top, 10)
             Spacer()
         }
     }

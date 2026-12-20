@@ -37,42 +37,36 @@ public struct SecurityToolsV3View: View {
 
     public init() {}
 
+    private var securityVirtualPath: String {
+        selectedTab == .top ? "SecurityTools/top.html" : "SecurityTools/\(selectedTab.rawValue).html"
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                AppLogoView(size: 28, cornerRadius: 6)
-                Text("SecurityTools ミニソフト v3.0.0").font(.title3.bold())
-                Spacer()
-                Button("アプリトップを表示") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
-            }
-            .padding(12)
-            .background(Color(NSColor.controlBackgroundColor))
+            V3MiniAppTopBar(virtualPath: securityVirtualPath)
 
-            Divider()
-
-            HSplitView {
-                VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 0) {
+                VStack(spacing: 7) {
                     ForEach(SecurityToolsServiceTab.allCases) { tab in
-                        Button(action: { selectedTab = tab }) {
-                            Text(tab.rawValue)
-                                .font(.subheadline.bold())
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(8)
-                                .background(selectedTab == tab ? Color.yellow.opacity(0.22) : Color.clear)
-                                .cornerRadius(8)
-                        }.buttonStyle(.plain)
+                        V3KeynoteSidebarButton(tab.rawValue, isSelected: selectedTab == tab, height: 36, font: .caption.bold()) {
+                            selectedTab = tab
+                        }
                     }
                     Spacer()
                 }
-                .padding(10).frame(minWidth: 210, idealWidth: 230)
+                .padding(10)
+                .frame(width: 215)
+                .background(V3KeynoteTheme.sidebarBg)
 
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 18) {
                         detailView
                     }
-                    .padding(22)
+                    .padding(26)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(V3KeynoteTheme.skyBlue)
             }
         }
         .sheet(isPresented: $isShowingNanndemoyaWebAuth) {

@@ -1,7 +1,21 @@
-# Toho-Studio v3.0.1 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.0.2 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.0.1` (`Powerd By zuyasi & Nanndemoya`)
+- **バージョン**: `v3.0.2` (`Powerd By zuyasi & Nanndemoya`)
 - **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + VirtualBuddy 仮想Mac / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.0.1 → v3.0.2）
+
+1. **Keynote UI指示書（全24ファイル・861スライド）忠実準拠デザインシステム刷新 (`V3SharedUI.swift`)**:
+   - 指示書統一カラーパレット（`V3KeynoteTheme`：スカイブルー `#A6D2F5`、プライマリブルー `#6C9BF2`、ペールブルー `#AEC8EC`、シアン `#2AA8FF`、オレンジ `#F58B3B`、ピンク `#F5A3C7`、ダークレッドアイコン `#8D1500`、ダークグレー帯 `#606060`、エディタ黒背景）を実装。
+   - 共通コンポーネント `V3KeynoteButton`、`V3KeynoteSidebarButton`、`V3MiniAppTopBar`（仮想 `.html` パス・ロゴ・ブルーホーム）、`V3SoftwareHomeShell`（左右真っ黒縦長広告枠＋ダークグレー中央＋シアンボタン群）、`V3QuickToolbarBar`（8連ダークレッドアイコン）、`V3DirectoryFilePickerView`（3カラムファイル選択）を全面刷新。
+2. **アプリトップ ＆ オンボーディング (`main.key` 準拠)**:
+   - アプリトップ画面（Slide 118）をスカイブルー背景・白見出し・右上ダークレッド本アイコン・中段6内蔵ソフト横1列・下段10ミニソフト横1列・左下オレンジ終了＆右下ブルー仮想Linux接続フッターへ刷新。
+   - 初回オンボーディング（Slide 10〜117）をスカイブルー背景・ブルー四角ボタン・ピンク同意チェックボックスへ刷新。
+3. **6内蔵ソフト・10ミニソフト・PaidProgram 全21画面の指示書忠実化**:
+   - 内蔵5ソフトのホーム画面を3カラム構成へ統一、素材スタジオを白左サイドバー＋ライトグレー検索バー＋真っ黒背景へ刷新（v3.0.1 外部フォルダ一括取り込み＆D&D機能を完全維持）。
+   - Store / Browzer / PolicyChecker / Rreseter / Storage&PerformanceSaver / AquesTalk / Language&Area / SecurityTools / CloudAlignment / TohoAIStudio / Paid-Info / PaidApp の全画面を各 `.key` 指示書レイアウトへ統一。
 
 ---
 

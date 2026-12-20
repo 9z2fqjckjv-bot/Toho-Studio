@@ -48,7 +48,7 @@ public struct BrowzerV3View: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            // Browser Chrome: Tab Bar + Address Bar
+            // Browser Chrome: Tab Bar
             HStack(spacing: 6) {
                 if isGuestMode {
                     Text("ゲスト").font(.caption2.bold()).padding(.horizontal, 6).padding(.vertical, 2)
@@ -58,37 +58,58 @@ public struct BrowzerV3View: View {
                     HStack(spacing: 4) {
                         ForEach(tabs) { tab in
                             HStack(spacing: 4) {
-                                Text(tab.title).font(.caption).lineLimit(1)
+                                Text(tab.title).font(.caption).foregroundColor(.black).lineLimit(1)
                                 if tabs.count > 1 {
-                                    Button("×") { closeTab(tab.id) }.buttonStyle(.plain).font(.caption2)
+                                    Button("×") { closeTab(tab.id) }.buttonStyle(.plain).font(.caption2).foregroundColor(.black)
                                 }
                             }
-                            .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(activeTabId == tab.id ? Color.accentColor.opacity(0.2) : Color(NSColor.windowBackgroundColor))
-                            .cornerRadius(6)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(activeTabId == tab.id ? V3KeynoteTheme.skyBlue : Color.white.opacity(0.75))
+                            .cornerRadius(4)
                             .onTapGesture { selectTab(tab) }
                         }
                     }
                 }
-                Button("+") { openNewTab(url: "browzer://New", title: "新しいタブ") }.buttonStyle(.bordered).controlSize(.small)
+                Button("+") { openNewTab(url: "browzer://New", title: "新しいタブ") }
+                    .buttonStyle(.bordered).controlSize(.mini)
                 Spacer()
-                Button("アプリトップ") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent).controlSize(.small)
             }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Color(NSColor.controlBackgroundColor))
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(V3KeynoteTheme.miniAppTopBarGray)
 
-            HStack(spacing: 8) {
-                Button { navigateTo("browzer://home") } label: { Image(systemName: "house.fill") }.help("ホーム (browzer://home)")
-                Button { navigateTo("browzer://New") } label: { Image(systemName: "plus.square") }.help("新しいタブ")
-                TextField("URL または検索語句を入力 (browzer://New, browzer://home, https://...)", text: $addressBarText)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { navigateTo(addressBarText) }
-                Button("移動") { navigateTo(addressBarText) }.buttonStyle(.borderedProminent)
-                Button { navigateTo("browzer://settings/ProFiles") } label: { Image(systemName: "gearshape.fill") }.help("設定画面を開く")
+            // Keynote Slide 6 Address Bar: [Blue Home Icon] [Gray Address Bar] [Blue Settings Gear]
+            HStack(spacing: 12) {
+                Button { coordinator.returnToAppTop() } label: {
+                    Image(systemName: "house.fill")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(V3KeynoteTheme.primaryBlue)
+                }
+                .buttonStyle(.plain)
+                .help("アプリトップに戻る")
+
+                HStack {
+                    TextField("browzer://New", text: $addressBarText)
+                        .textFieldStyle(.plain)
+                        .foregroundColor(.white)
+                        .multilineTextAlignment(.center)
+                        .font(.system(size: 13, weight: .semibold))
+                        .onSubmit { navigateTo(addressBarText) }
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 28)
+                .background(Color(white: 0.78))
+                .cornerRadius(6)
+
+                Button { navigateTo("browzer://settings/ProFiles") } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(V3KeynoteTheme.primaryBlue)
+                }
+                .buttonStyle(.plain)
+                .help("設定画面を開く")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .padding(.horizontal, 10).padding(.vertical, 6)
+            .padding(.horizontal, 14).padding(.vertical, 6)
+            .background(V3KeynoteTheme.miniAppTopBarGray)
 
             Divider()
 
@@ -136,28 +157,43 @@ public struct BrowzerV3View: View {
     // MARK: - browzer://New (Slide 6)
 
     private var browzerNewTabPage: some View {
-        ScrollView {
-            VStack(spacing: 22) {
-                AppLogoView(size: 64, cornerRadius: 14).padding(.top, 24)
-                Text("Toho-Studio Browzer").font(.largeTitle.bold())
-                HStack {
-                    TextField("ここに検索したい語句を入力します。(\(searchEngine))", text: $searchInput)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(maxWidth: 480)
-                        .onSubmit { performSearch() }
-                    Button("検索") { performSearch() }.buttonStyle(.borderedProminent)
-                }
+        ZStack {
+            V3KeynoteTheme.skyBlue.ignoresSafeArea()
+            ScrollView {
+                VStack(spacing: 20) {
+                    AppLogoView(size: 88, cornerRadius: 4).padding(.top, 24)
+                    Text("Toho-Studio")
+                        .font(.system(size: 32, weight: .regular))
+                        .foregroundColor(.black)
 
-                GroupBox("よく利用するWebページ") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 180))], spacing: 10) {
-                        ForEach(bookmarks, id: \.url) { bm in
-                            Button(action: { navigateTo(bm.url) }) {
-                                VStack(spacing: 4) {
-                                    Text(bm.title).font(.headline).lineLimit(1)
-                                    Text(bm.url).font(.caption2).foregroundColor(.secondary).lineLimit(1)
-                                }.frame(maxWidth: .infinity).padding(10)
-                                .background(Color(NSColor.controlBackgroundColor)).cornerRadius(8)
-                            }.buttonStyle(.plain)
+                    // Keynote Slide 6 Gray Search Box + Blue Magnifying Glass
+                    HStack(spacing: 12) {
+                        TextField("ここに検索したい語句を入力します。", text: $searchInput)
+                            .textFieldStyle(.plain)
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 14)
+                            .frame(width: 480, height: 42)
+                            .background(Color(white: 0.84))
+                            .onSubmit { performSearch() }
+
+                        Button(action: performSearch) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 28, weight: .regular))
+                                .foregroundColor(V3KeynoteTheme.primaryBlue)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    GroupBox("よく利用するWebページ") {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 180))], spacing: 10) {
+                            ForEach(bookmarks, id: \.url) { bm in
+                                Button(action: { navigateTo(bm.url) }) {
+                                    VStack(spacing: 4) {
+                                        Text(bm.title).font(.headline).foregroundColor(.black).lineLimit(1)
+                                        Text(bm.url).font(.caption2).foregroundColor(.black.opacity(0.6)).lineLimit(1)
+                                    }.frame(maxWidth: .infinity).padding(10)
+                                    .background(Color.white.opacity(0.75)).cornerRadius(6)
+                                }.buttonStyle(.plain)
                         }
                     }.padding(6)
                 }.frame(maxWidth: 740)
@@ -176,6 +212,7 @@ public struct BrowzerV3View: View {
                 }
             }
             .padding(24)
+            }
         }
     }
 

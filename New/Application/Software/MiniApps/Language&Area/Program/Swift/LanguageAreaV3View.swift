@@ -40,29 +40,42 @@ public struct LanguageAreaV3View: View {
 
     public init() {}
 
+    private var langVirtualPath: String {
+        switch section {
+        case .top: return "Language&Area/top.html"
+        case .language: return "Language&Area/Language/\(languageTab).html"
+        case .area: return "Language&Area/Area/\(areaTab).html"
+        case .reset: return "Language&Area/Reset.html"
+        }
+    }
+
     public var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                HStack {
-                    AppLogoView(size: 28, cornerRadius: 6)
-                    Text("Language&Area v3.0.0").font(.title3.bold())
-                    Spacer()
-                    if section != .top {
-                        Button("トップ画面に戻る") { section = .top }.buttonStyle(.bordered)
+                V3MiniAppTopBar(virtualPath: langVirtualPath)
+
+                ZStack {
+                    V3KeynoteTheme.skyBlue.ignoresSafeArea()
+                    VStack(spacing: 0) {
+                        if section != .top {
+                            HStack {
+                                V3KeynoteButton("トップ画面に戻る", color: V3KeynoteTheme.paleBlue, width: 160, height: 32, font: .caption.bold()) {
+                                    section = .top
+                                }
+                                Spacer()
+                            }
+                            .padding(.horizontal, 20)
+                            .padding(.top, 12)
+                        }
+                        switch section {
+                        case .top: topMenuView
+                        case .language: languageSettingsView
+                        case .area: areaSettingsView
+                        case .reset: resetSettingsView
+                        }
                     }
-                    Button("◀️アプリトップ") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
                 }
-                .padding(12)
-                .background(Color(NSColor.controlBackgroundColor))
-
-                Divider()
-
-                switch section {
-                case .top: topMenuView
-                case .language: languageSettingsView
-                case .area: areaSettingsView
-                case .reset: resetSettingsView
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             if let syncMsg = proofreadingSyncStatus {
@@ -81,15 +94,27 @@ public struct LanguageAreaV3View: View {
     }
 
     private var topMenuView: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 24) {
             Spacer()
-            Text("設定したい項目をお選びください。").font(.largeTitle.bold())
-            Text("初回起動時に仮想Mac OSの言語・地域を自動取得済み (現在: \(coordinator.languageSettings.appMost) / \(coordinator.languageSettings.countryOrArea))")
-                .font(.caption).foregroundColor(.secondary)
-            HStack(spacing: 16) {
-                langCard("言語設定", "メディア / アプリ / ドキュメント / 校正機能", "character.book.closed.fill", .blue) { section = .language }
-                langCard("地域設定", "国・タイムゾーン・作品設定(22手順)・表現制約・幻想郷マップ", "globe.asia.australia.fill", .orange) { section = .area }
-                langCard("初期化", "OSの言語・地域設定を再読み込みして初期化", "arrow.counterclockwise", .red) { section = .reset }
+            Text("設定したい項目をお選びください。")
+                .font(.system(size: 40, weight: .bold))
+                .foregroundColor(.white)
+            Text("現在: \(coordinator.languageSettings.appMost) / \(coordinator.languageSettings.countryOrArea)")
+                .font(.callout.bold())
+                .foregroundColor(.black.opacity(0.75))
+            HStack(spacing: 18) {
+                V3KeynoteButton("言語設定", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .title3.bold()) {
+                    section = .language
+                }
+                V3KeynoteButton("地域設定", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .title3.bold()) {
+                    section = .area
+                }
+                V3KeynoteButton("初期化", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .title3.bold()) {
+                    section = .reset
+                }
+                V3KeynoteButton("◀️アプリトップ", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .title3.bold()) {
+                    coordinator.returnToAppTop()
+                }
             }
             Spacer()
         }.padding(24)

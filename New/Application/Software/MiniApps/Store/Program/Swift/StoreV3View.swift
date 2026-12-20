@@ -74,59 +74,63 @@ public struct StoreV3View: View {
 
     public init() {}
 
+    private var storeVirtualPath: String {
+        switch mainNav {
+        case .search: return "Store/Tops.html"
+        case .purchased: return "Store/Purchased/Work.html"
+        case .selling: return "Store/Selling/Work.html"
+        case .recommended: return "Store/Recommend.html"
+        case .byCategory: return "Store/Category.html"
+        case .byGenre: return "Store/Genre.html"
+        case .touhouProject: return "Store/TouhouProject.html"
+        case .uploadItem: return "Store/Upload.html"
+        case .storeSettings: return "Store/Settings/\(settingsSection.rawValue).html"
+        }
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
-            // Top Header
-            HStack(spacing: 10) {
-                AppLogoView(size: 28, cornerRadius: 6)
-                Text("TohoStudio ストア v3.0.0").font(.title3.bold())
-                HStack(spacing: 5) {
-                    Circle().fill(commons.storeSignatureVerified ? Color.green : Color.orange).frame(width: 8, height: 8)
-                    Text(commons.storeSignatureVerified ? "Ed25519検証済 (RAM :memory: 展開中)" : commons.storeSyncStatusMessage)
-                        .font(.caption2)
-                }
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Color(NSColor.textBackgroundColor)).cornerRadius(6)
-                Spacer()
-                Button("PaidApp↗️") { coordinator.open(.paidApp) }
-                Button("Paid-Info↗️") { coordinator.openPaidInfo() }
-                Button("ブラウザ版↗️") { coordinator.openBrowzer(url: "https://db.nanndemoya.net") }
-                Button("アプリトップを表示") { coordinator.returnToAppTop() }.buttonStyle(.borderedProminent)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .padding(10)
-            .background(Color(NSColor.controlBackgroundColor))
+            // Keynote Store.key Slide 3 Top Bar: [Logo] [<-] Store/Tops.html [->] [Blue Home]
+            V3MiniAppTopBar(virtualPath: storeVirtualPath, showNavArrows: true)
 
-            Divider()
-
-            HSplitView {
-                // Left Sidebar
-                VStack(alignment: .leading, spacing: 5) {
-                    ForEach(StoreMainNav.allCases) { nav in
-                        Button(action: { mainNav = nav }) {
-                            HStack {
-                                Text(nav.rawValue).font(.subheadline.bold())
-                                Spacer()
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 7)
-                            .background(mainNav == nav ? Color.green.opacity(0.18) : Color.clear)
-                            .foregroundColor(mainNav == nav ? .green : .primary)
-                            .cornerRadius(8)
-                        }.buttonStyle(.plain)
+            HStack(spacing: 0) {
+                // Keynote Slide 3 White Left Sidebar with Pale/Primary Blue Buttons
+                VStack(spacing: 7) {
+                    ForEach([StoreMainNav.search, .purchased, .selling, .recommended, .byCategory, .byGenre, .touhouProject]) { nav in
+                        V3KeynoteSidebarButton(nav.rawValue, isSelected: mainNav == nav, height: 36, font: .subheadline.bold()) {
+                            mainNav = nav
+                        }
                     }
+
+                    V3KeynoteSidebarButton("PaidApp↗️", isSelected: false, height: 36, font: .subheadline.bold()) {
+                        coordinator.open(.paidApp)
+                    }
+                    V3KeynoteSidebarButton("ブラウザ版↗️", isSelected: false, height: 36, font: .subheadline.bold()) {
+                        coordinator.openBrowzer(url: "https://db.nanndemoya.net")
+                    }
+
                     Divider().padding(.vertical, 4)
-                    Button("最新DB同期 (RAM展開)") {
+
+                    V3KeynoteSidebarButton("出品・アップロード", isSelected: mainNav == .uploadItem, height: 32, font: .caption.bold()) {
+                        mainNav = .uploadItem
+                    }
+                    V3KeynoteSidebarButton("ストア設定", isSelected: mainNav == .storeSettings, height: 32, font: .caption.bold()) {
+                        mainNav = .storeSettings
+                    }
+                    Button("最新DB同期 (RAM)") {
                         commons.syncStoreCatalogIntoMemory()
                     }
                     .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .frame(maxWidth: .infinity)
+
                     Spacer()
                 }
                 .padding(10)
-                .frame(minWidth: 185, idealWidth: 205, maxWidth: 240)
+                .frame(width: 185)
+                .background(V3KeynoteTheme.sidebarBg)
 
-                // Right Content
+                // Right Content on SkyBlue Background (Store.key Slide 3)
                 VStack(spacing: 0) {
                     if mainNav == .storeSettings {
                         storeSettingsView
@@ -140,6 +144,7 @@ public struct StoreV3View: View {
                         .padding(8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(V3KeynoteTheme.skyBlue)
             }
         }
         .onAppear {
@@ -162,13 +167,69 @@ public struct StoreV3View: View {
     // MARK: - Storefront (Slides 3-13)
 
     private var storefrontView: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                TextField("🔍 作品名、素材名、作成者名、コンテンツID (ts0000001)、タグ、価格フィルター…", text: $searchQuery)
-                    .textFieldStyle(.roundedBorder)
-                Button("検索") {
-                    commons.syncStoreCatalogIntoMemory()
-                }.buttonStyle(.borderedProminent)
+        VStack(alignment: .leading, spacing: 14) {
+            if mainNav == .search {
+                // Keynote Store.key Slide 3 Hero: White "TohoStudioストア" + Gray Search Bar + 4 Blue Square Shortcut Tiles (Pur / Sell / Settings / Paid-Info)
+                VStack(spacing: 16) {
+                    Text("TohoStudioストア")
+                        .font(.system(size: 36, weight: .semibold))
+                        .foregroundColor(.white)
+                        .padding(.top, 12)
+
+                    HStack(spacing: 8) {
+                        TextField("🔍 作品名、素材名、作成者名、コンテンツID、タグ、価格フィルター、開発者提供機能など…", text: $searchQuery)
+                            .textFieldStyle(.plain)
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 14)
+                            .frame(height: 38)
+                            .background(Color(white: 0.84))
+                            .onSubmit { commons.syncStoreCatalogIntoMemory() }
+                        V3KeynoteButton("検索", color: V3KeynoteTheme.primaryBlue, width: 80, height: 38) {
+                            commons.syncStoreCatalogIntoMemory()
+                        }
+                    }
+                    .frame(maxWidth: 680)
+
+                    HStack(spacing: 18) {
+                        V3KeynoteButton("Pur", color: V3KeynoteTheme.primaryBlue, width: 64, height: 64, font: .title3.bold()) {
+                            mainNav = .purchased
+                        }
+                        V3KeynoteButton("Sell", color: V3KeynoteTheme.primaryBlue, width: 64, height: 64, font: .title3.bold()) {
+                            mainNav = .selling
+                        }
+                        Button(action: { mainNav = .storeSettings }) {
+                            Image(systemName: "gearshape.fill")
+                                .font(.system(size: 28))
+                                .foregroundColor(.white)
+                                .frame(width: 64, height: 64)
+                                .background(V3KeynoteTheme.primaryBlue)
+                        }
+                        .buttonStyle(.plain)
+                        .help("ストア設定を開く")
+                        Button(action: { coordinator.openPaidInfo() }) {
+                            Image(systemName: "pencil.circle.fill")
+                                .font(.system(size: 28))
+                                .foregroundColor(.white)
+                                .frame(width: 64, height: 64)
+                                .background(V3KeynoteTheme.primaryBlue)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Paid-Info (課金情報・使用量) を開く")
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                HStack {
+                    TextField("🔍 作品名、素材名、作成者名、コンテンツID (ts0000001)、タグ、価格フィルター…", text: $searchQuery)
+                        .textFieldStyle(.plain)
+                        .foregroundColor(.black)
+                        .padding(.horizontal, 12)
+                        .frame(height: 34)
+                        .background(Color(white: 0.88))
+                    V3KeynoteButton("検索", color: V3KeynoteTheme.primaryBlue, width: 80, height: 34) {
+                        commons.syncStoreCatalogIntoMemory()
+                    }
+                }
             }
 
             if mainNav == .purchased || mainNav == .selling {
