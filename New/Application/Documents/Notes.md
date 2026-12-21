@@ -1,7 +1,25 @@
-# Toho-Studio v3.0.4 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.0.5 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.0.4` (`Powered By zuyasi & Nanndemoya`)
+- **バージョン**: `v3.0.5` (`Powered By zuyasi & Nanndemoya`)
 - **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + VirtualBuddy 仮想Mac / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.0.4 → v3.0.5）
+
+1. **P0 致命的バグ・セキュリティ・課金整合性の完全修正**:
+   - **Linux認証ロックアウト解消 ＆ 認証強化**: 初期設定とログイン・復旧照合のハッシュ方式をソルト付き SHA-256（`LinuxAuthService.hashSecret`）へ統一。半角英数字記号 8〜64 文字検証、復旧パスコード／生年月日／秘密の質問の厳密照合、起動時パスワードロック（`requirePasswordOnAppLaunch`）を実装。
+   - **GameMaker 書き出しクラッシュ修正**: `GameBlockItem` 配列をプリミティブ辞書へ正規化してから `JSONSerialization` へ渡すよう修正。
+   - **オンボーディング認証・同意バイパス閉鎖**: Google／独自ドメイン OAuth 遷移、NanndemoyaCloud 未認証通過ブロック、ローカルアカウント 20 文字英数字検証、AquesTalk ライブラリ別ドラフト保持、利用規約 10 頁・プライバシー 6 頁本文＋端末確認同意チェックを追加。
+   - **課金・残高・解約バグ修正**: 初期ベースパック残高を `¥0` 化、スーパーバンドルを Keynote 準拠 **8 種・最大 ¥118,000** に統一、`CloudAlignment` 独自ストレージ購入時の残高不足チェック、`PaidApp` スライド＆シナリオ選択時の `.adobe` ¥0 購入防止、`Rreseter` の個別選択解約（一括解約バグ解消）、`AdobePremierePro` / `AdobeAudition` 表記統一を実施。
+2. **全画面コントラスト・UI 整合・内蔵 6 ソフト ＆ ミニソフト 10 種の全面改修**:
+   - ライトモード文字消失（`PolicyChecker` 監査オーバーレイ、`SoundMaker` DAW バー、`CharacterMaker` ツールバー）および `skyBlue` / 濃グレー背景上の視認性を全画面で改善。
+   - アプリトップのミニソフト並び順を Keynote 準拠（`AquesTalk` 10 番目末尾）へ統一、5 秒順次ショートカット監視・各種設定永続化・`AVKit` お試し広告再生・任意広告タイマーの表示中限定稼働を実装。
+   - 内蔵 6 ソフト（`オブション` 誤字修正、再生バー・レガシーバー重複解消、`CharacterMaker` の `⌘+T` 競合解消、`GameMaker` 横長 4 ペイン同時表示、`AssetStudio` の `png/svg/aac`・有料拡張子ゲート・全 5 タブ検索）を修正。
+   - ミニソフト 10 種（`Browzer` の `trs.nanndemoya.net/play` 無限ループ修正、`PolicyChecker` の特商表記／権利管理取り違え修正、`Storage&PerformanceSaver` / `Paid-Info` の実計測値化、`Language&Area` の 17 項目表現規制 UI、`TohoAIStudio` 子 View 遷移同期、`Store` フィルタ／ソート実装、`AquesTalk` / `Rreseter` のレスポンシブ化）を修正。
+3. **ドキュメント ＆ iCloud Keynote UI 指示書の同期**:
+   - `MaikingBook`（`main.md` / `guide.md` / `TohoStudio認証システム.md`）を `v3.0.5`・スーパーバンドル 8 種・ローカル認証仕様へ同期し、個人ローカルパスやタイポを除去。
+   - iCloud 上の Keynote 指示書 18 ファイル（`AseetsStudio` → `AssetsStudio` 名称変更・MiniApps/Paid 全 17 ファイルの `v3.0.5` 化とタイポ修正）を反映。
 
 ---
 

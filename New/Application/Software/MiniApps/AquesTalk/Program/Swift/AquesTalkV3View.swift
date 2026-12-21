@@ -28,6 +28,7 @@ public struct AquesTalkV3View: View {
     @State private var inputLibraryPath: String = ""
     @State private var libraryPathFeedback: String = ""
     @State private var libraryPathFeedbackIsError: Bool = false
+    @State private var isRevealingKeys: Bool = false
 
     private let productTabs = ["AquesTalk1", "AquesTalk2", "AquesTalk10", "AqKanji2Koe", "AquesTalkPi", "AquesTalkESP32", "Standard"]
     private let nanndemoyaShopURL = "https://www.nanndemoya.net/cloud/cloudshop/aquestalk/"
@@ -82,28 +83,29 @@ public struct AquesTalkV3View: View {
             Spacer()
             Text("AquesTalkミニソフトへようこそ")
                 .font(.system(size: 40, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(.black)
             Text("設定したい項目を選択してください。")
                 .font(.system(size: 26, weight: .medium))
-                .foregroundColor(.white)
+                .foregroundColor(.black.opacity(0.85))
 
-            // Keynote AquesTalk.key Slide 4: 4 horizontal primary blue buttons
-            HStack(spacing: 18) {
-                V3KeynoteButton("ライセンス認証", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .headline) {
+            // Responsive grid preventing 802pt horizontal overflow
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 175), spacing: 16)], spacing: 16) {
+                V3KeynoteButton("ライセンス認証", color: V3KeynoteTheme.primaryBlue, height: 52, font: .headline) {
                     section = .checkStatus
                 }
-                V3KeynoteButton("ライセンス設定", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .headline) {
+                V3KeynoteButton("ライセンス設定", color: V3KeynoteTheme.primaryBlue, height: 52, font: .headline) {
                     syncInputsForSelectedTab()
                     syncLibraryPathInput()
                     section = .configureKeys
                 }
-                V3KeynoteButton("ライセンス購入↗️", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .headline) {
+                V3KeynoteButton("ライセンス購入・価格表", color: V3KeynoteTheme.primaryBlue, height: 52, font: .headline) {
                     section = .purchaseCatalog
                 }
-                V3KeynoteButton("◀️アプリトップ", color: V3KeynoteTheme.primaryBlue, width: 175, height: 52, font: .headline) {
+                V3KeynoteButton("◀️アプリトップ", color: V3KeynoteTheme.primaryBlue, height: 52, font: .headline) {
                     coordinator.returnToAppTop()
                 }
             }
+            .frame(maxWidth: 780)
             .padding(.top, 10)
 
             Button("ライセンスキーの種類と詳細ヘルプを開く") {
@@ -124,11 +126,23 @@ public struct AquesTalkV3View: View {
             }.pickerStyle(.segmented)
 
             let target = targetEnum(for: selectedTab)
+            let regKey = licenseManager.regularKeys[target] ?? ""
+            let devKey = licenseManager.devKeys[target] ?? ""
+            let normalLabel = selectedTab == "Standard" ? "商用向け使用ライセンス" : "使用ライセンス (Normal)"
             GroupBox("\(selectedTab) ライセンス認証状況") {
                 VStack(alignment: .leading, spacing: 8) {
-                    LabeledContent("使用ライセンス (Normal)", value: (licenseManager.regularKeys[target] ?? "").isEmpty ? "未設定 (キーなし)" : "設定済み・認証有効")
+                    HStack {
+                        Toggle("ライセンスキーを表示", isOn: $isRevealingKeys).font(.caption)
+                        Spacer()
+                        Button("再認証チェック") {
+                            licenseManager.syncWithBridge()
+                            coordinator.showToast("\(selectedTab) のライセンス認証状況を再確認しました")
+                        }.buttonStyle(.bordered).controlSize(.small)
+                    }
+                    Divider()
+                    LabeledContent(normalLabel, value: regKey.isEmpty ? "未設定 (キーなし)" : (isRevealingKeys ? regKey : "設定済み・認証有効 (••••••)"))
                     if !["AquesTalkPi", "AquesTalkESP32", "Standard"].contains(selectedTab) {
-                        LabeledContent("開発ライセンス (Development)", value: (licenseManager.devKeys[target] ?? "").isEmpty ? "未設定" : "設定済み・認証有効")
+                        LabeledContent("開発ライセンス (Development)", value: devKey.isEmpty ? "未設定" : (isRevealingKeys ? devKey : "設定済み・認証有効 (••••••)"))
                     }
                     LabeledContent("ライブラリ参照パス", value: bridge.resolvedLibraryPath.isEmpty ? "未設定" : bridge.resolvedLibraryPath)
                     LabeledContent("ネイティブ dylib 読み込み状態", value: bridge.isAquesTalkAvailable ? "利用可能" : "未検出/フォールバック")
@@ -354,19 +368,5 @@ public struct AquesTalkV3View: View {
             libraryPathFeedback = "指定パスで AquesTalk1 ライブラリを検出できませんでした（\(bridge.resolvedLibraryPath)）。フォルダ構成を確認してください。"
         }
         coordinator.showToast(libraryPathFeedback)
-    }
-
-    private func aqCard(_ title: String, _ subtitle: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 10) {
-                Image(systemName: icon).font(.system(size: 38)).foregroundColor(color)
-                Text(title).font(.headline).foregroundColor(.primary)
-                Text(subtitle).font(.caption).foregroundColor(.secondary).multilineTextAlignment(.center)
-            }
-            .frame(width: 230, height: 155)
-            .padding(10)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(12)
-        }.buttonStyle(.plain)
     }
 }

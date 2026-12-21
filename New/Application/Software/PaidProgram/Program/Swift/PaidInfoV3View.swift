@@ -30,7 +30,7 @@ public struct PaidInfoV3View: View {
     public var body: some View {
         VStack(spacing: 0) {
             // Keynote Paid-Info.key Slide 5 Top Bar
-            V3MiniAppTopBar(virtualPath: currentRouteString, showNavArrows: true)
+            V3MiniAppTopBar(virtualPath: currentRouteString, showNavArrows: false)
 
             // Keynote Slide 5 2-Column White Left Sidebars + SkyBlue Content Area
             HStack(spacing: 0) {
@@ -137,14 +137,15 @@ public struct PaidInfoV3View: View {
 
             Text("購入明細").font(.headline).padding(.top, 10)
 
-            // Keynote Slide 5 Black-bordered Purchase Details Table
+            // Keynote Slide 5 Black-bordered Purchase Details Table (Official uses 支払日/詳細/支払い)
+            let isOfficial = (billingSubTab == "公式")
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    Text("購入日").font(.headline).frame(maxWidth: .infinity).padding(10)
+                    Text(isOfficial ? "支払日" : "購入日").font(.headline).frame(maxWidth: .infinity).padding(10)
                     Rectangle().fill(Color.black).frame(width: 1)
-                    Text("購入内容").font(.headline).frame(maxWidth: .infinity).padding(10)
+                    Text(isOfficial ? "詳細" : "購入内容").font(.headline).frame(maxWidth: .infinity).padding(10)
                     Rectangle().fill(Color.black).frame(width: 1)
-                    Text("金額").font(.headline).frame(maxWidth: .infinity).padding(10)
+                    Text(isOfficial ? "支払い" : "金額").font(.headline).frame(maxWidth: .infinity).padding(10)
                 }
                 .overlay(Rectangle().stroke(Color.black, lineWidth: 1))
 
@@ -177,7 +178,7 @@ public struct PaidInfoV3View: View {
                     coordinator.openBrowzer(url: PaidEntitlementEngine.billingInfoFormURL)
                 }
                 .buttonStyle(.plain)
-                .foregroundColor(.blue)
+                .foregroundColor(Color(red: 0.06, green: 0.14, blue: 0.42))
                 .underline()
                 .font(.caption.bold())
 
@@ -185,7 +186,7 @@ public struct PaidInfoV3View: View {
                     coordinator.openBrowzer(url: PaidEntitlementEngine.billingInfoFormURL)
                 }
                 .buttonStyle(.plain)
-                .foregroundColor(.blue)
+                .foregroundColor(Color(red: 0.06, green: 0.14, blue: 0.42))
                 .underline()
                 .font(.caption.bold())
             }
@@ -195,31 +196,24 @@ public struct PaidInfoV3View: View {
 
     private var usageSectionView: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Picker("使用量カテゴリ", selection: $usageSubTab) {
-                Text("ストレージ").tag("ストレージ")
-                Text("メモリ").tag("メモリ")
-                Text("AIプロンプト").tag("AIプロンプト")
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 360)
-
             if usageSubTab == "ストレージ" {
-                GroupBox("ストレージ使用状況 (仮想Mac / 統一保存先)") {
+                let disk = Self.measureDiskGB()
+                GroupBox("ストレージ使用状況（実測値 / 統一保存先）") {
                     VStack(alignment: .leading, spacing: 10) {
-                        ProgressView(value: 70.15, total: 153.0)
+                        ProgressView(value: min(disk.usedGB, disk.totalGB), total: max(1.0, disk.totalGB))
                             .tint(.blue)
                         HStack(spacing: 24) {
-                            LabeledContent("使用容量", value: "70.15 GB")
-                            LabeledContent("空き容量", value: "82.85 GB")
-                            LabeledContent("容量上限", value: "153 GB")
+                            LabeledContent("使用容量", value: String(format: "%.2f GB", disk.usedGB))
+                            LabeledContent("空き容量", value: String(format: "%.2f GB", disk.freeGB))
+                            LabeledContent("容量上限", value: String(format: "%.2f GB", disk.totalGB))
                         }
                         Text("保存先ルート: \(TohoStudioV3Paths.shared.applicationRoot)")
                             .font(.caption).foregroundColor(.secondary)
                         GroupBox("Newフォルダ配下パス・主なファイル・備考 (ストレージ内訳)") {
                             VStack(alignment: .leading, spacing: 6) {
-                                HStack { Text("仮想MacOS (Tahoe 26.6.2)").bold(); Spacer(); Text("約 48.20 GB — システム領域・SwiftPMビルド環境") }.font(.caption)
-                                HStack { Text("New/Application/Software/").bold(); Spacer(); Text("約 16.45 GB — 6内蔵ソフト・10ミニソフト・PaidProgram") }.font(.caption)
-                                HStack { Text("New/Application/Documents/").bold(); Spacer(); Text("約 5.50 GB — 取扱説明書・MaikingBook・ヘルプ") }.font(.caption)
+                                HStack { Text("New/Application/Software/").bold(); Spacer(); Text("6内蔵ソフト・10ミニソフト・PaidProgram") }.font(.caption)
+                                HStack { Text("New/Application/Documents/").bold(); Spacer(); Text("取扱説明書・MaikingBook・ヘルプ") }.font(.caption)
+                                HStack { Text("AssetStudio/Asset & AppsExport").bold(); Spacer(); Text("素材・書き出し完成品") }.font(.caption)
                             }.padding(4)
                         }
                         Button("Storage&PerformanceSaver で詳細削減を開く↗️") {
@@ -229,20 +223,23 @@ public struct PaidInfoV3View: View {
                     .padding(10)
                 }
             } else if usageSubTab == "メモリ" {
-                GroupBox("メモリ使用状況 (仮想Mac RAM)") {
+                let physMB = Double(ProcessInfo.processInfo.physicalMemory) / 1_048_576.0
+                let usedMB = Self.measureResidentMemoryMB()
+                let freeMB = max(0, physMB - usedMB)
+                GroupBox("メモリ使用状況（実測値）") {
                     VStack(alignment: .leading, spacing: 10) {
-                        ProgressView(value: 5600.0, total: 8192.0)
+                        ProgressView(value: min(usedMB, physMB), total: max(1.0, physMB))
                             .tint(.purple)
                         HStack(spacing: 24) {
-                            LabeledContent("全体使用量", value: "5600 MB")
-                            LabeledContent("空き容量", value: "2592 MB")
-                            LabeledContent("容量上限", value: "8192 MB")
+                            LabeledContent("常駐使用量", value: String(format: "%.1f MB", usedMB))
+                            LabeledContent("空き目安", value: String(format: "%.0f MB", freeMB))
+                            LabeledContent("物理メモリ上限", value: String(format: "%.0f MB", physMB))
                         }
-                        GroupBox("Newフォルダ配下パス・主なファイル・備考 (メモリ内訳)") {
+                        GroupBox("モジュール別メモリ内訳") {
                             VStack(alignment: .leading, spacing: 6) {
-                                HStack { Text("仮想MacOSシステム (Tahoe 26.6.2)").bold(); Spacer(); Text("3200 MB — macOS カーネル・WindowServer") }.font(.caption)
-                                HStack { Text("Store (:memory: カタログDB)").bold(); Spacer(); Text("480 MB — Ed25519検証済みインメモリSQLite") }.font(.caption)
-                                HStack { Text("その他MiniApps・PaidProgram").bold(); Spacer(); Text("1920 MB — 6内蔵ソフト・TohoAIStudio・WKWebView") }.font(.caption)
+                                HStack { Text("TohoStudio コア・6内蔵ソフト").bold(); Spacer(); Text("編集キャンバス・タイムライン") }.font(.caption)
+                                HStack { Text("Store (:memory: カタログDB)").bold(); Spacer(); Text("Ed25519検証済みインメモリSQLite") }.font(.caption)
+                                HStack { Text("その他MiniApps・PaidProgram").bold(); Spacer(); Text("TohoAIStudio・WKWebView") }.font(.caption)
                             }.padding(4)
                         }
                         Button("パフォーマンス設定を開く↗️") {
@@ -258,9 +255,19 @@ public struct PaidInfoV3View: View {
                         LabeledContent("残りプロンプト数", value: "\(linuxService.userQuota.remaining_prompts) / \(linuxService.userQuota.total_monthly_cap)")
                         LabeledContent("5時間上限残数", value: "\(linuxService.userQuota.windows.remaining_5hour) / \(linuxService.userQuota.windows.limit_5hour)")
                         LabeledContent("週間上限残数", value: "\(linuxService.userQuota.windows.remaining_weekly) / \(linuxService.userQuota.windows.limit_weekly)")
+                        Divider()
+                        Text("全6プラン枠一覧").font(.caption.bold())
+                        ForEach(FlatRatePlanInfo.defaultPlans) { plan in
+                            HStack {
+                                Text(plan.name).font(.caption.bold())
+                                Spacer()
+                                Text("¥\(plan.price_jpy)/月 — 月間最大\(plan.max_monthly_total)回").font(.caption2).foregroundColor(.secondary)
+                            }
+                        }
                         HStack(spacing: 12) {
                             Button("TohoAIStudio↗️") { coordinator.open(.tohoAIStudio) }.buttonStyle(.borderedProminent)
                             Button("PaidApp-AI↗️") { coordinator.openPaidApp(category: .aiFeature) }.buttonStyle(.bordered)
+                            Button("Store↗️") { coordinator.open(.store) }.buttonStyle(.bordered)
                         }
                     }
                     .padding(10)
@@ -268,5 +275,27 @@ public struct PaidInfoV3View: View {
             }
             Spacer()
         }
+    }
+
+    private static func measureResidentMemoryMB() -> Double {
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size) / 4
+        let kerr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: 1) {
+                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+            }
+        }
+        return kerr == KERN_SUCCESS ? Double(info.resident_size) / 1_048_576.0 : 0.0
+    }
+
+    private static func measureDiskGB() -> (usedGB: Double, totalGB: Double, freeGB: Double) {
+        let url = URL(fileURLWithPath: TohoStudioV3Paths.shared.applicationRoot)
+        if let vals = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]),
+           let total = vals.volumeTotalCapacity, let avail = vals.volumeAvailableCapacity {
+            let totalGB = Double(total) / 1_073_741_824.0
+            let freeGB = Double(avail) / 1_073_741_824.0
+            return (max(0, totalGB - freeGB), totalGB, freeGB)
+        }
+        return (0, 1, 1)
     }
 }

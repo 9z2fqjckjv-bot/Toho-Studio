@@ -122,7 +122,7 @@ public enum AppExtensionTargetSoftware: String, CaseIterable, Identifiable, Coda
 
     public var adobeOrOfficeFeatureName: String {
         switch self {
-        case .movieMaker: return "AdobePremirePro"
+        case .movieMaker: return "AdobePremierePro"
         case .characterMaker: return "AdobePhotoShop"
         case .soundMaker: return "AdobeAudition"
         case .slidesScenarioMaker: return "PowerPoint"
@@ -170,10 +170,12 @@ public enum AppExtensionKind: String, CaseIterable, Identifiable, Codable {
 
 public enum SuperBundleTier: String, CaseIterable, Identifiable, Codable {
     case single = "スーパーバンドル単体"
-    case bundleSet = "バンドルセット (拡張子300円付)"
-    case withMonthlyAdsFree = "バンドルセット＆月間広告フリー券"
-    case withMonthlyCloudFree = "バンドルセット＆月間フリー券"
+    case withExtensions = "バンドルセット (拡張子300円付)"
+    case withMonthlyCloudFree = "バンドルセット＆月間クラウドフリー券"
     case withBestAI = "バンドルセット＆AI最強利用券"
+    case withMonthlyAdsFree = "バンドルセット＆月間3広告フリー券"
+    case withAdsAndCloud = "バンドルセット＆3広告＆クラウド"
+    case withAdsCloudExt = "バンドルセット＆3広告＆クラウド＆拡張子"
     case ultimateAll = "おまとめスーパーバンドルセット"
 
     public var id: String { rawValue }
@@ -181,11 +183,13 @@ public enum SuperBundleTier: String, CaseIterable, Identifiable, Codable {
     public var priceJPY: Int {
         switch self {
         case .single: return 8000
-        case .bundleSet: return 8150
-        case .withMonthlyAdsFree: return 16000
-        case .withMonthlyCloudFree: return 12000
-        case .withBestAI: return 15000
-        case .ultimateAll: return 20000
+        case .withExtensions: return 8100
+        case .withMonthlyCloudFree: return 10000
+        case .withBestAI: return 12000
+        case .withMonthlyAdsFree: return 105000
+        case .withAdsAndCloud: return 110000
+        case .withAdsCloudExt: return 115000
+        case .ultimateAll: return 118000
         }
     }
 
@@ -194,15 +198,15 @@ public enum SuperBundleTier: String, CaseIterable, Identifiable, Codable {
     }
 
     public var includesAdsFree: Bool {
-        self == .withMonthlyAdsFree || self == .ultimateAll
+        self == .withMonthlyAdsFree || self == .withAdsAndCloud || self == .withAdsCloudExt || self == .ultimateAll
     }
 
     public var includesCloudFree: Bool {
-        self == .withMonthlyCloudFree || self == .ultimateAll
+        self == .withMonthlyCloudFree || self == .withAdsAndCloud || self == .withAdsCloudExt || self == .ultimateAll
     }
 
     public var includesExtensions300: Bool {
-        self != .single
+        self == .withExtensions || self == .withAdsCloudExt || self == .ultimateAll
     }
 
     public var includesBestAI: Bool {
@@ -257,8 +261,8 @@ public final class PaidEntitlementEngine: ObservableObject {
     public static let billingInfoFormURL = "https://docs.google.com/forms/d/e/1FAIpQLSeXzbBj3oj1hFcrNAcE55qpc2X4bUs6TjYZGcm5UJXTlc23mA/viewform?usp=header"
 
     // BasePack balance (managed server-side on NanndemoyaCloud / virtual Linux; mirrored here)
-    @Published public var basePackBalanceJPY: Int = 50000
-    @Published public var isNanndemoyaLicenseApproved: Bool = true
+    @Published public var basePackBalanceJPY: Int = 0
+    @Published public var isNanndemoyaLicenseApproved: Bool = false
     @Published public var activeExtensionTier: ExtensionTierPlan = .free
     @Published public var activeAIPlanId: String = "free"
     @Published public var aiPlanEnabled: Bool = true
@@ -471,6 +475,9 @@ public final class PaidEntitlementEngine: ObservableObject {
         if kind == .powerPoint && software != .slidesScenarioMaker {
             return .failure(NSError(domain: "PaidEntitlementEngine", code: 400, userInfo: [NSLocalizedDescriptionKey: "PowerPoint機能追加はスライド＆シナリオメーカー専用です"]))
         }
+        if kind == .adobe && software == .slidesScenarioMaker {
+            return .failure(NSError(domain: "PaidEntitlementEngine", code: 400, userInfo: [NSLocalizedDescriptionKey: "スライド＆シナリオメーカーはAdobe製品追加に非対応です"]))
+        }
         let price = kind.priceJPY(for: software)
         guard basePackBalanceJPY >= price else {
             return .failure(NSError(domain: "PaidEntitlementEngine", code: 402, userInfo: [NSLocalizedDescriptionKey: "ベースパック残高が不足しています"]))
@@ -510,15 +517,15 @@ public final class PaidEntitlementEngine: ObservableObject {
         switch componentName {
         case "FinalCutPro":
             unlockedAppExtensions.insert("\(AppExtensionTargetSoftware.movieMaker.rawValue):FinalCutPro")
-        case "AdobePremirePro":
-            unlockedAppExtensions.insert("\(AppExtensionTargetSoftware.movieMaker.rawValue):AdobePremirePro")
+        case "AdobePremierePro", "AdobePremirePro":
+            unlockedAppExtensions.insert("\(AppExtensionTargetSoftware.movieMaker.rawValue):AdobePremierePro")
         case "PixelmatorPro":
             unlockedAppExtensions.insert("\(AppExtensionTargetSoftware.characterMaker.rawValue):PixelmatorPro")
         case "AdobePhotoShop":
             unlockedAppExtensions.insert("\(AppExtensionTargetSoftware.characterMaker.rawValue):AdobePhotoShop")
         case "LogicPro":
             unlockedAppExtensions.insert("\(AppExtensionTargetSoftware.soundMaker.rawValue):LogicPro")
-        case "AdobeAudtion":
+        case "AdobeAudition", "AdobeAudtion":
             unlockedAppExtensions.insert("\(AppExtensionTargetSoftware.soundMaker.rawValue):AdobeAudition")
         case "Keynote":
             unlockedAppExtensions.insert("\(AppExtensionTargetSoftware.slidesScenarioMaker.rawValue):Keynote")
@@ -568,17 +575,36 @@ public final class PaidEntitlementEngine: ObservableObject {
         return true
     }
 
-    public func pauseOrCancelPaidFeatures(cancel: Bool) {
+    public func pauseOrCancelPaidFeatures(categories: Set<V3PaidCategory>? = nil, cancel: Bool) {
+        let targets = categories ?? Set(V3PaidCategory.allCases)
         if cancel {
-            activeExtensionTier = .free
-            activeAIPlanId = "free"
-            adsFreeHours = [.processing: 0, .store: 0, .trial: 0, .bundle3: 0]
-            cloudBackupHours = 0
-            cloudSyncHours = 0
-            unlockedAppExtensions.removeAll()
-            activeSuperBundle = nil
+            if targets.contains(.addSupportedExtensions) {
+                activeExtensionTier = .free
+            }
+            if targets.contains(.aiFeature) {
+                activeAIPlanId = "free"
+                aiPlanEnabled = false
+            }
+            if targets.contains(.adsFree) {
+                adsFreeHours = [.processing: 0, .store: 0, .trial: 0, .bundle3: 0]
+            }
+            if targets.contains(.cloud) {
+                cloudBackupHours = 0
+                cloudSyncHours = 0
+            }
+            if targets.contains(.appExtension) {
+                unlockedAppExtensions.removeAll()
+            }
+            if targets.contains(.superBundle) {
+                activeSuperBundle = nil
+            }
         } else {
-            aiPlanEnabled = false
+            if targets.contains(.aiFeature) || targets.contains(.superBundle) {
+                aiPlanEnabled = false
+            }
+            if targets.contains(.addSupportedExtensions) {
+                activeExtensionTier = .free
+            }
         }
         persistAndSync()
     }

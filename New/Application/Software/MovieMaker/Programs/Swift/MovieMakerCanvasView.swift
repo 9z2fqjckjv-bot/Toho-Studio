@@ -93,13 +93,14 @@ public struct MovieMakerView: View {
                         let panel = NSOpenPanel()
                         panel.allowsMultipleSelection = false
                         panel.canChooseFiles = true
-                        panel.message = "既存の動画編集ファイル (.tsvm / .key) を選択してください"
+                        panel.message = "既存の動画編集ファイル (.tsmm / .key) を選択してください"
                         if panel.runModal() == .OK, let url = panel.url {
                             isLoadingSpec = true
                             specLoadingStatus = "既存ファイルを展開中…"
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                                 appState.currentProjectPath = url.path
-                                if url.pathExtension.lowercased() == "tsvm",
+                                let ext = url.pathExtension.lowercased()
+                                if (ext == "tsmm" || ext == "tsvm"),
                                    let data = try? Data(contentsOf: url),
                                    let scenes = try? JSONDecoder().decode([MovieScene].self, from: data) {
                                     appState.movieScenes = scenes
@@ -149,7 +150,6 @@ public struct MovieMakerView: View {
                     VSplitView {
                         VStack(spacing: 10) {
                             previewCanvas
-                            playbackControlBar
                         }
                         .frame(minHeight: 240, maxHeight: .infinity)
                         .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 10)
@@ -183,10 +183,9 @@ public struct MovieMakerView: View {
                             .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
                     }
 
-                    // Center (or Right in 2-col mode): Preview Canvas & Playback Controls
+                    // Center (or Right in 2-col mode): Preview Canvas (Playback Bar is unified in MovieMakerV3View)
                     VStack(spacing: 12) {
                         previewCanvas
-                        playbackControlBar
                     }
                     .frame(minWidth: 420, maxWidth: .infinity)
                     .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 12)

@@ -88,7 +88,7 @@ public struct AssetStudioV3View: View {
     @State private var newFileNameInput: String = ""
 
     private let projectExtChips = ["すべて", "tsmm", "tssm", "tscm", "tsgm", "tsssm"]
-    private let assetFilterChips = ["すべて", "mp4", "mp3", "ymmp", "jpg", "Microsoft", "Google", "Apple", "Adobe", "テキスト"]
+    private let assetFilterChips = ["すべて", "mp4", "mp3", "ymmp", "jpg", "Microsoft", "Google", "Apple", "Adobe", "テキスト", "書き出し作品"]
 
     public init() {}
 
@@ -341,8 +341,14 @@ public struct AssetStudioV3View: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(visibleChips, id: \.self) { chip in
-                        chipButton(chip, selected: selectedAssetChipFilter == chip) {
-                            selectedAssetChipFilter = chip
+                        let isPaidLocked = (chip == "Adobe" || chip == "Apple") && entitlements.activeExtensionTier == .free && entitlements.activeSuperBundle == nil
+                        chipButton(isPaidLocked ? "🔒 \(chip)" : chip, selected: selectedAssetChipFilter == chip) {
+                            if isPaidLocked {
+                                coordinator.showToast("\(chip) 形式の拡張子フィルターは有料プランで解放されます")
+                                coordinator.openPaidApp(category: .addSupportedExtensions)
+                            } else {
+                                selectedAssetChipFilter = chip
+                            }
                         }
                     }
                     if entitlements.activeExtensionTier != .yen300 {
@@ -392,11 +398,14 @@ public struct AssetStudioV3View: View {
     // MARK: - Tab 3: 内蔵ソフト一覧 (View-Only + Launchable)
 
     private var builtInAppsTabView: some View {
-        ScrollView {
+        let items = [V3AppDestination.movieMaker, .characterMaker, .soundMaker, .gameMaker, .slidesScenarioMaker].filter {
+            searchQuery.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(searchQuery) || $0.subtitle.localizedCaseInsensitiveContains(searchQuery)
+        }
+        return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("内蔵ソフト一覧（閲覧専用・クリックで起動）").font(.headline)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
-                    ForEach([V3AppDestination.movieMaker, .characterMaker, .soundMaker, .gameMaker, .slidesScenarioMaker]) { dest in
+                    ForEach(items) { dest in
                         launchTile(dest)
                     }
                 }
@@ -408,11 +417,14 @@ public struct AssetStudioV3View: View {
     // MARK: - Tab 4: ミニソフト一覧 (All 10 MiniApps, View-Only + Launchable)
 
     private var miniAppsTabView: some View {
-        ScrollView {
+        let items = V3AppDestination.miniApps.filter {
+            searchQuery.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(searchQuery) || $0.subtitle.localizedCaseInsensitiveContains(searchQuery)
+        }
+        return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("ミニソフト一覧（閲覧専用・クリックで起動）").font(.headline)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
-                    ForEach(V3AppDestination.miniApps) { dest in
+                    ForEach(items) { dest in
                         launchTile(dest)
                     }
                 }
@@ -424,7 +436,10 @@ public struct AssetStudioV3View: View {
     // MARK: - Tab 5: その他 (Hidden System/Code Files + Launchable PaidProgram Softwares)
 
     private var otherSystemAndPaidTabView: some View {
-        ScrollView {
+        let filteredOther = systemOtherEntries.filter {
+            searchQuery.isEmpty || $0.name.localizedCaseInsensitiveContains(searchQuery) || $0.sourceLabel.localizedCaseInsensitiveContains(searchQuery)
+        }
+        return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("PaidProgram（有料機能管理ソフト・ここから起動可能）").font(.headline)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
@@ -455,11 +470,11 @@ public struct AssetStudioV3View: View {
                         Label("アイコン式", systemImage: "square.grid.2x2").tag(true)
                         Label("リスト式", systemImage: "list.bullet").tag(false)
                     }.pickerStyle(.segmented).frame(width: 190)
-                    Text("\(systemOtherEntries.count) 件").font(.caption).foregroundColor(.secondary)
+                    Text("\(filteredOther.count) 件").font(.caption).foregroundColor(.secondary)
                 }
                 if isIconGridMode {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 10)], spacing: 10) {
-                        ForEach(systemOtherEntries) { entry in
+                        ForEach(filteredOther) { entry in
                             VStack(alignment: .leading, spacing: 4) {
                                 Image(systemName: "chevron.left.forwardslash.chevron.right").foregroundColor(.secondary)
                                 Text(entry.name).font(.caption.monospaced()).lineLimit(2)
@@ -472,7 +487,7 @@ public struct AssetStudioV3View: View {
                         }
                     }
                 } else {
-                    ForEach(systemOtherEntries) { entry in
+                    ForEach(filteredOther) { entry in
                         HStack {
                             Image(systemName: "chevron.left.forwardslash.chevron.right").foregroundColor(.secondary)
                             Text(entry.name).font(.caption.monospaced())
@@ -749,21 +764,14 @@ public struct AssetStudioV3View: View {
         .frame(minWidth: 500)
     }
 
-    private func icon(for tab: AssetStudioV3Tab) -> String {
-        switch tab {
-        case .editFiles: return "doc.badge.gearshape"
-        case .assetList: return "photo.on.rectangle.angled"
-        case .builtInApps: return "apps.ipad"
-        case .miniApps: return "square.grid.3x3.fill"
-        case .other: return "wrench.and.screwdriver.fill"
-        }
-    }
-
     private func matchesAssetChip(entry: AssetStudioFileEntry, chip: String) -> Bool {
         if chip == "すべて" { return true }
+        if chip == "書き出し作品" { return entry.sourceLabel == "AppsExport" }
         let e = entry.ext.lowercased()
         switch chip {
-        case "mp4", "mp3", "ymmp", "jpg": return e == chip || (chip == "jpg" && e == "jpeg")
+        case "mp4", "ymmp": return e == chip
+        case "mp3": return ["mp3", "aac"].contains(e)
+        case "jpg": return ["jpg", "jpeg", "png", "svg"].contains(e)
         case "Microsoft": return ["pptx", "docx", "xlsx", "wav"].contains(e)
         case "Google": return ["gslides", "gvid", "gdraw", "gdoc"].contains(e)
         case "Apple": return ["key", "mov", "fcpbundle", "pxd", "logicx", "aif", "m4a"].contains(e)

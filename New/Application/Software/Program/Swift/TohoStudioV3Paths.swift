@@ -6,7 +6,7 @@ import AppKit
 public final class TohoStudioV3Paths: ObservableObject {
     public static let shared = TohoStudioV3Paths()
 
-    public static let defaultBasePath = "/Volumes/Data/TohoStudio"
+    public static let defaultBasePath = (NSHomeDirectory() as NSString).appendingPathComponent("TohoStudio")
     public static let basePathDefaultsKey = "TohoStudioV3_ApplicationRoot"
 
     /// `/Volumes/Data` が未マウント・書き込み不可な環境でも確実に書き込めるフォールバックルート
@@ -262,7 +262,6 @@ public final class TohoStudioV3Paths: ObservableObject {
         let fm = FileManager.default
         let clean = relativePath
             .replacingOccurrences(of: "Application/Documents/", with: "")
-            .replacingOccurrences(of: "/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/", with: "")
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
 
         let variants: [String] = [

@@ -77,15 +77,45 @@ public struct BrowzerV3View: View {
             .padding(.horizontal, 10).padding(.vertical, 4)
             .background(V3KeynoteTheme.miniAppTopBarGray)
 
-            // Keynote Slide 6 Address Bar: [Blue Home Icon] [Gray Address Bar] [Blue Settings Gear]
-            HStack(spacing: 12) {
+            // Keynote Slide 6 Address Bar: [Home / Back / Reload] [Address Bar] [Private / Settings]
+            HStack(spacing: 10) {
                 Button { coordinator.returnToAppTop() } label: {
                     Image(systemName: "house.fill")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.system(size: 18, weight: .bold))
                         .foregroundColor(V3KeynoteTheme.primaryBlue)
                 }
                 .buttonStyle(.plain)
                 .help("アプリトップに戻る")
+
+                Button { navigateTo("browzer://home") } label: {
+                    Image(systemName: "globe")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(V3KeynoteTheme.primaryBlue)
+                }
+                .buttonStyle(.plain)
+                .help("Browzer ホーム (browzer://home)")
+
+                Button {
+                    if browsingHistory.count >= 2 {
+                        let prev = browsingHistory[browsingHistory.count - 2]
+                        navigateTo(prev)
+                    }
+                } label: {
+                    Image(systemName: "arrow.left")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(browsingHistory.count >= 2 ? V3KeynoteTheme.primaryBlue : .gray)
+                }
+                .buttonStyle(.plain)
+                .disabled(browsingHistory.count < 2)
+                .help("戻る")
+
+                Button { navigateTo(addressBarText) } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(V3KeynoteTheme.primaryBlue)
+                }
+                .buttonStyle(.plain)
+                .help("再読み込み")
 
                 HStack {
                     TextField("", text: $addressBarText, prompt: Text("browzer://New").foregroundColor(Color(white: 0.4)))
@@ -102,9 +132,20 @@ public struct BrowzerV3View: View {
                 .cornerRadius(6)
                 .colorScheme(.light)
 
+                Button {
+                    isPrivateMode.toggle()
+                    coordinator.showToast(isPrivateMode ? "プライベートモードをオンにしました（履歴を記録しません）" : "プライベートモードをオフにしました")
+                } label: {
+                    Image(systemName: isPrivateMode ? "eye.slash.fill" : "eye.slash")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(isPrivateMode ? .purple : V3KeynoteTheme.primaryBlue)
+                }
+                .buttonStyle(.plain)
+                .help("プライベートモード切替")
+
                 Button { navigateTo("browzer://settings/ProFiles") } label: {
                     Image(systemName: "gearshape.fill")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.system(size: 18, weight: .bold))
                         .foregroundColor(V3KeynoteTheme.primaryBlue)
                 }
                 .buttonStyle(.plain)
@@ -119,6 +160,7 @@ public struct BrowzerV3View: View {
             routeViewport
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .preferredColorScheme(designTheme == "黒" ? .dark : (designTheme == "白" ? .light : nil))
         .onAppear {
             if let first = tabs.first { activeTabId = first.id }
             if let pending = coordinator.browzerPendingURL, !pending.isEmpty {
@@ -145,9 +187,9 @@ public struct BrowzerV3View: View {
             browzerSettingsPage
         } else if lower == "browzer://toho-dino" {
             browzerTohoDinoHiddenView
-        } else if lower.contains("trs.nanndemoya.net") {
+        } else if lower == "https://trs.nanndemoya.net" || lower == "https://trs.nanndemoya.net/" || lower == "http://trs.nanndemoya.net" || lower == "trs.nanndemoya.net" {
             browzerRenaiSimHiddenView
-        } else if lower.contains("zuyasi.nanndemoya.net") {
+        } else if lower == "https://zuyasi.nanndemoya.net" || lower == "https://zuyasi.nanndemoya.net/" || lower == "zuyasi.nanndemoya.net" {
             browzerZuyasiOfflineHiddenView
         } else if let url = URL(string: addressBarText), url.scheme == "http" || url.scheme == "https" {
             NanndemoyaAuthWebView(url: url)
@@ -174,7 +216,7 @@ public struct BrowzerV3View: View {
                             .textFieldStyle(.plain)
                             .foregroundColor(.black)
                             .padding(.horizontal, 14)
-                            .frame(width: 480, height: 42)
+                            .frame(maxWidth: 480, minHeight: 42)
                             .background(Color.white.opacity(0.92))
                             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.black.opacity(0.2), lineWidth: 1))
                             .onSubmit { performSearch() }
@@ -237,6 +279,14 @@ public struct BrowzerV3View: View {
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
                     }
+                }
+
+                GroupBox("おすすめ") {
+                    HStack(spacing: 10) {
+                        Button("Toho-Studio Releases") { navigateTo("https://github.com/9z2fqjckjv-bot/Toho-Studio/releases") }
+                        Button("東方Projectガイドライン") { navigateTo("https://touhou-project.news/guideline/") }
+                        Button("何でも屋トップ") { navigateTo("https://www.nanndemoya.net/top") }
+                    }.buttonStyle(.bordered).controlSize(.small).padding(6)
                 }
 
                 GroupBox("↓ここに注目↓（任意広告・何でも屋PR・公式動画）") {
@@ -306,7 +356,11 @@ public struct BrowzerV3View: View {
                 ForEach(["プロファイル", "キャッシュと履歴", "見た目", "検索エンジン", "拡張機能"].filter {
                     settingsSearchQuery.isEmpty || $0.localizedCaseInsensitiveContains(settingsSearchQuery)
                 }, id: \.self) { s in
-                    Button(action: { settingsSection = s }) {
+                    Button(action: {
+                        settingsSection = s
+                        let slug = s == "プロファイル" ? "ProFiles" : (s == "キャッシュと履歴" ? "Cache" : (s == "見た目" ? "Theme" : (s == "検索エンジン" ? "Search" : "Extensions")))
+                        addressBarText = "browzer://settings/\(slug)"
+                    }) {
                         Text(s).frame(maxWidth: .infinity, alignment: .leading).padding(8)
                             .background(settingsSection == s ? Color.blue.opacity(0.18) : Color.clear).cornerRadius(8)
                     }.buttonStyle(.plain)
@@ -341,6 +395,10 @@ public struct BrowzerV3View: View {
                                 Spacer()
                                 Button("削除") {
                                     if item.contains("閲覧履歴") { browsingHistory.removeAll() }
+                                    if item.contains("キャッシュ") || item.contains("Cookie") || item.contains("サイトデータ") {
+                                        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+                                        WKWebsiteDataStore.default().removeData(ofTypes: types, modifiedSince: .distantPast) {}
+                                    }
                                     coordinator.showToast("\(item) を実行しました")
                                 }.buttonStyle(.bordered).controlSize(.small)
                             }

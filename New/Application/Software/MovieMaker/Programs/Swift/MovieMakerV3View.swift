@@ -62,7 +62,7 @@ public struct MovieMakerV3View: View {
     @State private var isShowingOptionsModal: Bool = false
     @State private var isShowingCameraCaptureSheet: Bool = false
     @State private var showRemainingTime: Bool = false
-    @State private var isPlaybackBarPinned: Bool = false
+    @State private var isPlaybackBarPinned: Bool = true
     @State private var playbackRate: Double = 1.0
     @State private var isLoopSingleScene: Bool = false
     @State private var isLoopAllScenes: Bool = false
@@ -70,11 +70,11 @@ public struct MovieMakerV3View: View {
     @State private var isShufflePlayback: Bool = false
     @State private var isReversePlayback: Bool = false
 
-    // Options state (MovieMaker.key Slide 10)
-    @State private var videoInputMode: String = "デフォルト"
-    @State private var audioInputMode: String = "デフォルト"
-    @State private var videoOutputMode: String = "デフォルト"
-    @State private var audioOutputMode: String = "デフォルト"
+    // Options state (MovieMaker.key Slide 10 - persisted)
+    @State private var videoInputMode: String = UserDefaults.standard.string(forKey: "TohoStudio_V3_MM_VideoIn") ?? "デフォルト"
+    @State private var audioInputMode: String = UserDefaults.standard.string(forKey: "TohoStudio_V3_MM_AudioIn") ?? "デフォルト"
+    @State private var videoOutputMode: String = UserDefaults.standard.string(forKey: "TohoStudio_V3_MM_VideoOut") ?? "デフォルト"
+    @State private var audioOutputMode: String = UserDefaults.standard.string(forKey: "TohoStudio_V3_MM_AudioOut") ?? "デフォルト"
     @State private var cameraSource: String = "内蔵カメラ (内)"
 
     public init() {}
@@ -146,7 +146,7 @@ public struct MovieMakerV3View: View {
             V3KeynoteButton("ストアを起動", color: V3KeynoteTheme.cyanButton, width: 310, height: 42) {
                 coordinator.open(.store)
             }
-            V3KeynoteButton("オブションを開く", color: V3KeynoteTheme.cyanButton, width: 310, height: 42) {
+            V3KeynoteButton("オプションを開く", color: V3KeynoteTheme.cyanButton, width: 310, height: 42) {
                 isShowingOptionsModal = true
             }
             V3KeynoteButton("トップに戻る", color: V3KeynoteTheme.cyanButton, width: 310, height: 42) {
@@ -181,7 +181,8 @@ public struct MovieMakerV3View: View {
                 onInfo: { appState.activeModal = .fileInfo }
             )
 
-            // Aspect Ratio + Template Selector + Edit Bar + Camera Capture
+            // Aspect Ratio + Template Selector + Edit Bar + Camera Capture (Scrollable for narrow windows)
+            ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 Picker("画面形式", selection: $aspectRatio) {
                     ForEach(V3AspectRatio.allCases) { ratio in
@@ -195,7 +196,11 @@ public struct MovieMakerV3View: View {
                     if !list.contains(activeTemplate), let first = list.first {
                         activeTemplate = first
                     }
-                    appState.videoAspectRatioPreset = newAspect.rawValue
+                    switch newAspect {
+                    case .landscape: appState.videoAspectRatioPreset = "16:9 (横長)"
+                    case .portrait: appState.videoAspectRatioPreset = "9:16 (縦長)"
+                    case .square: appState.videoAspectRatioPreset = "1:1 (正方形)"
+                    }
                 }
 
                 Picker("レイアウト", selection: $activeTemplate) {
@@ -232,6 +237,7 @@ public struct MovieMakerV3View: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
+            }
             .background(Color(NSColor.windowBackgroundColor))
 
             Divider()
@@ -487,7 +493,7 @@ public struct MovieMakerV3View: View {
                 HStack {
                     Text(m.title).font(.caption.bold())
                     Spacer()
-                    Text("\(m.type) | 使用\(max(1, sceneHits))回 | シーン\(sceneHits > 0 ? "1〜\(sceneHits)" : "全体")")
+                    Text("\(m.type) | 使用\(sceneHits)回 | シーン\(sceneHits > 0 ? "1〜\(sceneHits)" : "未使用")")
                         .font(.caption2).foregroundColor(.secondary)
                 }
             }
@@ -501,7 +507,7 @@ public struct MovieMakerV3View: View {
             List(Array(appState.movieScenes.enumerated()), id: \.offset) { idx, scene in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        Text("#\(idx + 1) \(scene.characterName)").font(.caption.bold())
+                        Text("#\(idx + 1) \(scene.voiceCharacter ?? scene.characterName)").font(.caption.bold())
                         Spacer()
                         if let anim = scene.animationName, !anim.isEmpty, anim != "なし" {
                             Text(anim).font(.caption2).foregroundColor(.purple)
@@ -521,7 +527,7 @@ public struct MovieMakerV3View: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 Text("基本機能一覧 (MovieMaker \(V3StudioCoordinator.displayVersion))").font(.headline)
-                Text("・動画作成 / タイムライン編集 / トリミング / 分割\n・書き出し対応拡張子: \(entitlements.activeExtensionTier.movieExtensions.joined(separator: ", "))\n・新規撮影 (内蔵カメラ外/内・外部機器)\n・パッケージ保存 (.tsmm / .tsvm)\n・FinalCutPro / AdobePremirePro 拡張対応")
+                Text("・動画作成 / タイムライン編集 / トリミング / 分割\n・書き出し対応拡張子: \(entitlements.activeExtensionTier.movieExtensions.joined(separator: ", "))\n・新規撮影 (内蔵カメラ外/内・外部機器)\n・パッケージ保存 (.tsmm)\n・FinalCutPro / AdobePremierePro 拡張対応")
                     .font(.caption)
                 Button("書き出しを実行 (cmd+f+e)") { appState.activeModal = .fileExport }
                     .buttonStyle(.borderedProminent)
@@ -637,22 +643,22 @@ public struct MovieMakerV3View: View {
                 Section("デフォルトの入出力") {
                     Picker("動画入力", selection: $videoInputMode) {
                         ForEach(["デフォルト", "内蔵", "外部機器"], id: \.self) { Text($0) }
-                    }
+                    }.onChange(of: videoInputMode) { UserDefaults.standard.set($0, forKey: "TohoStudio_V3_MM_VideoIn") }
                     Picker("音声入力", selection: $audioInputMode) {
                         ForEach(["デフォルト", "内蔵", "外部機器"], id: \.self) { Text($0) }
-                    }
+                    }.onChange(of: audioInputMode) { UserDefaults.standard.set($0, forKey: "TohoStudio_V3_MM_AudioIn") }
                     Picker("動画出力", selection: $videoOutputMode) {
                         ForEach(["デフォルト", "内蔵", "外部機器"], id: \.self) { Text($0) }
-                    }
+                    }.onChange(of: videoOutputMode) { UserDefaults.standard.set($0, forKey: "TohoStudio_V3_MM_VideoOut") }
                     Picker("音声出力", selection: $audioOutputMode) {
                         ForEach(["デフォルト", "内蔵", "外部機器"], id: \.self) { Text($0) }
-                    }
+                    }.onChange(of: audioOutputMode) { UserDefaults.standard.set($0, forKey: "TohoStudio_V3_MM_AudioOut") }
                 }
 
                 Section("有料機能スイッチ（PaidApp で管理）") {
                     LabeledContent("対応拡張子", value: entitlements.activeExtensionTier.rawValue)
                     LabeledContent("FinalCutPro", value: entitlements.hasAppExtension(software: .movieMaker, feature: "FinalCutPro") ? "オン" : "オフ")
-                    LabeledContent("AdobePremirePro", value: entitlements.hasAppExtension(software: .movieMaker, feature: "AdobePremirePro") ? "オン" : "オフ")
+                    LabeledContent("AdobePremierePro", value: entitlements.hasAppExtension(software: .movieMaker, feature: "AdobePremierePro") ? "オン" : "オフ")
                     LabeledContent("独自機能＆リモートサポート", value: entitlements.hasOriginalSwitch(for: .movieMaker) ? "オン" : "オフ")
                     Button("PaidApp で変更する↗️") {
                         isShowingOptionsModal = false
@@ -739,37 +745,28 @@ public struct MovieMakerV3View: View {
     private func beginLoadFile(path: String, sourceLabel: String) {
         screen = .loading((path as NSString).lastPathComponent)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            if path.lowercased().hasSuffix(".key") {
+            let ext = (path as NSString).pathExtension.lowercased()
+            if ext == "key" || ext == "pptx" || ext == "tsssm" || ext == "tspm" {
                 SlideRecognitionService.shared.loadAndRecognizeSlides(filePath: path) { _ in
                     screen = .editor
                 }
+            } else if ext == "tsmm" || ext == "tsvm" || ext == "json" {
+                _ = appState.loadProjectFile(at: path, for: .movieMaker)
+                screen = .editor
             } else {
-                appState.currentProjectName = (path as NSString).lastPathComponent
+                let fileName = (path as NSString).lastPathComponent
+                appState.currentProjectName = fileName
+                appState.movieScenes.append(MovieScene(
+                    title: fileName,
+                    duration: 5.0,
+                    slideTitle: fileName,
+                    backgroundName: fileName,
+                    characterName: "なし",
+                    telop: ""
+                ))
+                coordinator.showToast("\(sourceLabel)から「\(fileName)」を読み込みました")
                 screen = .editor
             }
         }
-    }
-
-    private func homeActionCard(title: String, subtitle: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: icon)
-                    .font(.title2)
-                    .foregroundColor(color)
-                    .frame(width: 44, height: 44)
-                    .background(color.opacity(0.14))
-                    .cornerRadius(10)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline).foregroundColor(.primary)
-                    Text(subtitle).font(.caption).foregroundColor(.secondary).lineLimit(2)
-                }
-                Spacer()
-            }
-            .padding(14)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(12)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(color.opacity(0.25), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
     }
 }

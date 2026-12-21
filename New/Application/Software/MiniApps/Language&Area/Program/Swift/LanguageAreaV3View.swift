@@ -19,11 +19,12 @@ public struct LanguageAreaV3View: View {
     @ObservedObject private var paths = TohoStudioV3Paths.shared
 
     @State private var section: LanguageAreaSection = .top
-    @State private var languageTab: String = "アプリ" // メディア / アプリ / ドキュメント / 校正機能
+    @State private var languageTab: String = "メディア" // メディア / アプリ / ドキュメント / 校正機能
     @State private var areaTab: String = "国または地域" // 国または地域 / タイムゾーン / 作品設定 / 制約と表現方法 / 幻想郷の地図
 
     // Proofreading Linux Sync Progress Overlay (Slides 11-17)
     @State private var proofreadingSyncStatus: String? = nil
+    @State private var isShowingResetConfirm: Bool = false
 
     // 22-Step Work Settings Template Wizard (Slides 21-50)
     @State private var isShowingTemplateWizard: Bool = false
@@ -43,8 +44,12 @@ public struct LanguageAreaV3View: View {
     private var langVirtualPath: String {
         switch section {
         case .top: return "Language&Area/top.html"
-        case .language: return "Language&Area/Language/\(languageTab).html"
-        case .area: return "Language&Area/Area/\(areaTab).html"
+        case .language:
+            let slug = languageTab == "メディア" ? "Media" : (languageTab == "アプリ" ? "App" : (languageTab == "ドキュメント" ? "Documents" : "Checker"))
+            return "Language&Area/Language/\(slug).html"
+        case .area:
+            let slug = areaTab == "国または地域" ? "Region" : (areaTab == "タイムゾーン" ? "TimeZone" : (areaTab == "作品設定" ? "WorkSettings" : (areaTab == "制約と表現方法" ? "Regulation" : "Maps")))
+            return "Language&Area/Area/\(slug).html"
         case .reset: return "Language&Area/Reset.html"
         }
     }
@@ -98,7 +103,7 @@ public struct LanguageAreaV3View: View {
             Spacer()
             Text("設定したい項目をお選びください。")
                 .font(.system(size: 40, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(.black)
             Text("現在: \(coordinator.languageSettings.appMost) / \(coordinator.languageSettings.countryOrArea)")
                 .font(.callout.bold())
                 .foregroundColor(.black.opacity(0.75))
@@ -152,6 +157,7 @@ public struct LanguageAreaV3View: View {
                     }
                 } else {
                     Toggle("校正機能 (Switch)", isOn: $coordinator.languageSettings.checkerEnabled)
+                    Toggle("TohoAIStudio 校正連携", isOn: $coordinator.languageSettings.checkerTohoAIStudioLink)
                     Picker("校正 第一言語 (Most)", selection: $coordinator.languageSettings.checkerMost) {
                         ForEach(languages, id: \.self) { Text($0) }
                     }
@@ -173,6 +179,7 @@ public struct LanguageAreaV3View: View {
             ? [
                 "校正機能設定を確認中です。最新の設定を保存中です…",
                 "校正機能を読込中です。サーバーからディレクトリを取得中です…",
+                "ディレクトリを保存中です…",
                 "校正機能設定の変更履歴を確認中です（差分パッチ適用）…",
                 "校正機能をアプリケーションに反映中です…",
                 "アプリケーションを再起動しています…"
@@ -186,7 +193,7 @@ public struct LanguageAreaV3View: View {
                 let script = (TohoStudioV3Paths.shared.softwareDir as NSString).appendingPathComponent("MiniApps/Language&Area/Program/Python/proofreading_sync.py")
                 let proc = Process()
                 proc.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-                proc.arguments = [script, "--status"]
+                proc.arguments = [script, "--sync"]
                 try? proc.run()
             }
             if i >= steps.count {
@@ -240,31 +247,55 @@ public struct LanguageAreaV3View: View {
                             }
                         }
                     } else if areaTab == "制約と表現方法" {
-                        Text("地域の法令・ガイドラインに沿った表現制約フラグ (Regulation_of_expression)").font(.headline)
+                        Text("地域の法令・ガイドラインに沿った表現制約と表現方法 (全17項目)").font(.headline)
                         Form {
-                            Toggle("性的表現の許可 (sexual-expression)", isOn: $coordinator.expressionRegulations.sexualExpression)
-                            Toggle("暴力的表現の許可 (violent-expressions)", isOn: $coordinator.expressionRegulations.violentExpressions)
-                            Toggle("血液表現の許可 (blood-expression)", isOn: $coordinator.expressionRegulations.bloodExpression)
-                            Toggle("視聴注意リマインダー表示 (reminder)", isOn: $coordinator.expressionRegulations.reminder)
-                            Toggle("異体字・旧字体表記の許可 (variant-character)", isOn: $coordinator.expressionRegulations.variantCharacter)
-                            Toggle("伏せ字・マスク文字自動変換 (censored-text_masked-text)", isOn: $coordinator.expressionRegulations.censoredMaskedText)
-                            Toggle("二次創作定型表現フィルター (trops)", isOn: $coordinator.expressionRegulations.tropes)
+                            Section("制約フィルター (13項目)") {
+                                Toggle("1. 性的表現の許可 (sexual-expression)", isOn: $coordinator.expressionRegulations.sexualExpression)
+                                Toggle("2. 暴力的表現の許可 (violent-expressions)", isOn: $coordinator.expressionRegulations.violentExpressions)
+                                Toggle("3. 血液表現の許可 (blood-expression)", isOn: $coordinator.expressionRegulations.bloodExpression)
+                                Toggle("4. 視聴注意リマインダー表示 (reminder)", isOn: $coordinator.expressionRegulations.reminder)
+                                Toggle("5. 異体字・旧字体表記の許可 (variant-character)", isOn: $coordinator.expressionRegulations.variantCharacter)
+                                Toggle("6. 伏せ字・マスク文字自動変換 (censored-text)", isOn: $coordinator.expressionRegulations.censoredMaskedText)
+                                Toggle("7. 二次創作定型表現フィルター (tropes)", isOn: $coordinator.expressionRegulations.tropes)
+                                Toggle("8. ヘイトスピーチ・差別表現制限", isOn: $coordinator.expressionRegulations.hateSpeechFilter)
+                                Toggle("9. 自傷・危険行為表現制限", isOn: $coordinator.expressionRegulations.selfHarmFilter)
+                                Toggle("10. 飲酒・喫煙・薬物表現制限", isOn: $coordinator.expressionRegulations.drugAlcoholFilter)
+                                Toggle("11. ギャンブル表現制限", isOn: $coordinator.expressionRegulations.gamblingFilter)
+                                Toggle("12. 政治・宗教的過激表現制限", isOn: $coordinator.expressionRegulations.politicalReligiousFilter)
+                                Toggle("13. 著作権・引用厳格チェック", isOn: $coordinator.expressionRegulations.copyrightStrictFilter)
+                            }
+                            Section("表現方法 (4項目)") {
+                                Toggle("14. 単語変換（言い換え）", isOn: $coordinator.expressionRegulations.wordConversionEnabled)
+                                Toggle("15. 伏せ字（○/＊置換）", isOn: $coordinator.expressionRegulations.maskedCharactersEnabled)
+                                Toggle("16. 規制音（ピー音自動挿入）", isOn: $coordinator.expressionRegulations.bleepSoundEnabled)
+                                Toggle("17. 注意喚起テロップ自動挿入", isOn: $coordinator.expressionRegulations.warningTelopEnabled)
+                            }
                         }.formStyle(.grouped)
+                        Button("制約と表現方法の設定を保存") {
+                            coordinator.persistV3Settings()
+                            coordinator.showToast("制約と表現方法（17項目）を保存しました")
+                        }.buttonStyle(.borderedProminent)
                     } else {
-                        let mapPath = customGensokyoMapPath.isEmpty ? TohoStudioPaths.shared.v3GensokyoMapImagePath : customGensokyoMapPath
+                        let effectiveMapPath = !customGensokyoMapPath.isEmpty
+                            ? customGensokyoMapPath
+                            : (!coordinator.languageSettings.customGensokyoMapPath.isEmpty ? coordinator.languageSettings.customGensokyoMapPath : TohoStudioV3Paths.shared.gensokyoMapImagePath)
                         HStack {
                             Text("幻想郷の地図 (Area/Maps.html)").font(.headline)
                             Spacer()
                             Button("変更する (Finderから画像を差し替え)") {
                                 let p = NSOpenPanel()
                                 p.canChooseFiles = true
-                                if p.runModal() == .OK, let u = p.url { customGensokyoMapPath = u.path }
+                                if p.runModal() == .OK, let u = p.url {
+                                    customGensokyoMapPath = u.path
+                                    coordinator.languageSettings.customGensokyoMapPath = u.path
+                                    coordinator.persistV3Settings()
+                                }
                             }.buttonStyle(.borderedProminent)
                         }
-                        if let img = NSImage(contentsOfFile: mapPath) {
+                        if let img = NSImage(contentsOfFile: effectiveMapPath) {
                             Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).frame(maxHeight: 420).cornerRadius(10)
                         } else {
-                            Text("地図画像パス: \(mapPath)").font(.caption).foregroundColor(.secondary)
+                            Text("地図画像パス: \(effectiveMapPath)").font(.caption).foregroundColor(.secondary)
                         }
                     }
                 }
@@ -367,27 +398,27 @@ public struct LanguageAreaV3View: View {
             Text("言語と地域設定の初期化").font(.title2.bold())
             Text("仮想Mac OSの言語・地域設定を再読み込みし、TohoStudioを再起動します。").foregroundColor(.secondary)
             Button("初期化を実行してOS設定を再読み込み", role: .destructive) {
-                coordinator.languageSettings = V3LanguageSettings()
-                coordinator.expressionRegulations = V3ExpressionRegulations()
-                coordinator.persistV3Settings()
-                coordinator.returnToAppTop()
-                coordinator.showToast("OSの言語・地域設定を再読み込みして初期化しました")
+                isShowingResetConfirm = true
             }.buttonStyle(.borderedProminent)
+            .alert("言語と地域設定を初期化しますか？", isPresented: $isShowingResetConfirm) {
+                Button("キャンセル", role: .cancel) {}
+                Button("初期化を実行", role: .destructive) {
+                    var fresh = V3LanguageSettings()
+                    if let pref = Locale.preferredLanguages.first {
+                        fresh.appPrimary = pref.hasPrefix("ja") ? "日本語" : "English"
+                        fresh.mediaPrimary = fresh.appPrimary
+                    }
+                    fresh.timeZoneIdentifier = TimeZone.current.identifier
+                    coordinator.languageSettings = fresh
+                    coordinator.expressionRegulations = V3ExpressionRegulations()
+                    coordinator.persistV3Settings()
+                    coordinator.returnToAppTop()
+                    coordinator.showToast("OSの言語・地域設定 (\(fresh.timeZoneIdentifier)) を再読み込みして初期化しました")
+                }
+            } message: {
+                Text("カスタム言語設定・表現規制設定がOSのデフォルトに戻ります。")
+            }
             Spacer()
         }.padding(24)
-    }
-
-    private func langCard(_ title: String, _ subtitle: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 10) {
-                Image(systemName: icon).font(.system(size: 38)).foregroundColor(color)
-                Text(title).font(.headline).foregroundColor(.primary)
-                Text(subtitle).font(.caption).foregroundColor(.secondary).multilineTextAlignment(.center)
-            }
-            .frame(width: 220, height: 150)
-            .padding(10)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(12)
-        }.buttonStyle(.plain)
     }
 }

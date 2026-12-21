@@ -53,7 +53,7 @@ public enum V3AppDestination: String, CaseIterable, Identifiable, Codable {
     }
 
     public static var miniApps: [V3AppDestination] {
-        [.tohoAIStudio, .store, .cloudAlignment, .storagePerformanceSaver, .languageArea, .aquesTalk, .securityTools, .browzer, .policyChecker, .rreseter]
+        [.tohoAIStudio, .store, .cloudAlignment, .storagePerformanceSaver, .languageArea, .securityTools, .browzer, .policyChecker, .rreseter, .aquesTalk]
     }
 
     public var iconName: String {
@@ -286,6 +286,7 @@ public struct V3WorkSettingsTemplate: Identifiable, Codable, Equatable {
 // MARK: - Expression Regulation Settings (Language&Area)
 
 public struct V3ExpressionRegulations: Codable, Equatable {
+    // 13 制約フィルター (Language&Area.key Slide 52 + main.md 7項目)
     public var sexualExpression: Bool = false
     public var violentExpressions: Bool = false
     public var bloodExpression: Bool = false
@@ -293,6 +294,17 @@ public struct V3ExpressionRegulations: Codable, Equatable {
     public var variantCharacter: Bool = false
     public var censoredMaskedText: Bool = true
     public var tropes: Bool = true
+    public var hateSpeechFilter: Bool = true
+    public var selfHarmFilter: Bool = true
+    public var drugAlcoholFilter: Bool = false
+    public var gamblingFilter: Bool = false
+    public var politicalReligiousFilter: Bool = false
+    public var copyrightStrictFilter: Bool = true
+    // 4 表現方法 (単語変換 / 伏せ字 / 規制音 / テロップ)
+    public var wordConversionEnabled: Bool = true
+    public var maskedCharactersEnabled: Bool = true
+    public var bleepSoundEnabled: Bool = true
+    public var warningTelopEnabled: Bool = true
 
     public init() {}
 }
@@ -309,10 +321,12 @@ public struct V3LanguageSettings: Codable, Equatable {
     public var checkerEnabled: Bool = false
     public var checkerPrimary: String = "日本語"
     public var checkerSub: String = "英語 (US)"
+    public var checkerTohoAIStudioLink: Bool = false
     public var countryOrRegion: String = "日本"
     public var timeZoneIdentifier: String = "Asia/Tokyo (JST / UTC+9)"
     public var use24HourClock: Bool = true
     public var osAutoSynced: Bool = true
+    public var customGensokyoMapPath: String = ""
 
     // Compatibility aliases for Language&Area / PolicyChecker UI bindings
     public var mediaMost: String { get { mediaPrimary } set { mediaPrimary = newValue } }
@@ -357,7 +371,7 @@ public final class V3StudioCoordinator: ObservableObject {
            !shortVer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return shortVer
         }
-        return "3.0.4"
+        return "3.0.5"
     }
     public static var versionString: String { appVersion }
     public static var displayVersion: String { "v\(appVersion)" }
@@ -414,6 +428,7 @@ public final class V3StudioCoordinator: ObservableObject {
     // Performance & Frame Rate Mode (Storage&PerformanceSaver)
     @Published public var frameRateMode: String = "画質優先" // 画質優先 / パフォーマンス優先 / バランス自動調整 / カスタム
     @Published public var customTargetFPS: Int = 60
+    @Published public var gameMakerAdvancedDevMode: Bool = false
 
     // Developer Settings (Store > 全般 > 開発者設定 9 switches)
     @Published public var devMasterSwitch: Bool = false
@@ -598,8 +613,23 @@ public final class V3StudioCoordinator: ObservableObject {
         if let data = try? JSONEncoder().encode(workTemplates) {
             UserDefaults.standard.set(data, forKey: "TohoStudio_V3_WorkTemplates")
         }
+        if let data = try? JSONEncoder().encode(shortcutBindings) {
+            UserDefaults.standard.set(data, forKey: "TohoStudio_V3_ShortcutBindings")
+        }
+        if let data = try? JSONEncoder().encode(rightClickMenuByApp) {
+            UserDefaults.standard.set(data, forKey: "TohoStudio_V3_RightClickMenuByApp")
+        }
+        let adModeDict = Dictionary(uniqueKeysWithValues: optionalAdModes.map { ($0.key.rawValue, $0.value.rawValue) })
+        if let data = try? JSONEncoder().encode(adModeDict) {
+            UserDefaults.standard.set(data, forKey: "TohoStudio_V3_OptionalAdModes")
+        }
+        let saveDestDict = Dictionary(uniqueKeysWithValues: appSaveDestinations.map { ($0.key.rawValue, $0.value.rawValue) })
+        if let data = try? JSONEncoder().encode(saveDestDict) {
+            UserDefaults.standard.set(data, forKey: "TohoStudio_V3_AppSaveDestinations")
+        }
         UserDefaults.standard.set(frameRateMode, forKey: "TohoStudio_V3_FrameRateMode")
         UserDefaults.standard.set(customTargetFPS, forKey: "TohoStudio_V3_CustomTargetFPS")
+        UserDefaults.standard.set(gameMakerAdvancedDevMode, forKey: "TohoStudio_V3_GameMakerAdvancedDevMode")
     }
 
     private func loadPersistedV3Settings() {
@@ -617,11 +647,37 @@ public final class V3StudioCoordinator: ObservableObject {
             workTemplates = decoded
             selectedWorkTemplateId = decoded.first?.id
         }
+        if let data = UserDefaults.standard.data(forKey: "TohoStudio_V3_ShortcutBindings"),
+           let decoded = try? JSONDecoder().decode([V3ShortcutBinding].self, from: data),
+           !decoded.isEmpty {
+            shortcutBindings = decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: "TohoStudio_V3_RightClickMenuByApp"),
+           let decoded = try? JSONDecoder().decode([String: [String]].self, from: data) {
+            rightClickMenuByApp = decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: "TohoStudio_V3_OptionalAdModes"),
+           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
+            for (k, v) in decoded {
+                if let dest = V3AppDestination(rawValue: k), let mode = V3OptionalAdMode(rawValue: v) {
+                    optionalAdModes[dest] = mode
+                }
+            }
+        }
+        if let data = UserDefaults.standard.data(forKey: "TohoStudio_V3_AppSaveDestinations"),
+           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
+            for (k, v) in decoded {
+                if let dest = V3AppDestination(rawValue: k), let save = V3SaveDestination(rawValue: v) {
+                    appSaveDestinations[dest] = save
+                }
+            }
+        }
         if let fpsMode = UserDefaults.standard.string(forKey: "TohoStudio_V3_FrameRateMode"), !fpsMode.isEmpty {
             frameRateMode = fpsMode
         }
         let fps = UserDefaults.standard.integer(forKey: "TohoStudio_V3_CustomTargetFPS")
         if fps > 0 { customTargetFPS = fps }
+        gameMakerAdvancedDevMode = UserDefaults.standard.bool(forKey: "TohoStudio_V3_GameMakerAdvancedDevMode")
     }
 
     public static func defaultShortcutBindings() -> [V3ShortcutBinding] {

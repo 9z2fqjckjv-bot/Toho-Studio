@@ -53,20 +53,21 @@ public struct RreseterV3View: View {
             Spacer()
             Text("初期化内容を選択")
                 .font(.system(size: 42, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(.black)
             Text("初期化（データの削除）をしたい内容を選択")
                 .font(.system(size: 24, weight: .medium))
-                .foregroundColor(.white)
+                .foregroundColor(.black.opacity(0.85))
 
-            // Keynote Slide 3: Single horizontal row of 6 primary blue buttons
-            HStack(spacing: 12) {
+            // Responsive grid preventing 1008pt horizontal overflow
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 12)], spacing: 12) {
                 ForEach(RreseterCategory.allCases) { cat in
-                    V3KeynoteButton(cat.rawValue, color: V3KeynoteTheme.primaryBlue, width: 150, height: 50, font: .headline) {
+                    V3KeynoteButton(cat.rawValue, color: V3KeynoteTheme.primaryBlue, height: 50, font: .headline) {
                         selectedCategory = cat
                         selectedItems.removeAll()
                     }
                 }
             }
+            .frame(maxWidth: 960)
             .padding(.top, 16)
 
             if !statusMessage.isEmpty {
@@ -157,14 +158,16 @@ public struct RreseterV3View: View {
                     Button("全選択 / 全解除") { toggleAll(paidNames) }.buttonStyle(.bordered)
                     Spacer()
                     Button("利用を一時停止") {
-                        entitlements.pauseOrCancelPaidFeatures(cancel: false)
-                        statusMessage = "選択した有料機能の利用を一時停止しました。"
+                        let cats = Set(selectedItems.compactMap { V3PaidCategory(rawValue: $0) })
+                        entitlements.pauseOrCancelPaidFeatures(categories: cats, cancel: false)
+                        statusMessage = "選択した \(cats.count) 件の有料機能の利用を一時停止しました。"
                         coordinator.showToast(statusMessage)
                         selectedCategory = nil
                     }.buttonStyle(.bordered).disabled(selectedItems.isEmpty)
                     Button("利用解除（解約）", role: .destructive) {
-                        entitlements.pauseOrCancelPaidFeatures(cancel: true)
-                        statusMessage = "有料機能の利用解除（解約）を実行しました。"
+                        let cats = Set(selectedItems.compactMap { V3PaidCategory(rawValue: $0) })
+                        entitlements.pauseOrCancelPaidFeatures(categories: cats, cancel: true)
+                        statusMessage = "選択した \(cats.count) 件の有料機能の利用解除（解約）を実行しました。"
                         coordinator.showToast(statusMessage)
                         selectedCategory = nil
                     }.buttonStyle(.borderedProminent).disabled(selectedItems.isEmpty)
@@ -177,6 +180,33 @@ public struct RreseterV3View: View {
                     Button("全選択 / 全解除") { toggleAll(miniAppNames) }.buttonStyle(.bordered)
                     Spacer()
                     Button("選択したミニソフトの設定・Cookie・キャッシュを削除", role: .destructive) {
+                        let ud = UserDefaults.standard
+                        for name in selectedItems {
+                            switch name {
+                            case "TohoAIStudio":
+                                ud.removeObject(forKey: "TohoStudio_V3_AISetupDone")
+                                for i in 1...5 { ud.removeObject(forKey: "TohoStudio_V3_AI_Rec\(i)") }
+                            case "CloudAlignment":
+                                ud.removeObject(forKey: "TohoStudio_V3_CloudAlignmentDisabled")
+                            case "Language&Area":
+                                ud.removeObject(forKey: "TohoStudio_V3_LanguageSettings")
+                                ud.removeObject(forKey: "TohoStudio_V3_ExpressionRegulations")
+                                ud.removeObject(forKey: "TohoStudio_V3_WorkTemplates")
+                            case "Browzer":
+                                ud.removeObject(forKey: "TohoStudio_V3_BrowzerHistory")
+                            case "PolicyChecker":
+                                ud.removeObject(forKey: "TohoStudio_V3_PolicyScheduleWeekday")
+                                ud.removeObject(forKey: "TohoStudio_V3_PolicyScheduleTime")
+                                ud.removeObject(forKey: "TohoStudio_V3_SCTLManagedText")
+                            case "AquesTalk":
+                                for lib in AquesTalkTargetLibrary.allCases {
+                                    AquesTalkLicenseManager.shared.setRegularKey("", for: lib)
+                                    AquesTalkLicenseManager.shared.setDevKey("", for: lib)
+                                }
+                            default:
+                                break
+                            }
+                        }
                         statusMessage = "選択された \(selectedItems.count) 個のミニソフト設定およびキャッシュを初期化しました。"
                         coordinator.showToast(statusMessage)
                         selectedCategory = nil
@@ -221,6 +251,20 @@ public struct RreseterV3View: View {
                         entitlements.pauseOrCancelPaidFeatures(cancel: true)
                         linuxAuth.wipeLocalAuthState()
                         NanndemoyaWebKitBridge.shared.clearCachedProfile()
+                        for lib in AquesTalkTargetLibrary.allCases {
+                            AquesTalkLicenseManager.shared.setRegularKey("", for: lib)
+                            AquesTalkLicenseManager.shared.setDevKey("", for: lib)
+                        }
+                        let ud = UserDefaults.standard
+                        for key in [
+                            "TohoStudio_V3_LanguageSettings", "TohoStudio_V3_ExpressionRegulations",
+                            "TohoStudio_V3_WorkTemplates", "TohoStudio_V3_ShortcutBindings",
+                            "TohoStudio_V3_RightClickMenuByApp", "TohoStudio_V3_OptionalAdModes",
+                            "TohoStudio_V3_AppSaveDestinations", "TohoStudio_V3_AISetupDone",
+                            "TohoStudio_V3_CloudAlignmentDisabled", "TohoStudio_V3_GlobalMemoPad"
+                        ] {
+                            ud.removeObject(forKey: key)
+                        }
                         coordinator.hasCompletedV3Setup = false
                         coordinator.isShowingOnboarding = true
                         statusMessage = "Toho-Studio を丸ごと初期化しました。"
@@ -254,17 +298,6 @@ public struct RreseterV3View: View {
             selectedItems.removeAll()
         } else {
             selectedItems = Set(all)
-        }
-    }
-
-    private func icon(for cat: RreseterCategory) -> String {
-        switch cat {
-        case .works: return "film.stack"
-        case .assets: return "folder.badge.minus"
-        case .paid: return "creditcard.trianglebadge.exclamationmark"
-        case .miniApps: return "square.grid.3x3.slash"
-        case .authSystem: return "person.crop.circle.badge.xmark"
-        case .fullReset: return "exclamationmark.triangle.fill"
         }
     }
 }

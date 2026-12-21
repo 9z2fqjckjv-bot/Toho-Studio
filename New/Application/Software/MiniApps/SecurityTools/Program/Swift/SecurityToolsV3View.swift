@@ -38,7 +38,17 @@ public struct SecurityToolsV3View: View {
     public init() {}
 
     private var securityVirtualPath: String {
-        selectedTab == .top ? "SecurityTools/top.html" : "SecurityTools/\(selectedTab.rawValue).html"
+        switch selectedTab {
+        case .top: return "SecurityTools/top.html"
+        case .nanndemoyaCloud: return "SecurityTools/NanndemoyaCloud.html"
+        case .google: return "SecurityTools/Google.html"
+        case .googleCloud: return "SecurityTools/GoogleCloud.html"
+        case .github: return "SecurityTools/GitHub.html"
+        case .iCloud: return "SecurityTools/iCloud.html"
+        case .localAccount: return "SecurityTools/LocalAccount.html"
+        case .linuxAuth: return "SecurityTools/LinuxAuth.html"
+        case .openCommonsReadOnly: return "SecurityTools/OpenCommons.html"
+        }
     }
 
     public var body: some View {
@@ -169,9 +179,19 @@ public struct SecurityToolsV3View: View {
             }
 
         case .google, .googleCloud, .github, .iCloud:
+            let linkedInfo: String = {
+                if selectedTab == .google || selectedTab == .googleCloud {
+                    return accountManager.connections[.googlePersonal] != nil ? "連携済み" : "未連携"
+                }
+                if selectedTab == .iCloud {
+                    return accountManager.connections[.iCloud] != nil ? "連携済み" : "未連携"
+                }
+                return "未連携"
+            }()
             Text("\(selectedTab.rawValue) 連携設定").font(.title2.bold())
-            GroupBox("認証ステータス") {
+            GroupBox("認証ステータス (UserID / Password / Passkey / Info)") {
                 VStack(alignment: .leading, spacing: 8) {
+                    LabeledContent("現在の連携状態", value: linkedInfo)
                     Text("アカウント認証・パスワード・パスキー・基本情報の管理はアプリ内ブラウザ (Browzer) 経由で安全に実行されます。").font(.caption)
                     HStack {
                         Button("OAuth / アカウント認証を開始") {
@@ -195,10 +215,10 @@ public struct SecurityToolsV3View: View {
                 Section("基本情報 (Check & Edit)") {
                     TextField("Name / UserID", text: $linuxAuth.account.userID)
                     TextField("氏名", text: $linuxAuth.account.fullName)
-                    TextField("BirthDate (yyyy/mm/dd)", text: $linuxAuth.account.birthDate)
-                    TextField("PhoneNumber", text: $linuxAuth.account.phoneNumber)
-                    TextField("MailAdress", text: $linuxAuth.account.email)
-                    LabeledContent("Identity-Verification (本人確認)", value: linuxAuth.account.isIdentityVerified ? "確認済み" : "未確認")
+                    TextField("生年月日 (yyyy/mm/dd)", text: $linuxAuth.account.birthDate)
+                    TextField("電話番号", text: $linuxAuth.account.phoneNumber)
+                    TextField("メールアドレス", text: $linuxAuth.account.email)
+                    LabeledContent("本人確認 (Identity-Verification)", value: linuxAuth.account.isIdentityVerified ? "確認済み" : "未確認")
                 }
                 Section("Security (Password / Phone / Mail / Question / LocalPasskey)") {
                     Toggle("起動時にローカルアカウントパスワードを毎回要求", isOn: $linuxAuth.account.requirePasswordOnAppLaunch)
@@ -231,7 +251,7 @@ public struct SecurityToolsV3View: View {
             // STRICTLY READ-ONLY Cloud Open Commons Search (NO Download / NO Upload buttons!)
             Text("公開作品データベース（オープンコモンズ検索・クラウド完結・閲覧専用）").font(.title2.bold())
             Text("main.md / guide.md 準拠：この画面は検索・5軸ライセンス条件・親子引用ツリーの閲覧専用です。ダウンロード・アップロード機能は一切搭載していません（入手や出品はストアから行ってください）。")
-                .font(.caption).foregroundColor(.orange)
+                .font(.caption.bold()).foregroundColor(Color(red: 0.65, green: 0.25, blue: 0.0))
 
             HStack {
                 TextField("作品名・タグ・コモンズID (ts0000001) でクラウド全文検索…", text: $commonsQuery)

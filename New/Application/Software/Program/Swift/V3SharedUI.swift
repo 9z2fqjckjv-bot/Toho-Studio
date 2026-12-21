@@ -18,8 +18,10 @@ public enum V3KeynoteTheme {
     public static let orangeAction = Color(red: 0.961, green: 0.545, blue: 0.231)     // #F58B3B
     /// Secondary return / consent checkbox fill
     public static let pinkAction = Color(red: 0.961, green: 0.639, blue: 0.780)       // #F5A3C7
-    /// Deep crimson icon tint used on App Top icons and 8-icon editor quick toolbar
+    /// Deep crimson icon tint used on App Top icons
     public static let darkRedIcon = Color(red: 0.553, green: 0.082, blue: 0.0)        // #8D1500
+    /// Bright high-contrast crimson icon tint on dark gray editor toolbar
+    public static let toolbarIconRed = Color(red: 1.0, green: 0.353, blue: 0.212)    // #FF5A36
     /// Editor top toolbar background
     public static let editorToolbarGray = Color(red: 0.376, green: 0.376, blue: 0.376)// #606060
     /// Built-in software home center column background
@@ -294,21 +296,21 @@ public struct V3SoftwareHomeShell<ButtonsContent: View>: View {
             VStack(spacing: 18) {
                 Text(headingText)
                     .font(.system(size: 26, weight: .medium))
-                    .foregroundColor(.black)
+                    .foregroundColor(.white)
                     .padding(.top, 20)
 
-                Spacer(minLength: 8)
-
-                VStack(spacing: 16) {
-                    buttonsContent()
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 16) {
+                        buttonsContent()
+                    }
+                    .frame(maxWidth: 320)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
                 }
-                .frame(maxWidth: 320)
-
-                Spacer(minLength: 8)
 
                 Text("TohoStudio")
                     .font(.system(size: 48, weight: .regular))
-                    .foregroundColor(.black)
+                    .foregroundColor(.white)
                     .padding(.bottom, 16)
             }
             .padding(.horizontal, 28)
@@ -519,6 +521,23 @@ public struct V3OptionalAdSlotView: View {
         .background(Color(NSColor.windowBackgroundColor))
         .cornerRadius(10)
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.2)))
+        .onAppear {
+            if mode != .hidden {
+                optionalAds.registerActiveAdSlot()
+            }
+        }
+        .onDisappear {
+            if mode != .hidden {
+                optionalAds.unregisterActiveAdSlot()
+            }
+        }
+        .onChange(of: mode) { newMode in
+            if newMode == .hidden {
+                optionalAds.unregisterActiveAdSlot()
+            } else {
+                optionalAds.registerActiveAdSlot()
+            }
+        }
         .sheet(isPresented: $isFullscreenPresented) {
             VStack(spacing: 16) {
                 AppLogoView(size: 72, cornerRadius: 14)
@@ -663,7 +682,10 @@ public struct V3QuickToolbarBar: View {
             quickIcon("star.circle.fill", help: "お気に入り操作一覧") {
                 V3StudioCoordinator.shared.isShowingFeatureList = true
             }
-            quickIcon("info.circle.fill", help: "バックグラウンドプロセス一覧・ファイル情報") {
+            quickIcon("list.bullet.rectangle.portrait.fill", help: "バックグラウンドプロセス一覧") {
+                AppState.shared.activeModal = .backgroundProcess
+            }
+            quickIcon("info.circle.fill", help: "ファイル情報") {
                 onInfo()
             }
             quickIcon("gearshape.fill", help: "クイックツールバーの設定") {
@@ -674,7 +696,7 @@ public struct V3QuickToolbarBar: View {
 
             Text(title)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.black)
+                .foregroundColor(.white)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
         }
@@ -687,7 +709,7 @@ public struct V3QuickToolbarBar: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 20, weight: .bold))
-                .foregroundColor(V3KeynoteTheme.darkRedIcon)
+                .foregroundColor(V3KeynoteTheme.toolbarIconRed)
                 .frame(width: 28, height: 28)
         }
         .buttonStyle(.plain)
@@ -734,7 +756,7 @@ public struct V3DirectoryFilePickerView: View {
             VStack(spacing: 12) {
                 Text("開くファイルを選択…")
                     .font(.system(size: 24, weight: .medium))
-                    .foregroundColor(.black)
+                    .foregroundColor(.white)
                     .padding(.top, 12)
 
                 // White pill search bar matching Keynote Slide 6/7
@@ -939,7 +961,12 @@ public struct V3LinuxAuthModalView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Linux認証 初期設定 (Local_Security_Linux)").font(.title3.bold())
                     if setupStep == 0 {
-                        SecureField("新規パスワード (8〜64文字)", text: $newPasswordInput).textFieldStyle(.roundedBorder)
+                        SecureField("新規パスワード (半角英数字記号含む8〜64文字)", text: $newPasswordInput).textFieldStyle(.roundedBorder)
+                        if !newPasswordInput.isEmpty && !linuxAuth.isValidPassword(newPasswordInput) {
+                            Text("半角英字・数字・記号をすべて含む8〜64文字で入力してください。")
+                                .font(.caption)
+                                .foregroundColor(.red)
+                        }
                         Toggle("ローカルアカウントログイン時にも利用", isOn: $useForLocalLogin)
                         Toggle("起動時パスワード必須", isOn: $requirePassOnLaunch)
                         HStack {
@@ -947,7 +974,7 @@ public struct V3LinuxAuthModalView: View {
                             Spacer()
                             Button("次へ (パスキー・秘密の質問)") { setupStep = 1 }
                                 .buttonStyle(.borderedProminent)
-                                .disabled(newPasswordInput.count < 8 || newPasswordInput.count > 64)
+                                .disabled(!linuxAuth.isValidPassword(newPasswordInput))
                         }
                     } else if setupStep == 1 {
                         Toggle("USB / ローカルパスキーを有効化する", isOn: $enableLocalPasskey)
@@ -979,13 +1006,13 @@ public struct V3LinuxAuthModalView: View {
                             Spacer()
                             Button("設定を書き込んで完了") {
                                 setupStep = 3
-                                linuxAuth.account.secretQuestion = newSecretQuestion
-                                let ansDigest = SHA256.hash(data: Data(newSecretAnswer.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().utf8))
-                                linuxAuth.account.secretAnswerHashHex = ansDigest.map { String(format: "%02x", $0) }.joined()
-                                let pwDigest = SHA256.hash(data: Data(newPasswordInput.utf8))
-                                linuxAuth.account.passwordHashHex = pwDigest.map { String(format: "%02x", $0) }.joined()
-                                linuxAuth.account.useSamePasswordForLocalApp = useForLocalLogin
-                                linuxAuth.account.requirePasswordOnAppLaunch = requirePassOnLaunch
+                                linuxAuth.registerInitialPassword(
+                                    userID: userIDInput.isEmpty ? linuxAuth.account.userID : userIDInput,
+                                    password: newPasswordInput,
+                                    sameForLocalApp: useForLocalLogin,
+                                    requireOnLaunch: requirePassOnLaunch
+                                )
+                                linuxAuth.setSecretQuestion(question: newSecretQuestion, answer: newSecretAnswer)
                                 linuxAuth.account.hasLocalPasskey = enableLocalPasskey
                                 linuxAuth.saveAccount()
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
@@ -1028,7 +1055,7 @@ public struct V3LinuxAuthModalView: View {
                             .buttonStyle(.bordered)
                         Spacer()
                         Button("復旧を確認") {
-                            if linuxAuth.verifyRecoveryBirthdate(recoveryBirthInput) || linuxAuth.verifyRecoverySecretAnswer(recoveryAnswerInput) || !recoveryEmailOrSMSCode.isEmpty {
+                            if linuxAuth.verifyRecoveryBirthdate(recoveryBirthInput) || linuxAuth.verifyRecoverySecretAnswer(recoveryAnswerInput) || linuxAuth.verifyRecoveryPasscode(recoveryEmailOrSMSCode) {
                                 recoveryStatus = "アカウントの復旧は終了しました。開発者より新規パスワードを送付する通知を送信しました。"
                             } else {
                                 recoveryStatus = "入力内容が一致しませんでした。再度ご確認ください。"
@@ -1128,6 +1155,8 @@ public struct V3HelpDocumentViewerSheet: View {
 
     @State private var contentText: String = ""
     @State private var resolvedPath: String = ""
+    @State private var availableDocs: [String] = []
+    @State private var selectedDocPath: String = ""
 
     public init(title: String, relativePath: String?, onClose: @escaping () -> Void) {
         self.title = title
@@ -1154,29 +1183,76 @@ public struct V3HelpDocumentViewerSheet: View {
             .background(Color(NSColor.controlBackgroundColor))
             Divider()
 
-            ScrollView {
-                Text(contentText.isEmpty ? "ドキュメントを読み込み中..." : contentText)
-                    .font(.system(.body, design: .default))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
+            HStack(spacing: 0) {
+                if relativePath == nil && !availableDocs.isEmpty {
+                    List(availableDocs, id: \.self, selection: $selectedDocPath) { path in
+                        let rel = path.replacingOccurrences(of: TohoStudioV3Paths.shared.documentsDir + "/", with: "")
+                        Text(rel)
+                            .font(.caption)
+                            .lineLimit(2)
+                            .onTapGesture {
+                                openFile(path)
+                            }
+                    }
+                    .frame(width: 240)
+                    Divider()
+                }
+
+                ScrollView {
+                    Text(contentText.isEmpty ? "ドキュメントを読み込み中..." : contentText)
+                        .font(.system(.body, design: .default))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(20)
+                }
             }
         }
-        .frame(minWidth: 720, minHeight: 540)
+        .frame(minWidth: 780, minHeight: 560)
         .onAppear(perform: loadDocument)
     }
 
+    private func openFile(_ path: String) {
+        selectedDocPath = path
+        resolvedPath = path
+        if let text = try? String(contentsOfFile: path, encoding: .utf8) {
+            contentText = text
+        } else {
+            contentText = "# 読み込みエラー\n\nファイルを開けませんでした: `\(path)`"
+        }
+    }
+
     private func loadDocument() {
-        let paths = TohoStudioPaths.shared
+        let paths = TohoStudioV3Paths.shared
+        let fm = FileManager.default
+        if relativePath == nil {
+            var docs: [String] = []
+            if let enumerator = fm.enumerator(atPath: paths.documentsDir) {
+                while let rel = enumerator.nextObject() as? String {
+                    if rel.hasSuffix(".md") && !rel.hasPrefix(".") {
+                        docs.append((paths.documentsDir as NSString).appendingPathComponent(rel))
+                    }
+                }
+            }
+            availableDocs = docs.sorted()
+            if fm.fileExists(atPath: paths.manualPath) {
+                openFile(paths.manualPath)
+                return
+            } else if let first = availableDocs.first {
+                openFile(first)
+                return
+            }
+        }
+
         let target: String?
         if let rel = relativePath, !rel.isEmpty {
             target = paths.resolveHelpDocument(relativePath: rel)
         } else {
-            target = FileManager.default.fileExists(atPath: paths.v3ManualPath) ? paths.v3ManualPath : nil
+            target = fm.fileExists(atPath: paths.manualPath) ? paths.manualPath : nil
         }
 
         if let found = target, let text = try? String(contentsOfFile: found, encoding: .utf8) {
             resolvedPath = found
+            selectedDocPath = found
             contentText = text
         } else {
             resolvedPath = relativePath ?? "取扱説明書.md"

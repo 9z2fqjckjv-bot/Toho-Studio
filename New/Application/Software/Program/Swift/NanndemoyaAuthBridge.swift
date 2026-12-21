@@ -107,9 +107,18 @@ public final class NanndemoyaWebKitBridge: NSObject, WKScriptMessageHandler, Obs
         let name = (dict["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let phone = (dict["phone"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let birthday = (dict["birthday"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let domain = email.split(separator: "@").last.map(String.init) ?? "nanndemoya.net"
+        let accountType = (dict["accountType"] as? String ?? "NanndemoyaCloud").trimmingCharacters(in: .whitespacesAndNewlines)
+        let domain = email.split(separator: "@").last.map(String.init) ?? ""
+
+        if accountType == "NanndemoyaCloud" && !NanndemoyaDomain.isAllowedDomain(email: email) {
+            DispatchQueue.main.async {
+                self.lastBridgeStatus = "認証拒否: 許可されていないドメイン (\(email))"
+            }
+            return
+        }
 
         let profile = NanndemoyaAuthenticatedProfile(
+            accountType: accountType,
             email: email,
             name: name,
             phone: phone,
@@ -162,16 +171,26 @@ public final class NanndemoyaWebKitBridge: NSObject, WKScriptMessageHandler, Obs
     }
 
     private func applyToAppServices(_ profile: NanndemoyaAuthenticatedProfile) {
+        let isAllowed = NanndemoyaDomain.isAllowedDomain(email: profile.email)
+        let totalGB: Double = isAllowed ? 100.0 : 15.0
+        let usedGB: Double = {
+            let rootURL = URL(fileURLWithPath: TohoStudioV3Paths.shared.softwareDir)
+            if let values = try? rootURL.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]),
+               let total = values.volumeTotalCapacity, let avail = values.volumeAvailableCapacity {
+                return max(0.0, Double(total - avail) / 1_073_741_824.0)
+            }
+            return 0.0
+        }()
         let account = NanndemoyaCloudAccount(
             accountId: profile.email,
             email: profile.email,
-            domainType: NanndemoyaDomain.isAllowedDomain(email: profile.email) ? "nanndemoyaドメイン" : "独自ドメイン",
+            domainType: isAllowed ? "nanndemoyaドメイン" : "独自ドメイン",
             domainName: profile.domain,
-            planName: NanndemoyaDomain(rawValue: profile.domain)?.planTierLabel ?? "NanndemoyaCloud",
-            driveQuotaTotalGB: 200,
-            driveQuotaUsedGB: 18.4,
-            basePackPaymentActive: true,
-            supportPremiumActive: true,
+            planName: NanndemoyaDomain(rawValue: profile.domain)?.planTierLabel ?? profile.accountType,
+            driveQuotaTotalGB: totalGB,
+            driveQuotaUsedGB: min(usedGB, totalGB),
+            basePackPaymentActive: PaidEntitlementEngine.shared.basePackBalanceJPY > 0,
+            supportPremiumActive: PaidEntitlementEngine.shared.activeSuperBundle != nil,
             registeredDevices: NanndemoyaCloudService.shared.registeredDevices
         )
         NanndemoyaCloudService.shared.currentAccount = account
@@ -206,6 +225,14 @@ public struct NanndemoyaAuthWebView: NSViewRepresentable {
         self.bridge = bridge
     }
 
+    public final class Coordinator {
+        var lastLoadedURL: URL? = nil
+    }
+
+    public func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
     public func makeNSView(context: Context) -> WKWebView {
         let contentController = WKUserContentController()
         contentController.removeScriptMessageHandler(forName: "accountHandler")
@@ -216,12 +243,14 @@ public struct NanndemoyaAuthWebView: NSViewRepresentable {
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
 
         let webView = WKWebView(frame: .zero, configuration: config)
+        context.coordinator.lastLoadedURL = url
         webView.load(URLRequest(url: url))
         return webView
     }
 
     public func updateNSView(_ nsView: WKWebView, context: Context) {
-        if nsView.url != url {
+        if context.coordinator.lastLoadedURL != url {
+            context.coordinator.lastLoadedURL = url
             nsView.load(URLRequest(url: url))
         }
     }

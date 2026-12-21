@@ -22,7 +22,9 @@ final class TohoStudioV3Tests: XCTestCase {
         XCTAssertEqual(PaidEntitlementEngine.adsFreePriceJPY(product: .bundle3, unit: .year, quantity: 12), 7_250_000)
         XCTAssertEqual(PaidEntitlementEngine.cloudPriceJPY(product: .backup, unit: .month, quantity: 1), 4000)
         XCTAssertEqual(PaidEntitlementEngine.cloudPriceJPY(product: .both, unit: .month, quantity: 1), 8000)
-        XCTAssertEqual(SuperBundleTier.ultimateAll.priceJPY, 20000)
+        XCTAssertEqual(SuperBundleTier.allCases.count, 8)
+        XCTAssertEqual(SuperBundleTier.ultimateAll.priceJPY, 118000)
+        XCTAssertEqual(V3AppDestination.miniApps.last, .aquesTalk)
     }
 
     func testTrialAdCumulativeDurationFormula() {

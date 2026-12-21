@@ -55,9 +55,11 @@ public struct CloudAlignmentV3View: View {
     @State private var driveType: String = "SolidStateDrive"
     @State private var selectedProductId: String = "ssd_1tb"
     @State private var includeBackupDisk: Bool = false
+    @State private var checkoutErrorMessage: String? = nil
 
     // TimeMachine state (Slides 37-43)
     @State private var timeMachineMode: String = "保存先を毎回指定する"
+    @State private var isShowingDisableConfirmAlert: Bool = false
 
     private let ssdCatalog: [HardwareStorageProduct] = [
         HardwareStorageProduct(id: "ssd_500gb", driveType: "SSD", model: "SanDisk SSD SDSSDE61", capacityLabel: "500GB", regularPriceJPY: 35000, touhouPriceJPY: 22000),
@@ -104,7 +106,7 @@ public struct CloudAlignmentV3View: View {
                 V3KeynoteTheme.skyBlue.ignoresSafeArea()
                 if isCloudAlignmentDisabledForever {
                     VStack(spacing: 14) {
-                        Image(systemName: "icloud.slash.fill").font(.system(size: 48)).foregroundColor(.white)
+                        Image(systemName: "icloud.slash.fill").font(.system(size: 48)).foregroundColor(.black)
                         Text("CloudAlignment は無効化されています（一度無効化すると再有効化できません）。").font(.headline).foregroundColor(.black)
                         V3KeynoteButton("アプリトップに戻る", color: V3KeynoteTheme.primaryBlue, width: 200, height: 42) {
                             coordinator.returnToAppTop()
@@ -130,6 +132,15 @@ public struct CloudAlignmentV3View: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .colorScheme(.light)
+        }
+        .alert("CloudAlignmentを永久に無効化しますか？", isPresented: $isShowingDisableConfirmAlert) {
+            Button("キャンセル", role: .cancel) {}
+            Button("永久に無効化する", role: .destructive) {
+                isCloudAlignmentDisabledForever = true
+                UserDefaults.standard.set(true, forKey: "TohoStudio_V3_CloudAlignmentDisabled")
+            }
+        } message: {
+            Text("一度無効化すると再有効化できません。本当によろしいですか？")
         }
     }
 
@@ -157,7 +168,7 @@ public struct CloudAlignmentV3View: View {
 
     private func serviceCard(_ svc: String) -> some View {
         let isLinked = (svc == "NanndemoyaCloud" && NanndemoyaWebKitBridge.shared.receivedProfile != nil)
-            || (svc == "Google" && authManager.connections[.googlePersonal] != nil)
+            || ((svc == "Google" || svc == "GoogleCloud (CloudStorage)") && authManager.connections[.googlePersonal] != nil)
             || (svc == "iCloud" && authManager.connections[.iCloud] != nil)
             || (svc == "OneDrive" && authManager.connections[.oneDrive] != nil)
         return Button(action: {
@@ -168,7 +179,7 @@ public struct CloudAlignmentV3View: View {
                 Image(systemName: "icloud.fill").foregroundColor(isLinked ? .blue : .secondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(svc).font(.headline)
-                    Text(isLinked ? "連携済み" : "未連携 (SecurityToolsで認証)").font(.caption2).foregroundColor(isLinked ? .green : .secondary)
+                    Text(isLinked ? "連携済み" : "未連携 (SecurityToolsで認証)").font(.caption2).foregroundColor(isLinked ? Color(red: 0.0, green: 0.45, blue: 0.12) : .secondary)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -176,8 +187,10 @@ public struct CloudAlignmentV3View: View {
             .padding(14)
             .background(Color(NSColor.controlBackgroundColor))
             .cornerRadius(10)
-            .opacity(isLinked ? 1.0 : 0.6)
-        }.buttonStyle(.plain)
+            .opacity(isLinked ? 1.0 : 0.55)
+        }
+        .buttonStyle(.plain)
+        .disabled(!isLinked)
     }
 
     @ViewBuilder
@@ -234,8 +247,7 @@ public struct CloudAlignmentV3View: View {
                     step = .selectService
                 }
                 V3KeynoteButton("この機能を無効化する（再有効化不可）", color: V3KeynoteTheme.orangeAction, textColor: .black, width: 280, height: 36, font: .caption.bold()) {
-                    isCloudAlignmentDisabledForever = true
-                    UserDefaults.standard.set(true, forKey: "TohoStudio_V3_CloudAlignmentDisabled")
+                    isShowingDisableConfirmAlert = true
                 }
             }
 
@@ -329,6 +341,7 @@ public struct CloudAlignmentV3View: View {
             Button("その他の用途と目的（通常価格）") {
                 isTouhouPurpose = false; step = .originalDriveType
             }.buttonStyle(.bordered)
+            Button("戻る") { step = .originalChooseNewOrExisting }.buttonStyle(.bordered)
 
         case .originalDriveType:
             Text("ドライブ種別を選択してください。").font(.title2.bold())
@@ -340,6 +353,7 @@ public struct CloudAlignmentV3View: View {
                     driveType = "HardDiskDrive"; selectedProductId = "hdd_8tb"; step = .originalCatalog
                 }.buttonStyle(.borderedProminent)
             }
+            Button("戻る") { step = .originalPurpose }.buttonStyle(.bordered)
 
         case .originalCatalog:
             let list = driveType == "SolidStateDrive" ? ssdCatalog : hddCatalog
@@ -355,10 +369,12 @@ public struct CloudAlignmentV3View: View {
                     .padding(10).background(Color(NSColor.controlBackgroundColor)).cornerRadius(8)
                 }.buttonStyle(.plain)
             }
+            Button("戻る") { step = .originalDriveType }.buttonStyle(.bordered)
 
         case .originalBackupDisk:
             Text("バックアップ用ディスクを購入しますか？").font(.title2.bold())
             HStack(spacing: 12) {
+                Button("戻る") { step = .originalCatalog }.buttonStyle(.bordered)
                 Button("はい、購入し接続します") { includeBackupDisk = true; step = .originalConfirmCheckout }.buttonStyle(.borderedProminent)
                 Button("いいえ、不要です") { includeBackupDisk = false; step = .originalConfirmCheckout }.buttonStyle(.bordered)
             }
@@ -376,14 +392,29 @@ public struct CloudAlignmentV3View: View {
                     Text("ベースパック請求金額: ¥\(price.formatted())").font(.headline).foregroundColor(.purple)
                 }.padding(6)
             }
+            if let err = checkoutErrorMessage {
+                Text(err)
+                    .font(.callout.bold())
+                    .foregroundColor(.red)
+                    .padding(10)
+                    .background(Color.white.opacity(0.9))
+                    .cornerRadius(6)
+            }
             HStack {
-                Button("◀️Step2からやり直す") { step = .originalPurpose }.buttonStyle(.bordered)
+                Button("◀️Step2からやり直す") {
+                    checkoutErrorMessage = nil
+                    step = .selectService
+                }.buttonStyle(.bordered)
                 Spacer()
                 Button("購入処理に進む➡️") {
                     if entitlements.basePackBalanceJPY >= price {
                         entitlements.basePackBalanceJPY -= price
+                        checkoutErrorMessage = nil
+                        step = .originalComplete
+                    } else {
+                        checkoutErrorMessage = "ベースパック残高が不足しています (必要: ¥\(price.formatted()) / 現在残高: ¥\(entitlements.basePackBalanceJPY.formatted()))"
+                        coordinator.showToast(checkoutErrorMessage!)
                     }
-                    step = .originalComplete
                 }.buttonStyle(.borderedProminent)
             }
 
@@ -399,6 +430,7 @@ public struct CloudAlignmentV3View: View {
                 Text("仮想Macのシステムにまとめて保存（※書き込み専用・読み戻し不可）").tag("仮想Macのシステムにまとめて保存")
             }.pickerStyle(.radioGroup)
             HStack {
+                Button("戻る") { step = .selectService }.buttonStyle(.bordered)
                 Button("バックアップ設定（有料機能）↗️") { coordinator.openPaidApp(category: .cloud) }.buttonStyle(.bordered)
                 Spacer()
                 Button("TimeMachine保存をテストして完了") { step = .timeMachineComplete }.buttonStyle(.borderedProminent)

@@ -43,8 +43,8 @@ public enum AppExtensionRegistry {
             capabilities: ["マグネティックタイムライン", "マルチカム同期編集", "ProResカラーホイール＆LUT", ".fcpbundle連携"]
         ),
         AppExtensionFeatureSpec(
-            software: .movieMaker, featureCode: "AdobePremirePro",
-            displayName: "AdobePremirePro非搭載機能追加", baseVendor: "Adobe",
+            software: .movieMaker, featureCode: "AdobePremierePro",
+            displayName: "AdobePremierePro非搭載機能追加", baseVendor: "Adobe",
             priceJPY: 1500, trialAdSeconds: 45,
             capabilities: ["Lumetri詳細カラーグレーディング", "モーションキーフレーム曲線", "文字起こし自動字幕", ".prproj連携"]
         ),

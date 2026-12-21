@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import AppKit
+import AVKit
 import TohoCore
 
 // MARK: - Toho-Studio v3.0.0 Complete Menu Bar Commands (guide.md lines 158-319 & main.key Slide 106)
@@ -168,8 +169,8 @@ public struct TohoStudioV3MenuCommands: Commands {
                 Button("デバック再生 (cmd+p+shift+d)") { coordinator.showToast("デバック再生モードを切り替えました") }
                 Button("再生位置確認 (cmd+p+i)") { coordinator.showToast("再生位置オーバーレイを切り替えました") }
                 Button("レート確認 (cmd+p+r)") { coordinator.showToast("フレームレート表示を切り替えました") }
-                Button("倍速 (cmd+p+shift+f)") { coordinator.showToast("倍速再生を切り替えました") }
-                Button("素材情報表示 (cmd+p+m)") { appState.activeModal = .fileInfo }
+                Button("倍速 (cmd+p+1..9)") { coordinator.showToast("倍速再生を切り替えました") }
+                Button("素材情報表示 (cmd+p+c/o/b/p)") { appState.activeModal = .fileInfo }
             }
             .disabled(!inMovieMaker)
         }
@@ -177,26 +178,26 @@ public struct TohoStudioV3MenuCommands: Commands {
         // 6. ウィンドウ (cmd+w)
         CommandMenu("ウィンドウ") {
             Button("レイアウト切替 (cmd+w+l)") { coordinator.showToast("編集画面レイアウトを切り替えました") }
-            Button("新規展開 (cmd+w+n)") { coordinator.showToast("新しい編集ウィンドウを展開しました") }
             Button("コードモード (cmd+c)") { coordinator.isShowingCodeMode.toggle() }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
             Button("リセット (cmd+w+r)") { coordinator.softResetCurrentModule() }
             Button("更新 / 画面復元 (cmd+w+shift+r)") { coordinator.restoreAfterReset() }
-            Button("パネル表示 (タブ統合) (cmd+w+p)") { coordinator.isPanelTabMode.toggle() }
+            Button("新規展開 (cmd+w+n)") { coordinator.showToast("新しい編集ウィンドウを展開しました") }
             Button("アプリを閉じる / 非表示 (cmd+w+q)") { NSApplication.shared.hide(nil) }
+            Button("パネル表示 (タブ統合) (cmd+w+p)") { coordinator.isPanelTabMode.toggle() }
             Button("オプション (cmd+w+o)") { coordinator.isShowingMenuBarOptions = true }
         }
 
         // 7. ヘルプ (cmd+h)
         CommandMenu("ヘルプ") {
             Button("取扱説明書 (cmd+h+d)") { coordinator.openDocument(relativePath: nil, title: "Toho-Studio \(V3StudioCoordinator.displayVersion) 取扱説明書") }
-            Button("ヘルプガイド (cmd+h+g)") { coordinator.openDocument(relativePath: "Notes.md", title: "\(V3StudioCoordinator.displayVersion) リリースノート＆ヘルプガイド") }
+            Button("ヘルプガイド (cmd+h+g)") { coordinator.openDocument(relativePath: "Helps/Guide/ヘルプガイド.md", title: "\(V3StudioCoordinator.displayVersion) ヘルプガイド") }
             Button("Q&A (cmd+h+q)") { coordinator.openDocument(relativePath: "Helps/QA.md", title: "Toho-Studio Q&A") }
             Button("困ったときは (cmd+h+n)") { coordinator.openDocument(relativePath: "Helps/Troubleshoot.md", title: "困ったときは") }
             Divider()
             Button("クレジット (cmd+h+k)") { coordinator.showToast("Toho-Studio \(V3StudioCoordinator.brandFooter)") }
             Button("ライセンス (cmd+h+l)") { coordinator.open(.policyChecker) }
-            Button("サポート依頼 (cmd+h+s)") { coordinator.openBrowzer(url: "https://www.nanndemoya.net/top") }
+            Button("サポート依頼 (cmd+h+s)") { coordinator.openBrowzer(url: "https://www.nanndemoya.net/contact") }
         }
     }
 }
@@ -276,8 +277,23 @@ public struct V3MenuBarOptionsModalView: View {
                 ForEach(["ムービーメーカー", "キャラクターメーカー", "サウンドメーカー", "ゲームメーカー", "スライド＆シナリオメーカー", "素材スタジオ", "ミニソフト共通"], id: \.self) { Text($0) }
             }
             List($coordinator.shortcutBindings) { $binding in
+                let isEnabledForScope = Binding<Bool>(
+                    get: {
+                        coordinator.rightClickMenuByApp[targetScope]?.contains(binding.id) ?? binding.enabledInRightClick
+                    },
+                    set: { enabled in
+                        var list = coordinator.rightClickMenuByApp[targetScope] ?? coordinator.shortcutBindings.filter(\.enabledInRightClick).map(\.id)
+                        if enabled {
+                            if !list.contains(binding.id) { list.append(binding.id) }
+                        } else {
+                            list.removeAll { $0 == binding.id }
+                        }
+                        coordinator.rightClickMenuByApp[targetScope] = list
+                        binding.enabledInRightClick = enabled
+                    }
+                )
                 HStack {
-                    Toggle("", isOn: $binding.enabledInRightClick).labelsHidden()
+                    Toggle("", isOn: isEnabledForScope).labelsHidden()
                     Text("[\(binding.menuCategory)] \(binding.title)")
                     Spacer()
                     TextField("ショートカット", text: $binding.chordSequence)
@@ -350,6 +366,7 @@ public struct V3CodeModeOverlayView: View {
 
 public struct V3TrialAdOverlayView: View {
     @ObservedObject private var optionalAds = OptionalAdEngine.shared
+    @State private var player: AVPlayer? = nil
 
     public init() {}
 
@@ -360,6 +377,12 @@ public struct V3TrialAdOverlayView: View {
                 Label("お試し広告 再生中", systemImage: "play.tv.fill").font(.title2.bold()).foregroundColor(.orange)
                 Text("対象: \(optionalAds.trialVideoItemDescription)").font(.headline).foregroundColor(.white)
                 Text(optionalAds.trialVideoSourceLabel).font(.caption).foregroundColor(.white.opacity(0.75))
+                if let activePlayer = player {
+                    VideoPlayer(player: activePlayer)
+                        .frame(width: 480, height: 270)
+                        .cornerRadius(10)
+                        .disabled(true)
+                }
                 ProgressView(
                     value: Double(max(0, optionalAds.trialVideoTotalSeconds - optionalAds.trialVideoRemainingSeconds)),
                     total: Double(max(1, optionalAds.trialVideoTotalSeconds))
@@ -368,12 +391,38 @@ public struct V3TrialAdOverlayView: View {
                 Text("残り \(optionalAds.trialVideoRemainingSeconds) 秒（視聴完了後に自動で有料機能お試し券を付与します）")
                     .font(.callout.monospacedDigit())
                     .foregroundColor(.yellow)
-                Button("視聴をキャンセル") { optionalAds.cancelTrialVideoAd() }
+                Button("視聴をキャンセル") {
+                    player?.pause()
+                    player = nil
+                    optionalAds.cancelTrialVideoAd()
+                }
                     .buttonStyle(.bordered)
             }
             .padding(34)
             .background(Color(red: 0.12, green: 0.13, blue: 0.18))
             .cornerRadius(16)
+        }
+        .onAppear {
+            let fm = FileManager.default
+            let chosenPath: String? = fm.fileExists(atPath: optionalAds.fallbackPRVideoPathA)
+                ? optionalAds.fallbackPRVideoPathA
+                : (fm.fileExists(atPath: optionalAds.fallbackPRVideoPathB) ? optionalAds.fallbackPRVideoPathB : nil)
+            if let path = chosenPath {
+                let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+                let avPlayer = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+                let durationSec = CMTimeGetSeconds(asset.duration)
+                if durationSec.isFinite && durationSec > Double(optionalAds.trialVideoTotalSeconds + 2) {
+                    let maxStart = max(0.0, durationSec - Double(optionalAds.trialVideoTotalSeconds))
+                    let randomStart = Double.random(in: 0...maxStart)
+                    avPlayer.seek(to: CMTime(seconds: randomStart, preferredTimescale: 600))
+                }
+                avPlayer.play()
+                player = avPlayer
+            }
+        }
+        .onDisappear {
+            player?.pause()
+            player = nil
         }
     }
 }

@@ -22,18 +22,18 @@ public struct V3AppTopScreenView: View {
         .assetStudio
     ]
 
-    // Exact Slide 118 order for the 10 MiniApps icons
+    // Exact Keynote main.key (Slide 118) order for the 10 MiniApps icons (AquesTalk at 10th/end)
     private let slide118MiniOrder: [V3AppDestination] = [
         .tohoAIStudio,
         .store,
         .cloudAlignment,
         .storagePerformanceSaver,
         .languageArea,
-        .aquesTalk,
         .securityTools,
         .browzer,
         .policyChecker,
-        .rreseter
+        .rreseter,
+        .aquesTalk
     ]
 
     public init() {}
@@ -45,14 +45,33 @@ public struct V3AppTopScreenView: View {
             VStack(spacing: 0) {
                 // Top Row: Centered white "TohoStudio / アプリトップ", Top-right red Book icon "ドキュメントを見る"
                 ZStack(alignment: .top) {
-                    // Center White Title (Slide 103/118 exact typography)
+                    // Top-Left Account & BasePack Status Badge
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(authBridge.receivedProfile?.email ?? "ローカルセッション")
+                                .font(.caption.bold())
+                                .foregroundColor(.black)
+                            Text("ベースパック残高: ¥\(entitlements.basePackBalanceJPY.formatted())")
+                                .font(.caption2.bold())
+                                .foregroundColor(Color(red: 0.0, green: 0.42, blue: 0.12))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.white.opacity(0.82))
+                        .cornerRadius(8)
+                        Spacer()
+                    }
+                    .padding(.top, 16)
+                    .padding(.leading, 28)
+
+                    // Center Title (High contrast on skyBlue)
                     VStack(spacing: 4) {
                         Text("TohoStudio")
                             .font(.system(size: 40, weight: .bold))
-                            .foregroundColor(.white)
+                            .foregroundColor(.black)
                         Text("アプリトップ")
                             .font(.system(size: 32, weight: .medium))
-                            .foregroundColor(.white)
+                            .foregroundColor(.black.opacity(0.88))
                     }
                     .padding(.top, 22)
 
@@ -68,7 +87,7 @@ public struct V3AppTopScreenView: View {
                                     .foregroundColor(V3KeynoteTheme.darkRedIcon)
                                 Text("ドキュメントを見る")
                                     .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(.white)
+                                    .foregroundColor(.black)
                             }
                         }
                         .buttonStyle(.plain)
@@ -160,7 +179,7 @@ public struct V3AppTopScreenView: View {
                     .frame(width: 106, height: 94)
                 Text(dest.rawValue)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(.black)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }
@@ -180,7 +199,7 @@ public struct V3AppTopScreenView: View {
                     .frame(width: 56, height: 52)
                 Text(dest.rawValue)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(.black)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }

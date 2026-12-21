@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toho-Studio v3.0.5 公式リソースページ</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --surface: #171d27;
+      --surface-alt: #1f2735;
+      --border: #2b3648;
+      --text: #eef2f7;
+      --muted: #9aa7bd;
+      --accent: #f59e0b;
+      --accent-2: #3b82f6;
+      --ok: #22c55e;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --sky: #6c9bf2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at top right, #1b2436 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+    header {
+      background: linear-gradient(135deg, #1d283a 0%, #151b26 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.35);
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .badge.version { background: rgba(34,197,94,0.18); color: #86efac; }
+    .badge.arch { background: rgba(59,130,246,0.18); color: #93c5fd; }
+    .badge.path { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .badge.modular { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+    .badge.ai { background: rgba(6,182,212,0.18); color: #67e8f9; }
+    h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: 0.02em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 15px; }
+    h2 {
+      font-size: 20px;
+      margin: 30px 0 14px;
+      padding-left: 12px;
+      border-left: 4px solid var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: #fff;
+    }
+    .card p, .card li {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 6px 0;
+    }
+    .card ul { padding-left: 18px; margin: 8px 0 0; }
+    .dl-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .dl-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .dl-item .title { font-weight: 700; font-size: 15px; }
+    .dl-item .desc { font-size: 13px; color: var(--muted); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--accent-2);
+    }
+    .btn.secondary { background: #334155; }
+    .btn.orange { background: #d97706; }
+    .btn.green { background: #16a34a; }
+    pre {
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      color: #dbeafe;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(255,255,255,0.07);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+    pre code { background: none; padding: 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { background: var(--surface-alt); color: #fff; }
+    td { color: var(--muted); }
+    footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge version">Version v3.0.5（三者仕様完全同期・P0バグ/認証/課金修正 ＆ iCloud Keynote反映・2026-12-21）</span>
+        <span class="badge arch">Universal Binary (Apple Silicon arm64 + Intel x86_64)</span>
+        <span class="badge modular">21モジュール SwiftPM + 10ミニソフト + PaidProgram</span>
+        <span class="badge ai">Keynote 8種スーパーバンドル統一 ＆ 認証/視認性/実計測刷新</span>
+        <span class="badge path">統一配置先: /Volumes/Data/TohoStudio</span>
+      </div>
+      <h1>Toho-Studio v3.0.5 公式リソースページ</h1>
+      <p class="subtitle">東方Project二次創作 統合クリエイティブスイート（macOS 13+）v3.0.5 — P0致命的バグ修正・認証/課金整合・全画面コントラスト改善・iCloud Keynote指示書＆MaikingBook同期版 配布リソース一式</p>
+    </header>
+
+    <h2>v3.0.5 の主な修正・改善ポイント（v3.0.4 → v3.0.5）</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. P0 致命的バグ・セキュリティ・認証の完全修正</h3>
+        <ul>
+          <li><strong>Linux認証ロックアウト解消</strong>: 初期設定とログイン・復旧照合をソルト付き SHA-256（<code>LinuxAuthService.hashSecret</code>）に統一し、半角英数字記号 8〜64 文字検証と起動時パスワードロックを実装。</li>
+          <li><strong>GameMaker 書き出しクラッシュ修正</strong>: <code>GameBlockItem</code> 配列をプリミティブ辞書へ正規化してから <code>JSONSerialization</code> を実行するよう修正。</li>
+          <li><strong>オンボーディング認証・同意バイパス閉鎖</strong>: Google／独自ドメイン OAuth 遷移、Nanndemoya 未認証ブロック、20 文字英数字ローカル認証検証、規約 10 頁・プライバシー 6 頁本文＋端末確認同意チェックを追加。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>2. 課金・スーパーバンドル 8 種統一 ＆ 解約バグ解消</h3>
+        <ul>
+          <li>初期ベースパック残高を <code>¥0</code> 化し、<code>PaidApp</code> でのスライド＆シナリオ <code>.adobe</code> ¥0 購入バグと <code>CloudAlignment</code> 独自ストレージ残高不足通過バグを修正。</li>
+          <li>スーパーバンドルを Keynote 準拠 <strong>8 種（¥8,000〜¥118,000）</strong> へ統一し、<code>AdobePremierePro</code> / <code>AdobeAudition</code> 表記を整合。</li>
+          <li><code>Rreseter</code> の有料機能初期化を個別選択カテゴリ単位の停止・解約へ修正。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>3. 全画面視認性・内蔵 6 ソフト ＆ ミニソフト 10 種改修</h3>
+        <ul>
+          <li>ライトモード文字消失（<code>PolicyChecker</code>・<code>SoundMaker</code>・<code>CharacterMaker</code>）および <code>skyBlue</code> / 濃グレー背景上のコントラストを全画面で改善。</li>
+          <li>アプリトップのミニソフト順を Keynote 準拠（<code>AquesTalk</code> 末尾）に統一、5 秒順次ショートカット監視・設定永続化・<code>AVKit</code> お試し広告再生を実装。</li>
+          <li><code>GameMaker</code> 横長 4 ペイン同時表示、<code>Browzer</code> の <code>trs.nanndemoya.net/play</code> 無限ループ修正、<code>Storage&amp;PerformanceSaver</code> / <code>Paid-Info</code> 実計測化、<code>Language&amp;Area</code> 17 項目表現規制 UI を実装。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>4. iCloud Keynote 指示書 ＆ MaikingBook 仕様書同期</h3>
+        <ul>
+          <li>iCloud 上の Keynote 指示書 18 ファイル（<code>AseetsStudio</code> → <code>AssetsStudio</code> 名称変更および MiniApps / Paid 全 17 ファイルの <code>v3.0.5</code> 化・タイポ修正）をクラウド反映。</li>
+          <li><code>MaikingBook/main.md</code>・<code>guide.md</code>・<code>TohoStudio認証システム.md</code> を <code>v3.0.5</code>・スーパーバンドル 8 種・ローカル認証 20 文字検証仕様へ同期。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>スーパーバンドル 8 種正式価格表（Keynote ＆ MaikingBook ＆ 実アプリ統一）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>プラン名</th>
+          <th>アプリ拡張 (4ソフト)</th>
+          <th>対応拡張子 (300円)</th>
+          <th>月間クラウド</th>
+          <th>最強AI券</th>
+          <th>月間3広告フリー</th>
+          <th>価格</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>スーパーバンドル単体</strong></td><td>⚪︎</td><td>—</td><td>—</td><td>—</td><td>—</td><td><strong>¥8,000</strong></td></tr>
+        <tr><td><strong>バンドルセット (拡張子300円付)</strong></td><td>⚪︎</td><td>⚪︎</td><td>—</td><td>—</td><td>—</td><td><strong>¥8,100</strong></td></tr>
+        <tr><td><strong>バンドルセット＆月間クラウドフリー券</strong></td><td>⚪︎</td><td>—</td><td>⚪︎</td><td>—</td><td>—</td><td><strong>¥10,000</strong></td></tr>
+        <tr><td><strong>バンドルセット＆AI最強利用券</strong></td><td>⚪︎</td><td>—</td><td>—</td><td>⚪︎</td><td>—</td><td><strong>¥12,000</strong></td></tr>
+        <tr><td><strong>バンドルセット＆月間3広告フリー券</strong></td><td>⚪︎</td><td>—</td><td>—</td><td>—</td><td>⚪︎</td><td><strong>¥105,000</strong></td></tr>
+        <tr><td><strong>バンドルセット＆3広告＆クラウド</strong></td><td>⚪︎</td><td>—</td><td>⚪︎</td><td>—</td><td>⚪︎</td><td><strong>¥110,000</strong></td></tr>
+        <tr><td><strong>バンドルセット＆3広告＆クラウド＆拡張子</strong></td><td>⚪︎</td><td>⚪︎</td><td>⚪︎</td><td>—</td><td>⚪︎</td><td><strong>¥115,000</strong></td></tr>
+        <tr><td><strong>おまとめスーパーバンドルセット</strong></td><td>⚪︎</td><td>⚪︎</td><td>⚪︎</td><td>⚪︎</td><td>⚪︎</td><td><strong>¥118,000</strong></td></tr>
+      </tbody>
+    </table>
+
+    <h2>配布パッケージ・ダウンロード（GitHub Release v3.0.5）</h2>
+    <div class="dl-list">
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.0.5（Universal Binary）</div>
+          <div class="desc">Apple Silicon (M1/M2/M3/M4) および Intel Mac 両対応の標準版（macOS 13+）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.5/v3.0.5.dmg">v3.0.5.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.5/v3.0.5.zip">v3.0.5.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.0.5（Intel Mac 専用 x86_64）</div>
+          <div class="desc">Intel Mac（x86_64）向け軽量スタンドアロン版（Ad-hoc 署名検証済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn orange" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.5/v3.0.5-intel.dmg">v3.0.5-intel.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.5/v3.0.5-intel.zip">v3.0.5-intel.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">最新ソースコード ＆ リソース一式（GitHub）</div>
+          <div class="desc">21 モジュール SwiftPM ソース、Python/Shell ツールチェーン、ドキュメント、統一インストーラー一式</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn green" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.0.5">GitHub Release v3.0.5</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio">リポジトリを見る</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>macOS かんたん導入コマンド（ユーザーデータ保護対応）</h2>
+    <p style="color: var(--muted); font-size: 14px;">以下のコマンドを macOS のターミナルで実行すると、最新の v3.0.5 ソースを取得・ビルド後、既存のユーザープロジェクト・生成データ・認証情報を保護したまま <code>/Volumes/Data/TohoStudio</code>（または指定フォルダ）へ配置します。</p>
+    <pre><code>rm -rf ~/Toho-Studio-v3.0.5 \
+  &amp;&amp; git clone --depth 1 -b main https://github.com/9z2fqjckjv-bot/Toho-Studio.git ~/Toho-Studio-v3.0.5 \
+  &amp;&amp; cd ~/Toho-Studio-v3.0.5 \
+  &amp;&amp; ./scripts/build_and_install_v3.0.5.sh --skip-packages</code></pre>
+
+    <h2>v3.0.5 統一ディレクトリ構成（標準: /Volumes/Data/TohoStudio）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>パス</th>
+          <th>格納内容</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>New/Application/Toho-Studio.app</code></td><td>v3.0.5 macOS ネイティブアプリ本体（Universal Binary: arm64 + x86_64）</td></tr>
+        <tr><td><code>New/Application/Toho-Studio-Intel.app</code></td><td>v3.0.5 Intel Mac 専用アプリ本体（x86_64）</td></tr>
+        <tr><td><code>New/Application/Software/</code></td><td>v3.0.5 モジュラー SwiftPM パッケージ（21 ターゲット・三者仕様完全同期版）</td></tr>
+        <tr><td><code>New/Application/Documents/</code></td><td>v3.0.5 取扱説明書・ヘルプ・Q&amp;A・MaikingBook・リリースノート（<code>Notes.md</code>）</td></tr>
+        <tr><td><code>DMG&amp;ZIP/</code></td><td>配布パッケージ（<code>v3.0.5.dmg</code> / <code>.zip</code> / <code>-intel.dmg</code> / <code>-intel.zip</code>）</td></tr>
+        <tr><td><code>Documents/v3.0.5_resource_page.html</code></td><td>Toho-Studio v3.0.5 公式リソースページ</td></tr>
+        <tr><td><code>scripts/build_and_install_v3.0.5.sh</code> / <code>install_v3.0.5.command</code></td><td>v3.0.5 ビルド・パッケージング・統一インストーラー</td></tr>
+      </tbody>
+    </table>
+
+    <footer>
+      Toho-Studio v3.0.5 — Powered By zuyasi &amp; Nanndemoya ｜ 東方Project 二次創作ガイドライン準拠
+    </footer>
+  </div>
+</body>
+</html>

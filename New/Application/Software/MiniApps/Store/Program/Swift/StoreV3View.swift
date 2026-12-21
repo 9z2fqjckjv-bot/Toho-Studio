@@ -79,12 +79,24 @@ public struct StoreV3View: View {
         case .search: return "Store/Tops.html"
         case .purchased: return "Store/Purchased/Work.html"
         case .selling: return "Store/Selling/Work.html"
-        case .recommended: return "Store/Recommend.html"
+        case .recommended: return "Store/Recommendation.html"
         case .byCategory: return "Store/Category.html"
         case .byGenre: return "Store/Genre.html"
         case .touhouProject: return "Store/TouhouProject.html"
         case .uploadItem: return "Store/Upload.html"
-        case .storeSettings: return "Store/Settings/\(settingsSection.rawValue).html"
+        case .storeSettings:
+            let secSlug: String = {
+                switch settingsSection {
+                case .general: return "General"
+                case .sharing: return "Sharing"
+                case .sales: return "Sales"
+                case .officialPaid: return "OfficialPaid"
+                case .ads: return "Ads"
+                case .database: return "Database"
+                case .reviewStatus: return "ReviewStatus"
+                }
+            }()
+            return "Store/Settings/\(secSlug).html"
         }
     }
 
@@ -175,7 +187,7 @@ public struct StoreV3View: View {
                 VStack(spacing: 16) {
                     Text("TohoStudioストア")
                         .font(.system(size: 36, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundColor(.black)
                         .padding(.top, 12)
 
                     HStack(spacing: 8) {
@@ -321,13 +333,30 @@ public struct StoreV3View: View {
     }
 
     private var filteredCatalogItems: [CommonsCatalogItem] {
+        let currentUser = NanndemoyaWebKitBridge.shared.receivedProfile?.name ?? ""
+        let purchasedTitles = Set(entitlements.purchaseHistory.map(\.itemName))
         let base = commons.storeMemoryItems.filter { item in
             if mainNav == .touhouProject && item.price_jpy > 0 { return false }
+            if mainNav == .purchased && !purchasedTitles.isEmpty && !purchasedTitles.contains(item.title) { return false }
+            if mainNav == .selling && !currentUser.isEmpty && !item.creator_name.localizedCaseInsensitiveContains(currentUser) { return false }
             if dbFilterTouhouOnly && item.price_jpy > 0 { return false }
+            if dbFilterCategory != "すべて" && !item.kindDisplayLabel.contains(dbFilterCategory) { return false }
             if mainNav == .purchased || mainNav == .selling || mainNav == .byCategory {
                 if subListTab == "作品一覧" && item.kindDisplayLabel.contains("素材") { return false }
                 if subListTab == "素材一覧" && !item.kindDisplayLabel.contains("素材") { return false }
                 if subListTab == "追加機能一覧" && !item.kindDisplayLabel.contains("追加") && !item.kindDisplayLabel.contains("拡張") { return false }
+            }
+            if (mainNav == .byGenre || mainNav == .touhouProject) && genreTab != "総合ランキング" {
+                let g = genreTab
+                let kind = item.kindDisplayLabel
+                let tags = item.tags.joined(separator: " ")
+                let haystack = "\(kind) \(tags) \(item.title)"
+                if g.contains("動画") && !haystack.localizedCaseInsensitiveContains("動画") && !haystack.localizedCaseInsensitiveContains("video") { return false }
+                if g.contains("音声") && !haystack.localizedCaseInsensitiveContains("音声") && !haystack.localizedCaseInsensitiveContains("BGM") && !haystack.localizedCaseInsensitiveContains("SE") { return false }
+                if g.contains("画像") && !haystack.localizedCaseInsensitiveContains("画像") && !haystack.localizedCaseInsensitiveContains("立ち絵") && !haystack.localizedCaseInsensitiveContains("背景") { return false }
+                if g.contains("ゲーム") && !haystack.localizedCaseInsensitiveContains("ゲーム") && !haystack.localizedCaseInsensitiveContains("game") { return false }
+                if g.contains("テキスト") && !haystack.localizedCaseInsensitiveContains("テキスト") && !haystack.localizedCaseInsensitiveContains("台本") { return false }
+                if g.contains("スライド") && !haystack.localizedCaseInsensitiveContains("スライド") && !haystack.localizedCaseInsensitiveContains("slide") { return false }
             }
             if !dbFilterCreator.isEmpty && !item.creator_name.localizedCaseInsensitiveContains(dbFilterCreator) { return false }
             if dbFilterPrice == "無料" && item.price_jpy > 0 { return false }
@@ -342,10 +371,16 @@ public struct StoreV3View: View {
             }
             return true
         }
-        if sortOrder == "名称" {
-            return base.sorted { $0.title < $1.title }
+        switch sortOrder {
+        case "名称":
+            return base.sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
+        case "サイズ":
+            return base.sorted { $0.price_jpy > $1.price_jpy }
+        case "追加日", "購入日", "最終閲覧日":
+            return base.sorted { $0.ts_id > $1.ts_id }
+        default:
+            return base
         }
-        return base
     }
 
     // MARK: - Upload to 4-Stage Quarantine (guide.md §3)
@@ -365,6 +400,9 @@ public struct StoreV3View: View {
                         Text("動画作品").tag("video")
                         Text("音楽 (BGM)").tag("bgm")
                         Text("効果音 (SE)").tag("se")
+                        Text("テキスト・スライド").tag("slide_text")
+                        Text("ゲーム作品").tag("game")
+                        Text("ソフト・ミニソフト").tag("software")
                         Text("追加機能 (Ed25519署名対象)").tag("extension")
                     }
                     TextField("タグ (カンマ区切り)", text: $uploadDraft.tagsText)
@@ -591,6 +629,12 @@ public struct StoreV3View: View {
                                 TextField("作成者名で絞り込み", text: $dbFilterCreator).textFieldStyle(.roundedBorder)
                                 Toggle("東方Project無料作品のみ", isOn: $dbFilterTouhouOnly)
                                 Toggle("何でも屋認定作品のみ", isOn: $dbFilterCertifiedOnly)
+                                HStack {
+                                    Button("この条件でストアカタログを検索") {
+                                        mainNav = .search
+                                    }.buttonStyle(.borderedProminent).controlSize(.small)
+                                    Text("現在の該当件数: \(filteredCatalogItems.count) 件").font(.caption).foregroundColor(.secondary)
+                                }
                             }.padding(6)
                         }
 

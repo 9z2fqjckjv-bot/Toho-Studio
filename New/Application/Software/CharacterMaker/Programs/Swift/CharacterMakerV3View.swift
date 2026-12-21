@@ -50,7 +50,10 @@ public struct CharacterMakerV3View: View {
                     allowedExtensions: entitlements.activeExtensionTier.characterExtensions,
                     onBackHome: { screen = .home },
                     onOpenFile: { path in
-                        appState.currentProjectName = (path as NSString).lastPathComponent
+                        let name = (path as NSString).lastPathComponent
+                        appState.currentProjectName = name
+                        appState.materials.append(MaterialItem(title: name, type: "画像", category: "キャラクター", filePath: path))
+                        coordinator.showToast("画像素材「\(name)」をキャンバスへ読み込みました")
                         screen = .editor
                     }
                 )
@@ -91,7 +94,7 @@ public struct CharacterMakerV3View: View {
             V3KeynoteButton("ストアを起動", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
                 coordinator.open(.store)
             }
-            V3KeynoteButton("オブションを開く", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+            V3KeynoteButton("オプションを開く", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
                 isShowingOptions = true
             }
             V3KeynoteButton("トップに戻る", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
@@ -115,6 +118,7 @@ public struct CharacterMakerV3View: View {
                 onInfo: { appState.activeModal = .fileInfo }
             )
 
+            ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 Picker("形式", selection: $aspectRatio) {
                     Text("立ち絵 (縦長)").tag(V3AspectRatio.portrait)
@@ -153,6 +157,7 @@ public struct CharacterMakerV3View: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
+            }
             .background(Color(NSColor.windowBackgroundColor))
 
             Divider()
@@ -348,23 +353,5 @@ public struct CharacterMakerV3View: View {
         }
         .padding(20)
         .frame(minWidth: 540, minHeight: 460)
-    }
-
-    private func charCard(_ title: String, _ subtitle: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).font(.title2).foregroundColor(color)
-                    .frame(width: 42, height: 42).background(color.opacity(0.14)).cornerRadius(10)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline).foregroundColor(.primary)
-                    Text(subtitle).font(.caption).foregroundColor(.secondary).lineLimit(2)
-                }
-                Spacer()
-            }
-            .padding(14)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(12)
-        }
-        .buttonStyle(.plain)
     }
 }

@@ -171,6 +171,9 @@ public struct GameMakerV3View: View {
         }
         .sheet(isPresented: $isShowingExportModal) { engineExportSheet }
         .sheet(isPresented: $isShowingPublishModal) { storePublishSheet }
+        .onAppear {
+            advancedDevModeEnabled = coordinator.gameMakerAdvancedDevMode
+        }
     }
 
     // MARK: - Slide 5: ゲームメーカーホーム画面 (3カラム Keynote 準拠)
@@ -202,6 +205,11 @@ public struct GameMakerV3View: View {
                 font: .subheadline.bold()
             ) {
                 advancedDevModeEnabled.toggle()
+                coordinator.gameMakerAdvancedDevMode = advancedDevModeEnabled
+                if !advancedDevModeEnabled && codeModeKind == "Advanced" {
+                    codeModeKind = "Blockly"
+                }
+                coordinator.persistV3Settings()
                 coordinator.showToast("高度な開発機能を \(advancedDevModeEnabled ? "オン" : "オフ") に切り替えました")
             }
         }
@@ -310,21 +318,69 @@ public struct GameMakerV3View: View {
                 }
             } else {
                 // Horizontal Scene: Keynote GameMaker.key Slides 6, 9, 11 準拠
-                // [左: 上=実際のゲーム画面 / 下=タブ切替インスペクタ(4種)] | [右: テンプレート(ブロックとプログラム/素材スタジオ/任意広告/取扱説明書)]
+                // [左: 上=実際のゲーム画面 / 下=4ペイン同時表示(シーン一覧/選択中シーン情報/選択中オブジェクト情報/オブジェクト一覧)] | [右: テンプレート]
                 HSplitView {
                     VStack(spacing: 0) {
                         gamePreviewViewport(vertical: false)
-                            .frame(minHeight: 240, maxHeight: 380)
+                            .frame(minHeight: 220, maxHeight: 340)
                         Divider()
                         VStack(spacing: 0) {
-                            inspectorTabContent
+                            HStack(spacing: 0) {
+                                // 左上: シーン一覧
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("シーン一覧 (\(sceneNames.count))").font(.caption.bold()).padding(.horizontal, 8).padding(.top, 6)
+                                    List(Array(sceneNames.enumerated()), id: \.offset) { idx, name in
+                                        Text(name).font(.caption2)
+                                            .fontWeight(selectedSceneIdx == idx ? .bold : .regular)
+                                            .onTapGesture { selectedSceneIdx = idx }
+                                    }
+                                }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                Divider()
+                                // 右上: 選択中シーン情報
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("選択中シーン情報").font(.caption.bold())
+                                    if sceneNames.indices.contains(selectedSceneIdx) {
+                                        Text("名称: \(sceneNames[selectedSceneIdx])").font(.caption2)
+                                        Text("オブジェクト数: \(objects.count)").font(.caption2).foregroundColor(.secondary)
+                                        Text("ブロック数: \(assembledBlocks.count)").font(.caption2).foregroundColor(.secondary)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(8)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            }
                             Divider()
-                            keynoteInspectorBottomTabBar
+                            HStack(spacing: 0) {
+                                // 左下: オブジェクト一覧
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("オブジェクト一覧 (\(objects.count))").font(.caption.bold()).padding(.horizontal, 8).padding(.top, 6)
+                                    List(Array(objects.enumerated()), id: \.offset) { idx, obj in
+                                        Text("\(obj.name) [\(obj.kind)]").font(.caption2)
+                                            .fontWeight(selectedObjectIdx == idx ? .bold : .regular)
+                                            .onTapGesture { selectedObjectIdx = idx }
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                Divider()
+                                // 右下: 選択中オブジェクト情報
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("選択中オブジェクト情報").font(.caption.bold())
+                                    if objects.indices.contains(selectedObjectIdx) {
+                                        let obj = objects[selectedObjectIdx]
+                                        Text("名前: \(obj.name)").font(.caption2)
+                                        Text("種別: \(obj.kind)").font(.caption2).foregroundColor(.secondary)
+                                        Text(String(format: "座標: (%.2f, %.2f) / 倍率: %.1fx", obj.x, obj.y, obj.scale)).font(.caption2).foregroundColor(.secondary)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(8)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            }
                         }
                         .frame(minHeight: 220, maxHeight: .infinity)
                     }
-                    .frame(minWidth: 420, idealWidth: 500, maxWidth: .infinity)
+                    .frame(minWidth: 440, idealWidth: 520, maxWidth: .infinity)
 
                     workspaceTabPane
                         .frame(minWidth: 380, idealWidth: 480, maxWidth: .infinity)
@@ -648,7 +704,17 @@ public struct GameMakerV3View: View {
                         "title": appState.currentProjectName,
                         "player_speed": 6.0,
                         "target_fps": 60,
-                        "blocks": assembledBlocks.map { ["type": $0] },
+                        "blocks": assembledBlocks.map { block -> [String: Any] in
+                            [
+                                "id": block.id.uuidString,
+                                "category": block.category,
+                                "type": block.blockTitle,
+                                "targetObjectName": block.targetObjectName,
+                                "parameterSummary": block.parameterSummary,
+                                "jsCode": block.jsCode,
+                                "swiftCode": block.swiftCode
+                            ]
+                        },
                         "scenes": sceneNames.map { ["name": $0] }
                     ]
                     if let data = try? JSONSerialization.data(withJSONObject: tsgmObj, options: [.prettyPrinted]) {
@@ -687,23 +753,5 @@ public struct GameMakerV3View: View {
         }
         .padding(24)
         .frame(minWidth: 520)
-    }
-
-    private func gameCard(_ title: String, _ subtitle: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).font(.title2).foregroundColor(color)
-                    .frame(width: 42, height: 42).background(color.opacity(0.14)).cornerRadius(10)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline).foregroundColor(.primary)
-                    Text(subtitle).font(.caption).foregroundColor(.secondary).lineLimit(2)
-                }
-                Spacer()
-            }
-            .padding(14)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(12)
-        }
-        .buttonStyle(.plain)
     }
 }

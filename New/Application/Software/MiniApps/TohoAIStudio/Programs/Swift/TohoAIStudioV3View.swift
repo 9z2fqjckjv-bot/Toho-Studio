@@ -39,12 +39,12 @@ public struct TohoAIStudioV3View: View {
     @State private var screen: TohoAIV3Screen = UserDefaults.standard.bool(forKey: "TohoStudio_V3_AISetupDone") ? .home : .setupWelcome
     @State private var hasFinishedAISetup: Bool = UserDefaults.standard.bool(forKey: "TohoStudio_V3_AISetupDone")
 
-    // 5 Recommended Settings (Helps/Guide/TohoAIStudio/推奨設定について.md)
-    @State private var recAppExtSupport: Bool = false
-    @State private var recDirectProjectEdit: Bool = false
-    @State private var recAssetDBAccess: Bool = false
-    @State private var recColabAutoGen: Bool = false
-    @State private var recBackgroundLearning: Bool = false
+    // 5 Recommended Settings (Helps/Guide/TohoAIStudio/推奨設定について.md - persisted)
+    @State private var recAppExtSupport: Bool = UserDefaults.standard.bool(forKey: "TohoStudio_V3_AI_Rec1")
+    @State private var recDirectProjectEdit: Bool = UserDefaults.standard.bool(forKey: "TohoStudio_V3_AI_Rec2")
+    @State private var recAssetDBAccess: Bool = UserDefaults.standard.bool(forKey: "TohoStudio_V3_AI_Rec3")
+    @State private var recColabAutoGen: Bool = UserDefaults.standard.bool(forKey: "TohoStudio_V3_AI_Rec4")
+    @State private var recBackgroundLearning: Bool = UserDefaults.standard.bool(forKey: "TohoStudio_V3_AI_Rec5")
 
     // Media Gen Mode (画像生成 / 動画生成 / SE生成 / BGM生成)
     @State private var mediaMode: String = "画像生成"
@@ -55,7 +55,6 @@ public struct TohoAIStudioV3View: View {
     @State private var chatSearch: String = ""
     @State private var chatPage: Int = 1
     @State private var selectedChatIds: Set<UUID> = []
-    @State private var showBulkActionModal: Bool = false
     @State private var showReassignModal: Bool = false
     @State private var reassignKey: String = "チャットタイトル"
     @State private var reassignOrder: String = "昇順"
@@ -71,9 +70,6 @@ public struct TohoAIStudioV3View: View {
     @State private var planSubTab: String = "設定状況" // 設定状況 / 使用量 / 購入日
     @State private var buyDateSubTab: String = "前回の支払い日" // 前回の支払い日 / 次回支払予定日 / 利用枠の再購入 / プロンプト追加
     @State private var selectedAPIProviderTab: String = "ChatGPT"
-    @State private var apiSubTab: String = "APIキー" // APIキー / 利用モデル / テスト
-    @State private var isRevealingAPIKey: Bool = false
-    @State private var apiKeyDraft: String = ""
     @State private var apiTestOutput: String = ""
     @State private var nanndemoyaAutoFetchBanner: String? = nil
 
@@ -160,6 +156,27 @@ public struct TohoAIStudioV3View: View {
                 screen = .setupWelcome
             }
         }
+        .onChange(of: aiService.activeProgramTab) { newTab in
+            switch newTab {
+            case .chat: screen = .aiChat
+            case .editor: screen = .aiEditPicker
+            case .imageGenerator:
+                mediaMode = "画像生成"
+                screen = .aiMediaGen
+            case .soundGenerator:
+                mediaMode = "BGM生成"
+                screen = .aiMediaGen
+            case .externalAPI:
+                settingsMainTab = "API"
+                screen = .settings
+            case .virtualLinuxVM:
+                settingsMainTab = "仮想Linux VM"
+                screen = .settings
+            default:
+                settingsMainTab = "プラン情報"
+                screen = .settings
+            }
+        }
         .sheet(isPresented: $showReassignModal) { reassignChatNoSheet }
     }
 
@@ -171,10 +188,10 @@ public struct TohoAIStudioV3View: View {
             Spacer()
             Text("TohoAIStudioへようこそ。")
                 .font(.system(size: 40, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(.black)
             Text("ご利用になられる前に、初回設定をします。")
                 .font(.system(size: 26, weight: .medium))
-                .foregroundColor(.white)
+                .foregroundColor(.black.opacity(0.85))
             VStack(spacing: 16) {
                 V3KeynoteButton("初回設定を始める", color: V3KeynoteTheme.primaryBlue, width: 240, height: 50, font: .title3.bold()) {
                     screen = .setupNanndemoyaAuth
@@ -200,7 +217,13 @@ public struct TohoAIStudioV3View: View {
                 Button("アプリケーション内ブラウザを開く↗️") {
                     coordinator.openBrowzer(url: NanndemoyaDomain.net.cloudTohoStudioURL.absoluteString)
                 }.buttonStyle(.borderedProminent)
-                Button("認証確認して次へ") { screen = .setupPlanConfirm }.buttonStyle(.borderedProminent)
+                Button("認証確認して次へ") {
+                    guard authBridge.receivedProfile != nil else {
+                        coordinator.showToast("NanndemoyaCloud認証が完了していません。ブラウザでログインするか「APIのみを利用」を選択してください。")
+                        return
+                    }
+                    screen = .setupPlanConfirm
+                }.buttonStyle(.borderedProminent)
             }
             Button("APIのみを利用する場合（認証をスキップ）") {
                 hasFinishedAISetup = true
@@ -259,6 +282,11 @@ public struct TohoAIStudioV3View: View {
             HStack {
                 Spacer()
                 Button("設定を完了してホームへ") {
+                    UserDefaults.standard.set(recAppExtSupport, forKey: "TohoStudio_V3_AI_Rec1")
+                    UserDefaults.standard.set(recDirectProjectEdit, forKey: "TohoStudio_V3_AI_Rec2")
+                    UserDefaults.standard.set(recAssetDBAccess, forKey: "TohoStudio_V3_AI_Rec3")
+                    UserDefaults.standard.set(recColabAutoGen, forKey: "TohoStudio_V3_AI_Rec4")
+                    UserDefaults.standard.set(recBackgroundLearning, forKey: "TohoStudio_V3_AI_Rec5")
                     hasFinishedAISetup = true
                     UserDefaults.standard.set(true, forKey: "TohoStudio_V3_AISetupDone")
                     screen = .home
@@ -293,7 +321,8 @@ public struct TohoAIStudioV3View: View {
 
             HStack(spacing: 12) {
                 V3KeynoteButton("仮想Linux VM ステータス確認", color: Color.white.opacity(0.92), textColor: .black, width: 220, height: 34, font: .caption.bold()) {
-                    coordinator.open(.securityTools)
+                    settingsMainTab = "仮想Linux VM"
+                    screen = .settings
                 }
                 V3KeynoteButton("初回セットアップを再実行", color: Color.white.opacity(0.92), textColor: .black, width: 200, height: 34, font: .caption.bold()) {
                     screen = .setupWelcome
@@ -451,7 +480,14 @@ public struct TohoAIStudioV3View: View {
                 Spacer()
                 Button("実行する") {
                     chatArchive.sort { a, b in
-                        let asc = (reassignKey == "作成日") ? (a.createdAt < b.createdAt) : (a.title < b.title)
+                        let asc: Bool
+                        switch reassignKey {
+                        case "作成日": asc = a.createdAt < b.createdAt
+                        case "最終更新日": asc = a.updatedAt < b.updatedAt
+                        case "50音→ABC": asc = a.title.localizedCompare(b.title) == .orderedAscending
+                        case "ABC→50音": asc = a.title.compare(b.title) == .orderedAscending
+                        default: asc = a.title < b.title
+                        }
                         return reassignOrder == "昇順" ? asc : !asc
                     }
                     for i in chatArchive.indices { chatArchive[i].chatNo = i + 1 }
@@ -539,9 +575,15 @@ public struct TohoAIStudioV3View: View {
                 }.pickerStyle(.segmented)
 
                 if buyDateSubTab == "前回の支払い日" || buyDateSubTab == "次回支払予定日" {
+                    let lastAIPurchaseDate = entitlements.purchaseHistory.first(where: { $0.category == "AI機能" })?.purchasedAt
+                    let nextPaymentDate = lastAIPurchaseDate.flatMap { Calendar.current.date(byAdding: .month, value: 1, to: $0) }
                     GroupBox(buyDateSubTab) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(buyDateSubTab == "前回の支払い日" ? "前回のお支払日: 2026/12/01" : "次回のお支払予定日: 2027/01/01")
+                            if buyDateSubTab == "前回の支払い日" {
+                                Text("前回のお支払日: \(lastAIPurchaseDate?.formatted(date: .numeric, time: .omitted) ?? "支払い履歴なし")")
+                            } else {
+                                Text("次回のお支払予定日: \(nextPaymentDate?.formatted(date: .numeric, time: .omitted) ?? "未予定（無料プラン）")")
+                            }
                             HStack {
                                 Button("購入履歴 (ベースパック通帳)↗️") { coordinator.openPaidInfo(section: "課金情報") }
                                 Button("ストアに移動↗️") { coordinator.open(.store) }

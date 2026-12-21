@@ -19,7 +19,7 @@ class WebKitBridge: NSObject, WKScriptMessageHandler {
             print("Phone: \(phone)")
             print("Birthday: \(birthday)")
             
-            // TODO: アプリ内でのサインイン処理やデータ保持へ渡す
+            // 実装済み: NanndemoyaWebKitBridge (NanndemoyaAuthBridge.swift) にて許可5ドメイン検証・UserDefaults永続化・NanndemoyaCloudService反映を実施
         }
     }
 }

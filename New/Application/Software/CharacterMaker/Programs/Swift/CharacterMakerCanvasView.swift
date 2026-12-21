@@ -314,7 +314,7 @@ public struct CharacterMakerView: View {
             }
         }
 
-        // 2. キーボードショートカット監視 (Esc, ⌘+\, ⌘+T 等で上部バーを即座に呼び出し/折りたたみ)
+        // 2. キーボードショートカット監視 (Esc, ⌘+\ で上部バーを即座に呼び出し/折りたたみ — ⌘+Tは横取りしない)
         if keyMonitor == nil {
             keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { event in
                 let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -322,12 +322,10 @@ public struct CharacterMakerView: View {
 
                 // keyCode 53: Esc
                 // keyCode 42: '\' (バックスラッシュ / 円マーク)
-                // keyCode 17: 'T'
                 let isEsc = (keyCode == 53 && flags.isEmpty)
                 let isCmdBackslash = (flags.contains(.command) && (keyCode == 42 || keyCode == 24))
-                let isCmdT = (flags.contains(.command) && keyCode == 17)
 
-                if isEsc || isCmdBackslash || isCmdT {
+                if isEsc || isCmdBackslash {
                     DispatchQueue.main.async {
                         toggleHeaderBars()
                     }
@@ -419,8 +417,10 @@ public struct CharacterMakerView: View {
 
                 Spacer(minLength: 8)
 
-                // 日時 & アカウント & メモリ & ファイル情報
-                Text("\(controlBarTimestamp) (zuyasi)  メモリ: 242MB / 16GB")
+                // 日時 & アカウント & メモリ情報（動的取得）
+                let totalGB = Int(ProcessInfo.processInfo.physicalMemory / 1_073_741_824)
+                let userLabel = NanndemoyaWebKitBridge.shared.receivedProfile?.name ?? NSUserName()
+                Text("\(controlBarTimestamp) (\(userLabel))  物理メモリ: \(totalGB)GB")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(.secondary)
 
@@ -701,7 +701,6 @@ public struct CharacterMakerView: View {
                             Text("AI生成")
                         }
                         .font(.system(size: 10))
-                        .foregroundColor(.yellow)
                     }
                     .buttonStyle(.bordered)
                     .help("登録済みの外部AI画像生成APIを使って立ち絵パーツや背景を即座に生成します")
@@ -712,7 +711,6 @@ public struct CharacterMakerView: View {
                     }) {
                         Label("差分反映", systemImage: "arrow.down.doc.fill")
                             .font(.system(size: 10))
-                            .foregroundColor(.green)
                     }
                     .buttonStyle(.borderedProminent)
                     .help("PSDToolの現在の差分合成画像をキャラクターメーカーに取り込みます")

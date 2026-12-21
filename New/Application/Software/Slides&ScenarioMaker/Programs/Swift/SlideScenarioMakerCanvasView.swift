@@ -21,7 +21,7 @@ public struct SlideScenarioMakerView: View {
     @State private var showCanvasOverlay: Bool = true
     @State private var showTelopOnCanvas: Bool = true
     @State private var showUnifiedModal: Bool = false
-    @State private var selectedFilePath: String = "\(TohoStudioPaths.shared.basePath)/New/Application/Documents/参考資料/Slides/交換夫婦/交換夫婦（21.22話目）.key"
+    @State private var selectedFilePath: String = ""
     @State private var syncMovieMaker: Bool = true
     @State private var syncGameMaker: Bool = true
     @State private var syncSoundMaker: Bool = true
@@ -80,6 +80,7 @@ public struct SlideScenarioMakerView: View {
                         panel.allowsMultipleSelection = false
                         panel.canChooseFiles = true
                         panel.allowedContentTypes = [
+                            UTType(filenameExtension: "tsssm") ?? .data,
                             UTType(filenameExtension: "tspm") ?? .data,
                             UTType(filenameExtension: "key") ?? .data,
                             UTType(filenameExtension: "json") ?? .data,
@@ -88,7 +89,7 @@ public struct SlideScenarioMakerView: View {
                         ]
                         panel.allowsOtherFileTypes = true
                         panel.directoryURL = defaultSlidesDirectoryURL
-                        panel.message = "スライド編集ファイル（.tspm）またはKeynoteファイルを選択してください"
+                        panel.message = "スライド編集ファイル（.tsssm）またはKeynoteファイルを選択してください"
                         if panel.runModal() == .OK, let url = panel.url {
                             selectedFilePath = url.path
                             recognitionService.loadAndRecognizeSlides(
@@ -114,7 +115,8 @@ public struct SlideScenarioMakerView: View {
 
     private var editorView: some View {
         VStack(spacing: 0) {
-            // Top Bar
+            // Top Bar (V3組み込み時はレガシー上部バーを非表示にし二重・三重ツールバーを防止)
+            if !useEmbeddedTemplateLayout {
             HStack(spacing: 14) {
                 Label("スライド＆シナリオメーカー", systemImage: "doc.richtext")
                     .font(.headline)
@@ -149,13 +151,14 @@ public struct SlideScenarioMakerView: View {
 
                 // Extension Badges
                 HStack(spacing: 6) {
-                    extensionBadge(title: "Keynote拡張", isUnlocked: appState.unlockedExtensions.contains("Keynote非搭載機能"))
-                    extensionBadge(title: "PowerPoint拡張", isUnlocked: appState.unlockedExtensions.contains("PowerPoint非搭載機能"))
+                    extensionBadge(title: "Keynote拡張", isUnlocked: PaidEntitlementEngine.shared.hasAppExtension(software: .slidesScenarioMaker, feature: "Keynote"))
+                    extensionBadge(title: "PowerPoint拡張", isUnlocked: PaidEntitlementEngine.shared.hasAppExtension(software: .slidesScenarioMaker, feature: "PowerPoint"))
                 }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(Color(NSColor.windowBackgroundColor))
+            }
 
             if let successMsg = loadSuccessMessage {
                 HStack {

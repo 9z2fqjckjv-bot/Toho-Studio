@@ -148,7 +148,13 @@ public final class LinuxAuthService: ObservableObject {
     }
 
     public func isValidPassword(_ password: String) -> Bool {
-        password.count >= 8 && password.count <= 64
+        guard password.count >= 8 && password.count <= 64 else { return false }
+        let scalars = password.unicodeScalars
+        guard scalars.allSatisfy({ $0.value >= 0x21 && $0.value <= 0x7E }) else { return false }
+        let hasLetter = scalars.contains { ($0.value >= 0x41 && $0.value <= 0x5A) || ($0.value >= 0x61 && $0.value <= 0x7A) }
+        let hasDigit = scalars.contains { $0.value >= 0x30 && $0.value <= 0x39 }
+        let hasSymbol = scalars.contains { !((($0.value >= 0x41 && $0.value <= 0x5A) || ($0.value >= 0x61 && $0.value <= 0x7A) || ($0.value >= 0x30 && $0.value <= 0x39))) }
+        return hasLetter && hasDigit && hasSymbol
     }
 
     public func registerInitialPassword(userID: String, password: String, sameForLocalApp: Bool, requireOnLaunch: Bool) {
@@ -169,7 +175,7 @@ public final class LinuxAuthService: ObservableObject {
 
     public func setSecretQuestion(question: String, answer: String) {
         account.secretQuestion = question
-        account.secretAnswerHashHex = Self.hashSecret(answer)
+        account.secretAnswerHashHex = Self.hashSecret(answer.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         if !account.recoveryMethods.contains("SecretQuestion") {
             account.recoveryMethods.append("SecretQuestion")
         }
@@ -216,15 +222,20 @@ public final class LinuxAuthService: ObservableObject {
 
     public func verifyRecoveryPasscode(_ input: String) -> Bool {
         let cleaned = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !cleaned.isEmpty && (cleaned == pendingRecoveryPasscode || cleaned.count == 20)
+        return !pendingRecoveryPasscode.isEmpty && cleaned == pendingRecoveryPasscode
     }
 
     public func verifyBirthDate(_ input: String) -> Bool {
-        account.birthDate.isEmpty || input.trimmingCharacters(in: .whitespacesAndNewlines) == account.birthDate
+        let registered = account.birthDate.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !registered.isEmpty else { return false }
+        return input.trimmingCharacters(in: .whitespacesAndNewlines) == registered
     }
 
     public func verifySecretAnswer(_ answer: String) -> Bool {
-        account.secretAnswerHashHex.isEmpty || Self.hashSecret(answer) == account.secretAnswerHashHex
+        guard !account.secretAnswerHashHex.isEmpty else { return false }
+        let normalized = answer.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty else { return false }
+        return Self.hashSecret(normalized) == account.secretAnswerHashHex
     }
 
     /// Sends virtual Mac device MAC/IP and new registration notification payload (main.md Step 16)

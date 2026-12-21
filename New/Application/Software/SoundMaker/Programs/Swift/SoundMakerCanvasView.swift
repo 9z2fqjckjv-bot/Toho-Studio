@@ -228,7 +228,7 @@ public struct SoundMakerView: View {
             // Main Editor: Keynote SoundMaker.key Slides 33-42 準拠（左: テンプレート/インスペクタ統合 + 中央: タイムライン + 右: 全機能一覧）
             if useEmbeddedTemplateLayout {
                 HSplitView {
-                    if let leftPanel = embeddedLeftPanel {
+                    if showInspector, let leftPanel = embeddedLeftPanel {
                         VStack(spacing: 0) {
                             Picker("", selection: $embeddedLeftMode) {
                                 Text("テンプレート").tag("template")
@@ -484,12 +484,12 @@ public struct SoundMakerView: View {
 
                     Divider()
 
-                    Button("スライド＆シナリオファイルを選択 (.tspm / .key)...") {
+                    Button("スライド＆シナリオファイルを選択 (.tsssm / .key)...") {
                         let panel = NSOpenPanel()
                         panel.allowsMultipleSelection = false
                         panel.canChooseFiles = true
                         panel.canChooseDirectories = false
-                        panel.message = "サウンドメーカーへインポートするスライド＆シナリオファイル (.tspm / .key) を選択してください"
+                        panel.message = "サウンドメーカーへインポートするスライド＆シナリオファイル (.tsssm / .key) を選択してください"
                         if panel.runModal() == .OK, let url = panel.url {
                             appState.importSlideScenarioFile(from: url, targetModule: .soundMaker) { success, _ in
                                 appState.log("スライドから波形トラックへ自動展開しました")
@@ -616,6 +616,7 @@ public struct SoundMakerView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
         .background(Color(red: 0.16, green: 0.17, blue: 0.19))
+        .environment(\.colorScheme, .dark)
     }
 
 

@@ -50,6 +50,7 @@ public struct SlidesScenarioMakerV3View: View {
     @State private var extractorMode: String = "立ち絵抽出"
     @State private var extractorQuery: String = ""
     @State private var extractorReplaceTarget: String = ""
+    @State private var extractorInvertMatch: Bool = false
 
     public init() {}
 
@@ -98,7 +99,7 @@ public struct SlidesScenarioMakerV3View: View {
             V3KeynoteButton("ストアを起動", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
                 coordinator.open(.store)
             }
-            V3KeynoteButton("オブションを開く", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
+            V3KeynoteButton("オプションを開く", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
                 isShowingOptions = true
             }
             V3KeynoteButton("トップに戻る", color: V3KeynoteTheme.cyanButton, width: 300, height: 44) {
@@ -260,22 +261,21 @@ public struct SlidesScenarioMakerV3View: View {
                     }
                     TextField("検索名またはタグを入力", text: $extractorQuery).textFieldStyle(.roundedBorder)
                     TextField("一括変更先を入力", text: $extractorReplaceTarget).textFieldStyle(.roundedBorder)
+                    Toggle("該当しないスライドを対象（反転）", isOn: $extractorInvertMatch)
+                        .font(.caption)
                     HStack {
                         Button("一括置換を実行") {
                             guard !extractorQuery.isEmpty else { return }
                             var count = 0
                             for i in appState.slides.indices {
-                                if extractorMode == "立ち絵抽出" && appState.slides[i].characterName.contains(extractorQuery) {
-                                    appState.slides[i].characterName = extractorReplaceTarget
-                                    count += 1
-                                } else if extractorMode == "アニメーション抽出" && appState.slides[i].animationTag.contains(extractorQuery) {
-                                    appState.slides[i].animationTag = extractorReplaceTarget
-                                    count += 1
-                                } else if extractorMode == "トランジション抽出" && appState.slides[i].transitionEffect.contains(extractorQuery) {
-                                    appState.slides[i].transitionEffect = extractorReplaceTarget
-                                    count += 1
-                                } else if extractorMode == "背景抽出" && appState.slides[i].backgroundName.contains(extractorQuery) {
-                                    appState.slides[i].backgroundName = extractorReplaceTarget
+                                if matchesExtractor(appState.slides[i]) {
+                                    switch extractorMode {
+                                    case "立ち絵抽出": appState.slides[i].characterName = extractorReplaceTarget
+                                    case "アニメーション抽出": appState.slides[i].animationTag = extractorReplaceTarget
+                                    case "トランジション抽出": appState.slides[i].transitionEffect = extractorReplaceTarget
+                                    case "背景抽出": appState.slides[i].backgroundName = extractorReplaceTarget
+                                    default: break
+                                    }
                                     count += 1
                                 }
                             }
@@ -284,10 +284,8 @@ public struct SlidesScenarioMakerV3View: View {
                         Button("該当スライド削除", role: .destructive) {
                             guard !extractorQuery.isEmpty else { return }
                             let before = appState.slides.count
-                            appState.slides.removeAll { s in
-                                s.characterName.contains(extractorQuery) || s.title.contains(extractorQuery) || s.backgroundName.contains(extractorQuery) || s.animationTag.contains(extractorQuery)
-                            }
-                            coordinator.showToast("\(extractorMode): \(before - appState.slides.count) 件の該当スライドを削除しました")
+                            appState.slides.removeAll { matchesExtractor($0) }
+                            coordinator.showToast("\(extractorMode): \(before - appState.slides.count) 件のスライドを削除しました")
                         }.buttonStyle(.bordered)
                     }
                     Spacer()
@@ -379,21 +377,15 @@ public struct SlidesScenarioMakerV3View: View {
         }
     }
 
-    private func slideCard(_ title: String, _ subtitle: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).font(.title2).foregroundColor(color)
-                    .frame(width: 42, height: 42).background(color.opacity(0.14)).cornerRadius(10)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline).foregroundColor(.primary)
-                    Text(subtitle).font(.caption).foregroundColor(.secondary).lineLimit(2)
-                }
-                Spacer()
-            }
-            .padding(14)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(12)
+    private func matchesExtractor(_ slide: SlideItem) -> Bool {
+        let hit: Bool
+        switch extractorMode {
+        case "立ち絵抽出": hit = slide.characterName.localizedCaseInsensitiveContains(extractorQuery)
+        case "アニメーション抽出": hit = slide.animationTag.localizedCaseInsensitiveContains(extractorQuery)
+        case "トランジション抽出": hit = slide.transitionEffect.localizedCaseInsensitiveContains(extractorQuery)
+        case "背景抽出": hit = slide.backgroundName.localizedCaseInsensitiveContains(extractorQuery)
+        default: hit = false
         }
-        .buttonStyle(.plain)
+        return extractorInvertMatch ? !hit : hit
     }
 }

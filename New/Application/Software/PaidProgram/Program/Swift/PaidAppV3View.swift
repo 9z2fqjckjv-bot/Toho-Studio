@@ -160,6 +160,12 @@ public struct PaidAppV3View: View {
                 }
             }
         }
+        .onChange(of: coordinator.paidAppInitialCategory) { newCategory in
+            selectedCategory = newCategory
+            if isAuthenticatedForPaidSession {
+                step = .actionMenu
+            }
+        }
     }
 
     @ViewBuilder
@@ -272,14 +278,16 @@ public struct PaidAppV3View: View {
                 menuCard("一覧を開く / 登録確認", "現在の有効ステータス・ライセンスキー一覧を確認", "list.bullet.rectangle", .blue) {
                     step = .listOwned
                 }
-                menuCard("有料機能お試し券を獲得", "お試し広告を視聴して事前にお試し券を取得", "play.rectangle.on.rectangle.fill", .orange) {
-                    step = .trialVouchers
+                if selectedCategory != .superBundle {
+                    menuCard("有料機能お試し券を獲得", "お試し広告を視聴して事前にお試し券を取得", "play.rectangle.on.rectangle.fill", .orange) {
+                        step = .trialVouchers
+                    }
                 }
                 if selectedCategory == .cloud {
                     menuCard("CloudAlignment↗️", "クラウド接続・データ移行・独自ストレージを開く", "icloud.and.arrow.up", .cyan) {
                         coordinator.open(.cloudAlignment)
                     }
-                } else if selectedCategory == .aiFeature || selectedCategory == .addSupportedExtensions {
+                } else if selectedCategory == .aiFeature {
                     menuCard("TohoAIStudio↗️", "TohoAIStudioミニソフトを開く", "sparkles", .teal) {
                         coordinator.open(.tohoAIStudio)
                     }
@@ -287,6 +295,9 @@ public struct PaidAppV3View: View {
                     menuCard("ストアアプリに戻る", "TohoStudioストアへ戻る", "bag.fill", .green) {
                         coordinator.open(.store)
                     }
+                }
+                menuCard("プログラムを終了", "PaidAppを終了してアプリトップへ戻る", "xmark.circle.fill", .red) {
+                    coordinator.returnToAppTop()
                 }
             }
             .frame(maxWidth: 620)
@@ -383,6 +394,9 @@ public struct PaidAppV3View: View {
                                 if sw != .slidesScenarioMaker && selectedAppExtKind == .powerPoint {
                                     selectedAppExtKind = .apple
                                 }
+                                if sw == .slidesScenarioMaker && selectedAppExtKind == .adobe {
+                                    selectedAppExtKind = .apple
+                                }
                                 appExtStep = 2
                             }) {
                                 HStack {
@@ -398,14 +412,29 @@ public struct PaidAppV3View: View {
                         }
                     } else {
                         Text("Step 2: \(selectedAppExtSoftware.rawValue) で利用する機能を選択してください").font(.headline)
+                        let specs = AppExtensionRegistry.specs(for: selectedAppExtSoftware)
                         ForEach(AppExtensionKind.allCases) { kind in
                             let isPowerPointLocked = (kind == .powerPoint && selectedAppExtSoftware != .slidesScenarioMaker)
                             let isAdobeLocked = (kind == .adobe && selectedAppExtSoftware == .slidesScenarioMaker)
                             let disabled = isPowerPointLocked || isAdobeLocked
+                            let matchedSpec: AppExtensionFeatureSpec? = {
+                                switch kind {
+                                case .apple: return specs.first(where: { $0.baseVendor == "Apple" })
+                                case .adobe: return specs.first(where: { $0.baseVendor == "Adobe" })
+                                case .powerPoint: return specs.first(where: { $0.baseVendor == "Microsoft" })
+                                case .originalSupport: return specs.first(where: { $0.baseVendor == "何でも屋" })
+                                case .bundle: return nil
+                                }
+                            }()
                             Button(action: { selectedAppExtKind = kind }) {
                                 HStack {
                                     Image(systemName: selectedAppExtKind == kind ? "checkmark.circle.fill" : "circle")
-                                    Text(kind.rawValue).font(.headline)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(matchedSpec?.displayName ?? kind.rawValue).font(.headline)
+                                        if let caps = matchedSpec?.capabilities, !caps.isEmpty {
+                                            Text(caps.joined(separator: " / ")).font(.caption2).foregroundColor(.secondary)
+                                        }
+                                    }
                                     Spacer()
                                     Text(disabled ? "このソフト非対応" : "¥\(kind.priceJPY(for: selectedAppExtSoftware))")
                                         .font(.caption)
@@ -548,8 +577,8 @@ public struct PaidAppV3View: View {
     /// Exact Paid__Super_Bundle.key Slides 16-37 Sequential Blackout -> Activate -> Verify -> Blackout State Machine
     private func runSuperBundleSequentialActivation() {
         var components = [
-            "FinalCutPro", "AdobePremirePro", "PixelmatorPro", "AdobePhotoShop",
-            "LogicPro", "AdobeAudtion", "Keynote", "PowerPoint",
+            "FinalCutPro", "AdobePremierePro", "PixelmatorPro", "AdobePhotoShop",
+            "LogicPro", "AdobeAudition", "Keynote", "PowerPoint",
             "4ソフトの独自機能とリモートサポート"
         ]
         if selectedSuperBundle.includesAdsFree { components.append("広告フリー") }
@@ -608,6 +637,25 @@ public struct PaidAppV3View: View {
                         LabeledContent("3広告まとめフリー残時間", value: "\(entitlements.adsFreeHours[.bundle3] ?? 0) 時間")
                         LabeledContent("スーパーバンドル", value: entitlements.activeSuperBundle?.rawValue ?? "未契約")
                         LabeledContent("解放済みアプリ拡張数", value: "\(entitlements.unlockedAppExtensions.count) 件")
+                    }.padding(6)
+                }
+                GroupBox("アプリ拡張 利用状況マトリクス (4ソフト×5機能)") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("ソフト").font(.caption2.bold()).frame(width: 140, alignment: .leading)
+                            Text("Apple").font(.caption2.bold()).frame(maxWidth: .infinity)
+                            Text("Adobe/MS").font(.caption2.bold()).frame(maxWidth: .infinity)
+                            Text("独自機能").font(.caption2.bold()).frame(maxWidth: .infinity)
+                        }
+                        Divider()
+                        ForEach(AppExtensionTargetSoftware.allCases) { sw in
+                            HStack {
+                                Text(sw.rawValue).font(.caption2).frame(width: 140, alignment: .leading)
+                                Text(entitlements.hasAppExtension(software: sw, feature: sw.appleFeatureName) ? "⚪︎" : "×").frame(maxWidth: .infinity)
+                                Text(entitlements.hasAppExtension(software: sw, feature: sw.adobeOrOfficeFeatureName) ? "⚪︎" : "×").frame(maxWidth: .infinity)
+                                Text(entitlements.hasOriginalSwitch(for: sw) ? "⚪︎" : "×").frame(maxWidth: .infinity)
+                            }.font(.caption)
+                        }
                     }.padding(6)
                 }
                 GroupBox("保有中の有料機能お試し券 (\(entitlements.trialVouchers.count)種)") {

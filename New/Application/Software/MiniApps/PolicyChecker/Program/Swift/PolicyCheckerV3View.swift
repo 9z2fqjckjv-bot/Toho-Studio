@@ -25,25 +25,36 @@ public struct PolicyCheckerV3View: View {
     @State private var articleIndex: Int = 1
     @State private var legalSubTab: String = "特商表記の管理"
     @State private var complianceSubTab: String = "法令遵守の確認"
-    @State private var lastCheckResult: String = "合格（問題なし）"
+    @State private var legalComplianceResult: String = "合格（問題なし）"
+    @State private var policyMatchResult: String = "合格（問題なし）"
     @State private var nanndemoyaReviewStatus: String = "認定済み"
     @State private var isBlockingAuditRunning: Bool = false
     @State private var isShowingConfirmAuditAlert: Bool = false
     @State private var isBackgroundAuditRunning: Bool = false
     @State private var isShowingScheduleSheet: Bool = false
-    @State private var scheduleWeekday: String = "日"
-    @State private var scheduleTime24h: String = "03:00"
+    @State private var scheduleWeekday: String = UserDefaults.standard.string(forKey: "TohoStudio_V3_PolicyScheduleWeekday") ?? "日"
+    @State private var scheduleTime24h: String = UserDefaults.standard.string(forKey: "TohoStudio_V3_PolicyScheduleTime") ?? "03:00"
     @State private var sctlManagedText: String = "販売業者: 何でも屋 (代表: 牧志鎮也) / 埼玉県さいたま市桜区田島1丁目16番15-2号"
 
     public init() {}
 
+    private func englishOrdinal(_ n: Int) -> String {
+        switch n {
+        case 1: return "1st"
+        case 2: return "2nd"
+        case 3: return "3rd"
+        default: return "\(n)th"
+        }
+    }
+
     private var policyVirtualPath: String {
+        let ord = englishOrdinal(articleIndex)
         switch section {
-        case .tohoTerms: return "PolicyChecker/Toho-Stuido/Terms_of_service/\(articleIndex)st.html"
-        case .tohoPrivacy: return "PolicyChecker/Toho-Stuido/Privacy_Policy/\(articleIndex)st.html"
-        case .tohoSCTL: return "PolicyChecker/Toho-Stuido/SCTL.html"
-        case .nanndemoyaTerms: return "PolicyChecker/Nanndemoya/Terms_of_service/\(articleIndex)st.html"
-        case .nanndemoyaPrivacy: return "PolicyChecker/Nanndemoya/Privacy_Policy/\(articleIndex)st.html"
+        case .tohoTerms: return "PolicyChecker/Toho-Studio/Terms_of_service/\(ord).html"
+        case .tohoPrivacy: return "PolicyChecker/Toho-Studio/Privacy_Policy/\(ord).html"
+        case .tohoSCTL: return "PolicyChecker/Toho-Studio/SCTL.html"
+        case .nanndemoyaTerms: return "PolicyChecker/Nanndemoya/Terms_of_service/\(ord).html"
+        case .nanndemoyaPrivacy: return "PolicyChecker/Nanndemoya/Privacy_Policy/\(ord).html"
         case .nanndemoyaSCTL: return "PolicyChecker/Nanndemoya/SCTL.html"
         case .legalRegulations: return "PolicyChecker/Legal_Regulations.html"
         case .complianceAudit: return "PolicyChecker/Compliance_Audit.html"
@@ -114,9 +125,9 @@ public struct PolicyCheckerV3View: View {
                 Color.black.opacity(0.65).ignoresSafeArea()
                 VStack(spacing: 16) {
                     ProgressView().scaleEffect(1.3)
-                    Text("確認中です… Macの電源を切らないでください。").font(.headline).foregroundColor(.white)
+                    Text("確認中です… Macの電源を切らないでください。").font(.headline).foregroundColor(.primary)
                 }
-                .padding(32).background(Color(NSColor.windowBackgroundColor).opacity(0.92)).cornerRadius(14)
+                .padding(32).background(Color(NSColor.windowBackgroundColor).opacity(0.95)).cornerRadius(14)
             }
         }
         .sheet(isPresented: $isShowingScheduleSheet) {
@@ -135,6 +146,8 @@ public struct PolicyCheckerV3View: View {
                     Button("設定を保存せずに閉じる") { isShowingScheduleSheet = false }.buttonStyle(.bordered)
                     Spacer()
                     Button("設定を保存して閉じる") {
+                        UserDefaults.standard.set(scheduleWeekday, forKey: "TohoStudio_V3_PolicyScheduleWeekday")
+                        UserDefaults.standard.set(scheduleTime24h, forKey: "TohoStudio_V3_PolicyScheduleTime")
                         isShowingScheduleSheet = false
                         coordinator.showToast("毎週\(scheduleWeekday)曜日 \(scheduleTime24h) の定期コンプライアンス確認を保存しました")
                     }.buttonStyle(.borderedProminent)
@@ -187,26 +200,50 @@ public struct PolicyCheckerV3View: View {
                 Text("権利の管理").tag("権利の管理")
             }.pickerStyle(.segmented).frame(maxWidth: 360)
             if legalSubTab == "特商表記の管理" {
-                TextEditor(text: $sctlManagedText).frame(height: 120).overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
-                Button("内容の変更を保存") { coordinator.showToast("特商表記管理データを保存しました") }.buttonStyle(.borderedProminent)
-            } else {
-                GroupBox("権利の管理 (Manege_SCTI_Status)") {
+                GroupBox("特商表記の管理 (Manage_SCTL_Status)") {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("設定状況: 東方Project二次創作ガイドライン準拠・AquesTalkライセンス連動済み").font(.callout.bold())
-                        Text("著作権・引用クレジット表記・商用利用可否の権利帰属ステータスを一括管理します。").font(.caption).foregroundColor(.secondary)
+                        Text("設定状況: 特定商取引法に基づく表記テンプレート連動済み").font(.callout.bold())
+                        TextEditor(text: $sctlManagedText).frame(height: 110).overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
                         HStack(spacing: 10) {
                             Button("内容の確認") {
-                                coordinator.showToast("現在の権利帰属ステータス: 異常なし (有効)")
+                                coordinator.showToast("特商表記ステータス: 有効・必須項目記載済み")
                             }.buttonStyle(.bordered)
-                            Button("内容の変更") {
-                                coordinator.open(.store)
+                            Button("内容の変更を保存") {
+                                UserDefaults.standard.set(sctlManagedText, forKey: "TohoStudio_V3_SCTLManagedText")
+                                coordinator.showToast("特商表記管理データを保存しました")
                             }.buttonStyle(.borderedProminent)
                         }
+                    }.padding(6)
+                }
+            } else {
+                GroupBox("権利の管理（作品別権利ステータス一覧）") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("凡例: ⚪︎ 許諾済み・問題なし / △ 要確認・引用表記推奨 / × 商用不可・要修正").font(.caption.bold())
+                        Divider()
+                        HStack {
+                            Text("東方Project 二次創作ガイドライン").font(.caption.bold())
+                            Spacer()
+                            Text("⚪︎ 準拠 (非営利/ガイドライン範囲)").font(.caption).foregroundColor(Color(red: 0.0, green: 0.45, blue: 0.12))
+                        }
+                        HStack {
+                            Text("AquesTalk 音声合成ライセンス").font(.caption.bold())
+                            Spacer()
+                            Text(AquesTalkLicenseManager.shared.regularKeys.isEmpty ? "△ キー未登録" : "⚪︎ 認証済み").font(.caption)
+                        }
+                        HStack {
+                            Text("立ち絵・背景・BGM 引用クレジット").font(.caption.bold())
+                            Spacer()
+                            Text("⚪︎ クレジット出力設定済み").font(.caption)
+                        }
+                        Button("ストアで権利・公開設定を編集↗️") {
+                            coordinator.open(.store)
+                        }.buttonStyle(.borderedProminent).controlSize(.small)
                     }.padding(6)
                 }
             }
 
         case .complianceAudit:
+            let activeResult = complianceSubTab == "法令遵守の確認" ? legalComplianceResult : policyMatchResult
             Text("コンプライアンスの確認と監査").font(.title2.bold())
             Picker("項目", selection: $complianceSubTab) {
                 Text("法令遵守の確認").tag("法令遵守の確認")
@@ -215,7 +252,7 @@ public struct PolicyCheckerV3View: View {
 
             GroupBox("監査ステータス") {
                 VStack(alignment: .leading, spacing: 8) {
-                    LabeledContent("前回の実施結果", value: lastCheckResult)
+                    LabeledContent("前回の実施結果 (\(complianceSubTab))", value: activeResult)
                     LabeledContent("「何でも屋」認定状況", value: nanndemoyaReviewStatus)
                     LabeledContent("定期確認スケジュール", value: "毎週\(scheduleWeekday)曜日 \(scheduleTime24h)〜")
                     if isBackgroundAuditRunning {
@@ -231,10 +268,12 @@ public struct PolicyCheckerV3View: View {
                 .confirmationDialog("今すぐに確認をしますか？", isPresented: $isShowingConfirmAuditAlert) {
                     Button("今すぐ確認") {
                         isBlockingAuditRunning = true
+                        let tabSnapshot = complianceSubTab
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                             isBlockingAuditRunning = false
-                            lastCheckResult = "合格 (\(Date().formatted(date: .numeric, time: .shortened)))"
-                            coordinator.showToast("\(complianceSubTab) が完了しました: 異常なし")
+                            let msg = "合格 (\(Date().formatted(date: .numeric, time: .shortened)))"
+                            if tabSnapshot == "法令遵守の確認" { legalComplianceResult = msg } else { policyMatchResult = msg }
+                            coordinator.showToast("\(tabSnapshot) が完了しました: 異常なし")
                         }
                     }
                     Button("前の画面に戻る", role: .cancel) {}
@@ -244,27 +283,16 @@ public struct PolicyCheckerV3View: View {
 
                 Button("バックグラウンドで確認") {
                     isBackgroundAuditRunning = true
+                    let tabSnapshot = complianceSubTab
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
                         isBackgroundAuditRunning = false
-                        lastCheckResult = "バックグラウンド確認合格 (\(Date().formatted(date: .numeric, time: .shortened)))"
-                        coordinator.showToast("バックグラウンドでのポリシー照合が完了しました")
+                        let msg = "バックグラウンド確認合格 (\(Date().formatted(date: .numeric, time: .shortened)))"
+                        if tabSnapshot == "法令遵守の確認" { legalComplianceResult = msg } else { policyMatchResult = msg }
+                        coordinator.showToast("バックグラウンドでの\(tabSnapshot)が完了しました")
                     }
                 }.buttonStyle(.bordered)
 
                 Button("定期確認設定") { isShowingScheduleSheet = true }.buttonStyle(.bordered)
-            }
-        }
-    }
-
-    private func articleTabs(count: Int, labelPrefix: String, labelSuffix: String) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(1...count, id: \.self) { idx in
-                    Button("\(labelPrefix)\(idx)\(labelSuffix)") { articleIndex = idx }
-                        .buttonStyle(.bordered)
-                        .tint(articleIndex == idx ? .green : .secondary)
-                        .controlSize(.small)
-                }
             }
         }
     }

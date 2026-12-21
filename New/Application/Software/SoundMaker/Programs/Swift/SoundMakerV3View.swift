@@ -60,6 +60,8 @@ public struct SoundMakerV3View: View {
     @ObservedObject private var bridge = AquesTalkBridge.shared
 
     @State private var screen: SoundMakerV3Screen = .home
+    @State private var isPickingTextForDialogue: Bool = false
+    @State private var charEditBackup: (name: String, source: String, kind: String, pitch: Double, speed: Double, volume: Double, hex: String)? = nil
     @State private var activeTemplate: SoundMakerV3Template = .template1TrackHeaders
     @State private var isShowingOptions: Bool = false
     @State private var isShowingLinuxAuthForLock: Bool = false
@@ -121,11 +123,25 @@ public struct SoundMakerV3View: View {
                 soundHomeScreen
             case .pickAsset:
                 V3DirectoryFilePickerView(
-                    title: "サウンドメーカー　Asset選択画面",
+                    title: isPickingTextForDialogue ? "サウンドメーカー　セリフテキスト選択画面" : "サウンドメーカー　Asset選択画面",
                     directoryPath: paths.assetStudioAssetDir,
-                    allowedExtensions: entitlements.activeExtensionTier.soundExtensions,
-                    onBackHome: { screen = .home },
-                    onOpenFile: { _ in screen = .editor }
+                    allowedExtensions: isPickingTextForDialogue ? ["txt", "md", "csv"] : entitlements.activeExtensionTier.soundExtensions,
+                    onBackHome: {
+                        isPickingTextForDialogue = false
+                        screen = .home
+                    },
+                    onOpenFile: { path in
+                        if isPickingTextForDialogue {
+                            isPickingTextForDialogue = false
+                            if let txt = try? String(contentsOfFile: path, encoding: .utf8), !txt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                dialogueText = txt.trimmingCharacters(in: .whitespacesAndNewlines)
+                                voiceSymbolText = bridge.convertToVoiceSymbol(text: dialogueText)
+                            }
+                            screen = .dialogueCreator
+                        } else {
+                            screen = .editor
+                        }
+                    }
                 )
             case .pickProject:
                 V3DirectoryFilePickerView(
@@ -168,6 +184,17 @@ public struct SoundMakerV3View: View {
         }
         .sheet(isPresented: $isShowingSEBasicModal) { seSettingsSheet }
         .sheet(isPresented: $isShowingInstrumentSheet) { instrumentRecordingSheet }
+        .onAppear {
+            if let data = UserDefaults.standard.data(forKey: "TohoStudio_V3_SoundMakerDefaultOptions"),
+               let decoded = try? JSONDecoder().decode(SoundMakerDefaultOptionsState.self, from: data) {
+                defaultOptions = decoded
+            }
+        }
+        .onChange(of: defaultOptions) { newVal in
+            if let data = try? JSONEncoder().encode(newVal) {
+                UserDefaults.standard.set(data, forKey: "TohoStudio_V3_SoundMakerDefaultOptions")
+            }
+        }
     }
 
     // MARK: - Slide 4-5: サウンドメーカーホーム画面 (3カラム Keynote 準拠)
@@ -190,7 +217,7 @@ public struct SoundMakerV3View: View {
             V3KeynoteButton("ストアを起動", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
                 coordinator.open(.store)
             }
-            V3KeynoteButton("オブションを開く", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
+            V3KeynoteButton("オプションを開く", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
                 isShowingOptions = true
             }
             V3KeynoteButton("トップに戻る", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
@@ -202,7 +229,7 @@ public struct SoundMakerV3View: View {
                 }
                 .buttonStyle(.plain)
                 .font(.caption.bold())
-                .foregroundColor(.black)
+                .foregroundColor(.white)
                 .underline()
             }
         }
@@ -222,6 +249,7 @@ public struct SoundMakerV3View: View {
                     screen = .pickProject
                 }
                 soundCard("素材スタジオから読み込み", "AssetStudio/Asset のテキストファイルを読み込み", "doc.text", .blue) {
+                    isPickingTextForDialogue = true
                     screen = .pickAsset
                 }
                 soundCard("新規セリフ", "テキストと音声記号列を入力してセリフ作成", "text.bubble.fill", .orange) {
@@ -296,6 +324,7 @@ public struct SoundMakerV3View: View {
                     Button(action: {
                         selectedCharNo = (charPage - 1) * 10 + idx + 1
                         selectedCharName = name
+                        charEditBackup = (selectedCharName, selectedCharSource, voiceKind, voicePitch, voiceSpeed, voiceVolume, telopHexColor)
                         screen = .dialogueCharEdit
                     }) {
                         HStack {
@@ -370,10 +399,27 @@ public struct SoundMakerV3View: View {
             .formStyle(.grouped)
 
             HStack {
-                Button("適用せずに戻る") { screen = .dialogueCharSelect }.buttonStyle(.bordered)
+                Button("適用せずに戻る") {
+                    if let bk = charEditBackup {
+                        selectedCharName = bk.name
+                        selectedCharSource = bk.source
+                        voiceKind = bk.kind
+                        voicePitch = bk.pitch
+                        voiceSpeed = bk.speed
+                        voiceVolume = bk.volume
+                        telopHexColor = bk.hex
+                    }
+                    screen = .dialogueCharSelect
+                }.buttonStyle(.bordered)
                 Spacer()
-                Button("適用して戻る") { screen = .dialogueCharSelect }.buttonStyle(.bordered)
-                Button("適用して次へ") { screen = .dialogueConfirmGenerate }.buttonStyle(.borderedProminent)
+                Button("適用して戻る") {
+                    charEditBackup = nil
+                    screen = .dialogueCharSelect
+                }.buttonStyle(.bordered)
+                Button("適用して次へ") {
+                    charEditBackup = nil
+                    screen = .dialogueConfirmGenerate
+                }.buttonStyle(.borderedProminent)
             }
             V3AdFrameBanner(slotLabel: "広告枠", adType: .processing)
         }
