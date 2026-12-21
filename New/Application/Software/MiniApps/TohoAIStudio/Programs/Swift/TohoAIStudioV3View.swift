@@ -158,12 +158,12 @@ public struct TohoAIStudioV3View: View {
         }
         .onChange(of: aiService.activeProgramTab) { newTab in
             switch newTab {
-            case .chat: screen = .aiChat
-            case .editor: screen = .aiEditPicker
-            case .imageGenerator:
+            case .aiChat: screen = .aiChat
+            case .aiEditor: screen = .aiEditPicker
+            case .aiImageGenerator:
                 mediaMode = "画像生成"
                 screen = .aiMediaGen
-            case .soundGenerator:
+            case .aiSoundGenerator:
                 mediaMode = "BGM生成"
                 screen = .aiMediaGen
             case .externalAPI:
@@ -172,7 +172,7 @@ public struct TohoAIStudioV3View: View {
             case .virtualLinuxVM:
                 settingsMainTab = "仮想Linux VM"
                 screen = .settings
-            default:
+            case .usageBilling, .inAppBrowser:
                 settingsMainTab = "プラン情報"
                 screen = .settings
             }
