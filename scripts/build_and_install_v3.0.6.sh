@@ -141,7 +141,12 @@ sign_bundle_strict() {
 
   if [[ -d "${app_path}/Contents/Resources" ]]; then
     while IFS= read -r -d '' res_bundle; do
-      codesign "${sign_args[@]}" "${res_bundle}"
+      # Only sign nested .bundle if it is a code/CFBundle with Info.plist or executable;
+      # pure SwiftPM data resource bundles (e.g. TohoStudio_TohoCore.bundle) are sealed
+      # automatically into the outer .app's CodeResources and cannot be standalone-signed.
+      if [[ -f "${res_bundle}/Contents/Info.plist" || -d "${res_bundle}/Contents/MacOS" ]]; then
+        codesign "${sign_args[@]}" "${res_bundle}"
+      fi
     done < <(find "${app_path}/Contents/Resources" -maxdepth 1 -name "*.bundle" -print0)
   fi
 
