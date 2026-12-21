@@ -51,8 +51,9 @@ public struct CharacterMakerV3View: View {
                     onBackHome: { screen = .home },
                     onOpenFile: { path in
                         let name = (path as NSString).lastPathComponent
+                        let fileSize = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int64) ?? 0
                         appState.currentProjectName = name
-                        appState.materials.append(MaterialItem(title: name, type: "画像", category: "キャラクター", filePath: path))
+                        appState.materials.append(MaterialItem(title: name, type: "画像", category: "キャラクター", filePath: path, fileSize: fileSize))
                         coordinator.showToast("画像素材「\(name)」をキャンバスへ読み込みました")
                         screen = .editor
                     }
