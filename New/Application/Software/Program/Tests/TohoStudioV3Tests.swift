@@ -128,6 +128,19 @@ final class TohoStudioV3Tests: XCTestCase {
         )
     }
 
+    func testTohoCoreResourcesSafeResolution() {
+        let logoPath = TohoCoreResources.path(forResource: "app_logo", ofType: "png", inDirectory: "Resources")
+        XCTAssertNotNil(logoPath, "app_logo.png must be resolvable via TohoCoreResources without Bundle.module")
+        if let logoPath {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: logoPath))
+        }
+        let extractorPath = TohoCoreResources.path(forResource: "keynote_extractor", ofType: "py", inDirectory: "Resources")
+        XCTAssertNotNil(extractorPath, "keynote_extractor.py must be resolvable via TohoCoreResources without Bundle.module")
+        if let extractorPath {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: extractorPath))
+        }
+    }
+
     func testMainMdEditFileExtensionsAndSaveToAssetStudioProjectDir() throws {
         XCTAssertEqual(SoftwareModule.movieMaker.projectExtension, "tsmm")
         XCTAssertEqual(SoftwareModule.soundMaker.projectExtension, "tssm")

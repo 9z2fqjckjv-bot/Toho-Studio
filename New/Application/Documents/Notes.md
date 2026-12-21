@@ -1,7 +1,25 @@
-# Toho-Studio v3.0.5 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.0.6 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.0.5` (`Powered By zuyasi & Nanndemoya`)
+- **バージョン**: `v3.0.6` (`Powered By zuyasi & Nanndemoya`)
 - **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + VirtualBuddy 仮想Mac / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.0.5 → v3.0.6）
+
+1. **`Bundle.module` クラッシュ対策 ＆ シンボリックリンク依存の完全排除（`TohoCoreResources` 導入）**:
+   - SwiftPM 自動生成の `Bundle.module` 直接参照（`.app/Contents/Resources/` 配置時に `fatalError` で即クラッシュする構造）を全廃し、安全なバンドル解決ヘルパー `TohoCoreResources` を導入（`Contents/Resources/TohoStudio_TohoCore.bundle` → ルート隣接 → 実行バイナリ隣接 → `Bundle.main` フォールバック）。
+   - `.app` バンドル内にシンボリックリンクを一切必要としない設計へ統一し、`app_logo.png` / `keynote_extractor.py` の `Contents/Resources/` 直下への二重配置を廃止して `TohoStudio_TohoCore.bundle/Resources/` へ一本化。
+2. **実行時・テスト時 `__pycache__` 生成による自己署名破壊の完全防止**:
+   - アプリ内から `python3` を呼び出す全 5 箇所（`SlideRecognitionService`, `CharacterStudioServerManager`, `ResourceIntegrityProtectionService`, `GameMakerV3View`, `LanguageAreaV3View`）に `-B` 引数および `PYTHONDONTWRITEBYTECODE=1` 環境変数を適用。
+   - `test_v3_python_suite.py` のコンパイル検証も一時ディレクトリ出力へ変更し、ビルド前の `Program/Swift/Resources/` に `__pycache__/*.pyc` が混入する根本原因を解消。
+3. **ビルド＆厳格コード署名パイプライン刷新（`scripts/build_and_install_v3.0.6.sh`）**:
+   - APFS 上の一時ステージング領域で `.app` をクリーン組み立て、`chmod 755` 実行権限付与、`plutil -lint` による `Info.plist` 確定・検証、不要ファイル（`__pycache__` / `*.pyc` / `.DS_Store` / `._*`）および拡張属性（`xattr -cr`）の完全除去を実施。
+   - 内側バンドル → 外側 `.app` の順で署名し、`codesign -dvvv` で `Info.plist entries=` バインドを検証（`Info.plist=not bound` を完全防止）。Developer ID 署名（`--developer-id`）および公証・ステープル（`--notary-profile`）オプションにも対応。
+   - FAT32/ExFAT 共有ドライブ（`/Volumes/ZSSD_SHERE` 等）でも権限・署名が壊れない読み取り専用 `.dmg`（UDZO）および UNIX 権限保持 `.zip`（`ditto` / `zip -ry`）を自動生成。
+4. **macOS / Linux 両対応の自動検証ゲート導入（`scripts/verify_app_bundle.py` / `.sh`）**:
+   - Python 3 標準ライブラリのみで、実行権限・シンボリックリンク・不要ファイル・`Info.plist`・`CodeResources` 全ファイル存在＆SHA-1/SHA-256 ハッシュ・Mach-O（`arm64`/`x86_64`）ロードコマンド・埋め込み `CodeDirectory` の Special Slot `-1`（`Info.plist`）＆`-3`（`CodeResources`）・`.zip` 権限＆再展開後検証・Swift ソース静的チェックを自動検証。
+   - GitHub Actions にて macOS ビルド＆ネイティブ署名検証（`codesign --verify --deep --strict --verbose=4`）に加え、Linux ランナー上でのクロスプラットフォーム検証ゲートを通過した成果物のみを GitHub Release `v3.0.6` へ自動公開。
 
 ---
 

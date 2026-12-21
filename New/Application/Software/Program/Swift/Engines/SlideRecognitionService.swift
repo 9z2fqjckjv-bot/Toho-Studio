@@ -65,12 +65,12 @@ public final class SlideRecognitionService: ObservableObject {
         let v3Software = TohoStudioPaths.shared.v3SoftwareDir
 
         let candidates: [String] = [
-            // 1. 実行中アプリバンドル同梱の最新 Keynote 走査プログラムを最優先
+            // 1. SwiftPM TohoCore リソースバンドル同梱版（Contents/Resources/TohoStudio_TohoCore.bundle/Resources/ 一本化）
+            TohoCoreResources.path(forResource: "keynote_extractor", ofType: "py", inDirectory: "Resources") ?? "",
+            TohoCoreResources.path(forResource: "keynote_extractor", ofType: "py", inDirectory: nil) ?? "",
+            // 2. 実行中アプリバンドル直下フォールバック
             Bundle.main.path(forResource: "keynote_extractor", ofType: "py") ?? "",
             Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/keynote_extractor.py").path,
-            // 2. SwiftPM TohoCore リソースバンドル同梱版
-            Bundle.module.path(forResource: "keynote_extractor", ofType: "py", inDirectory: "Resources") ?? "",
-            Bundle.module.path(forResource: "keynote_extractor", ofType: "py") ?? "",
             // 3. v3.0.x モジュラー配置先 (New/Application/Software/Slides&ScenarioMaker/Programs/Python)
             (v3SlidesPrograms as NSString).appendingPathComponent("Python/keynote_extractor.py"),
             (v3Software as NSString).appendingPathComponent("Slides&ScenarioMaker/Programs/Python/keynote_extractor.py"),
@@ -1124,7 +1124,7 @@ public final class SlideRecognitionService: ObservableObject {
 
             let process = Process()
             process.executableURL = resolvePython3Executable()
-            process.arguments = [scriptPath, actualKeynotePath, tempOutputURL.path]
+            process.arguments = ["-B", scriptPath, actualKeynotePath, tempOutputURL.path]
             var env = ProcessInfo.processInfo.environment
             env["TOHOSTUDIO_BASE_PATH"] = TohoStudioPaths.shared.basePath
             env["TOHOSTUDIO_APP_ROOT"] = TohoStudioV3Paths.shared.applicationRoot

@@ -89,7 +89,10 @@ public class CharacterStudioServerManager: ObservableObject {
 
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: pythonPath)
-        proc.arguments = [scriptPath, String(serverPort)]
+        proc.arguments = ["-B", scriptPath, String(serverPort)]
+        var env = ProcessInfo.processInfo.environment
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        proc.environment = env
         proc.currentDirectoryURL = URL(fileURLWithPath: (scriptPath as NSString).deletingLastPathComponent)
 
         proc.terminationHandler = { [weak self] _ in

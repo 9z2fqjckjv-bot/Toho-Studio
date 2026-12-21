@@ -193,7 +193,10 @@ public struct LanguageAreaV3View: View {
                 let script = (TohoStudioV3Paths.shared.softwareDir as NSString).appendingPathComponent("MiniApps/Language&Area/Program/Python/proofreading_sync.py")
                 let proc = Process()
                 proc.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-                proc.arguments = [script, "--sync"]
+                proc.arguments = ["-B", script, "--sync"]
+                var env = ProcessInfo.processInfo.environment
+                env["PYTHONDONTWRITEBYTECODE"] = "1"
+                proc.environment = env
                 try? proc.run()
             }
             if i >= steps.count {

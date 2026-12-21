@@ -50,8 +50,10 @@ class TestTohoStudioV3Suite(unittest.TestCase):
             if ".build" not in p.parts and "__pycache__" not in p.parts
         ]
         self.assertGreaterEqual(len(py_files), 30)
-        for pf in py_files:
-            py_compile.compile(str(pf), doraise=True)
+        with tempfile.TemporaryDirectory() as td:
+            for idx, pf in enumerate(py_files):
+                cfile = os.path.join(td, f"mod_{idx}.pyc")
+                py_compile.compile(str(pf), cfile=cfile, doraise=True)
 
     def test_02_program_integrity_guard_silent_auto_revert(self):
         guard_mod = _load_module("program_integrity_guard", COMMON_PY / "program_integrity_guard.py")

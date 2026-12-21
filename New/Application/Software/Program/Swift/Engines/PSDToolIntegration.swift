@@ -240,6 +240,7 @@ public class PSDToolService: NSObject, ObservableObject {
     public static func getWebPSDHTMLURL() -> URL? {
         let repo = resolveRepoRoot()
         let candidates = [
+            TohoCoreResources.path(forResource: "index", ofType: "html", inDirectory: "Resources/web_psd"),
             "\(repo)/Application/Resource/CharacterStudio/web_psd/index.html",
             "\(repo)/Resource/CharacterStudio/web_psd/index.html",
             "\(repo)/Application/TohoStudio/Sources/TohoStudio/Resources/web_psd/index.html",

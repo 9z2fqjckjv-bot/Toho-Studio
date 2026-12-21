@@ -10,8 +10,8 @@ public struct AppLogoView: View {
 
     public static func loadOfficialLogoImage() -> NSImage? {
         let candidates = [
-            Bundle.module.path(forResource: "app_logo", ofType: "png", inDirectory: "Resources"),
-            Bundle.module.path(forResource: "app_logo", ofType: "png"),
+            TohoCoreResources.path(forResource: "app_logo", ofType: "png", inDirectory: "Resources"),
+            TohoCoreResources.path(forResource: "app_logo", ofType: "png", inDirectory: nil),
             Bundle.main.path(forResource: "app_logo", ofType: "png"),
             Bundle.main.path(forResource: "AppIcon", ofType: "png"),
             Bundle.main.path(forResource: "AppIcon", ofType: "icns"),

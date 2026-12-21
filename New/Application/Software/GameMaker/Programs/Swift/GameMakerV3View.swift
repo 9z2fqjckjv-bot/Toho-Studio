@@ -724,7 +724,10 @@ public struct GameMakerV3View: View {
                     let targetSubdir = (outDir as NSString).appendingPathComponent("export_\(engineKey)_\(ts)")
                     let proc = Process()
                     proc.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-                    proc.arguments = [exporterScript, "--input", tsgmPath, "--engine", engineKey, "--output", targetSubdir]
+                    proc.arguments = ["-B", exporterScript, "--input", tsgmPath, "--engine", engineKey, "--output", targetSubdir]
+                    var env = ProcessInfo.processInfo.environment
+                    env["PYTHONDONTWRITEBYTECODE"] = "1"
+                    proc.environment = env
                     try? proc.run()
                     proc.waitUntilExit()
                     exportOutputMessage = "\(selectedExportEngine) 形式で書き出し完了: \(targetSubdir)"

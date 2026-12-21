@@ -295,11 +295,14 @@ public final class ResourceIntegrityProtectionService: ObservableObject {
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: "/usr/bin/env")
             proc.arguments = [
-                "python3", guardScript, "sweep",
+                "python3", "-B", guardScript, "sweep",
                 "--software-root", TohoStudioPaths.shared.v3SoftwareDir,
                 "--device-uuid", self.getMachineHardwareUUID(),
                 "--developer", self.isDeveloperMachine ? "1" : "0"
             ]
+            var env = ProcessInfo.processInfo.environment
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
+            proc.environment = env
             let pipe = Pipe()
             proc.standardOutput = pipe
             proc.standardError = Pipe()

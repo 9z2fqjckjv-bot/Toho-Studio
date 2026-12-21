@@ -237,7 +237,7 @@ public final class TohoStudioV3Paths: ObservableObject {
     public var officialLogoPath: String {
         let docLogo = (documentsDir as NSString).appendingPathComponent("アプリケーションロゴ.png")
         if FileManager.default.fileExists(atPath: docLogo) { return docLogo }
-        if let bundleLogo = Bundle.module.path(forResource: "app_logo", ofType: "png", inDirectory: "Resources") {
+        if let bundleLogo = TohoCoreResources.path(forResource: "app_logo", ofType: "png", inDirectory: "Resources") {
             return bundleLogo
         }
         return (commonProgramDir as NSString).appendingPathComponent("Swift/Resources/app_logo.png")
