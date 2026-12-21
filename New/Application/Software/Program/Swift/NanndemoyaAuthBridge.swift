@@ -172,7 +172,7 @@ public final class NanndemoyaWebKitBridge: NSObject, WKScriptMessageHandler, Obs
 
     private func applyToAppServices(_ profile: NanndemoyaAuthenticatedProfile) {
         let isAllowed = NanndemoyaDomain.isAllowedDomain(email: profile.email)
-        let totalGB: Double = isAllowed ? 100.0 : 15.0
+        let totalGB: Int = isAllowed ? 100 : 15
         let usedGB: Double = {
             let rootURL = URL(fileURLWithPath: TohoStudioV3Paths.shared.softwareDir)
             if let values = try? rootURL.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]),
@@ -188,7 +188,7 @@ public final class NanndemoyaWebKitBridge: NSObject, WKScriptMessageHandler, Obs
             domainName: profile.domain,
             planName: NanndemoyaDomain(rawValue: profile.domain)?.planTierLabel ?? profile.accountType,
             driveQuotaTotalGB: totalGB,
-            driveQuotaUsedGB: min(usedGB, totalGB),
+            driveQuotaUsedGB: min(usedGB, Double(totalGB)),
             basePackPaymentActive: PaidEntitlementEngine.shared.basePackBalanceJPY > 0,
             supportPremiumActive: PaidEntitlementEngine.shared.activeSuperBundle != nil,
             registeredDevices: NanndemoyaCloudService.shared.registeredDevices
