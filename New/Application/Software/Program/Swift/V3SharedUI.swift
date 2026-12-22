@@ -1126,6 +1126,22 @@ public struct V3EmbeddedAssetStudioPanel: View {
         }
     }
 
+    private func displayFolderPath(for item: MaterialItem) -> String {
+        let paths = TohoStudioV3Paths.shared
+        let bases = [paths.assetStudioAssetDir, paths.assetStudioAppsExportDir]
+        for base in bases {
+            let prefix = base.hasSuffix("/") ? base : base + "/"
+            if item.filePath.hasPrefix(prefix) {
+                let rel = String(item.filePath.dropFirst(prefix.count))
+                let parent = (rel as NSString).deletingLastPathComponent
+                if !parent.isEmpty && parent != "." && parent != "/" {
+                    return parent
+                }
+            }
+        }
+        return item.category
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
@@ -1201,10 +1217,11 @@ public struct V3EmbeddedAssetStudioPanel: View {
                                 Text(item.title)
                                     .font(.caption.bold())
                                     .lineLimit(1)
-                                Text("\(item.type) / 📁 \(item.category)")
+                                Text("\(item.type) / 📁 \(displayFolderPath(for: item))")
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                                     .lineLimit(1)
+                                    .truncationMode(.middle)
                             }
                             Spacer()
                             if let actionLabel {

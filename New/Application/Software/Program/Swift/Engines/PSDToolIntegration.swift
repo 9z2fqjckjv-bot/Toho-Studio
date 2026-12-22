@@ -374,16 +374,35 @@ public class PSDToolService: NSObject, ObservableObject {
     }
 
     // MARK: - 指定した PSD ファイルを PSDTool に読み込ませる
+    public var pendingPSDFilePath: String? = nil
+
     public func loadPSD(filePath: String) {
-        guard let url = URL(string: filePath.hasPrefix("/") ? "file://\(filePath)" : filePath) ?? URL(fileURLWithPath: filePath) as URL? else {
+        let trimmed = filePath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
             self.statusMessage = "ファイルパスが無効です: \(filePath)"
             return
         }
+        let url: URL
+        if trimmed.hasPrefix("file://"), let fileURL = URL(string: trimmed) {
+            url = fileURL
+        } else {
+            url = URL(fileURLWithPath: trimmed)
+        }
 
         let filename = url.lastPathComponent
+        self.currentPsdName = filename
+
+        // WebView 未初期化または HTML 読み込み前の場合は保留キューへ保持し、didFinish 後に自動読み込みする
+        if self.webView == nil || !self.isHTMLReady {
+            self.pendingPSDFilePath = url.path
+            self.isLoadingPSD = false
+            self.statusMessage = "PSD待機中（立絵スタジオ切替時に自動読込）: \(filename)"
+            return
+        }
+
+        self.pendingPSDFilePath = nil
         self.isLoadingPSD = true
         self.statusMessage = "PSD読み込み中: \(filename)..."
-        self.currentPsdName = filename
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
@@ -821,6 +840,10 @@ public struct PSDToolWebView: NSViewRepresentable {
                 self.parent.service.isHTMLReady = true
                 self.parent.service.htmlLoadError = nil
                 self.parent.service.statusMessage = "PSDTool 起動完了"
+                if let pending = self.parent.service.pendingPSDFilePath {
+                    self.parent.service.pendingPSDFilePath = nil
+                    self.parent.service.loadPSD(filePath: pending)
+                }
             }
         }
 

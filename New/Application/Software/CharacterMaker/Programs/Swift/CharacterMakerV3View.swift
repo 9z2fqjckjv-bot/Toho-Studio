@@ -178,16 +178,23 @@ public struct CharacterMakerV3View: View {
         let name = url.deletingPathExtension().lastPathComponent
         let ext = url.pathExtension.lowercased()
 
+        let wasEmpty = appState.currentCharacter.parts.isEmpty
         appState.currentProjectName = url.lastPathComponent
+        if wasEmpty || ext == "psd" {
+            appState.currentCharacter.name = name
+        }
+
+        // macOS NSImage は .png/.jpg だけでなく .psd の合成プレビュー画像もネイティブ描画可能
+        let part = CharacterPart(name: name, assetPath: path, scale: 1.0)
+        appState.currentCharacter.parts.append(part)
+        if appState.currentCharacter.baseImagePath.isEmpty || ext == "psd" {
+            appState.currentCharacter.baseImagePath = path
+        }
+
         if ext == "psd" {
             PSDToolService.shared.loadPSD(filePath: path)
-            coordinator.showToast("PSDファイル「\(url.lastPathComponent)」をPSDToolへ読み込みました")
+            coordinator.showToast("PSDファイル「\(url.lastPathComponent)」をキャンバス＆PSDToolへ読み込みました")
         } else {
-            let part = CharacterPart(name: name, assetPath: path, scale: 1.0)
-            appState.currentCharacter.parts.append(part)
-            if appState.currentCharacter.baseImagePath.isEmpty {
-                appState.currentCharacter.baseImagePath = path
-            }
             coordinator.showToast("画像素材「\(url.lastPathComponent)」をキャンバスへ読み込みました")
         }
         appState.saveUndoSnapshot()

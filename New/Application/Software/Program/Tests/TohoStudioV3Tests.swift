@@ -298,4 +298,19 @@ final class TohoStudioV3Tests: XCTestCase {
         XCTAssertEqual(mp3Item?.type, "音声")
         XCTAssertEqual(mp3Item?.category, "効果音")
     }
+
+    func testPSDToolQueuesPendingFileWithSpacesWhenWebViewNotInitialized() {
+        let service = PSDToolService.shared
+        let prevPending = service.pendingPSDFilePath
+        let prevName = service.currentPsdName
+        defer {
+            service.pendingPSDFilePath = prevPending
+            service.currentPsdName = prevName
+        }
+
+        let samplePath = "/tmp/はるか式立ち絵/こいし (腕下げ).psd"
+        service.loadPSD(filePath: samplePath)
+        XCTAssertEqual(service.currentPsdName, "こいし (腕下げ).psd")
+        XCTAssertEqual(service.pendingPSDFilePath, samplePath)
+    }
 }
