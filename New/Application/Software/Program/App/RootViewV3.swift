@@ -20,54 +20,64 @@ import BrowzerModule
 import PolicyCheckerModule
 import RreseterModule
 
-// MARK: - Toho-Studio v3.0.0 Root Container View
+// MARK: - Toho-Studio v3.0.0 Root Container View (Multi-Tab & Multi-Window Workspace)
 
 public struct RootViewV3: View {
+    @Environment(\.openWindow) private var openWindow
+    @StateObject private var session: V3WorkspaceSession
     @ObservedObject private var coordinator = V3StudioCoordinator.shared
     @ObservedObject private var appState = AppState.shared
     @ObservedObject private var optionalAds = OptionalAdEngine.shared
     @ObservedObject private var linuxAuth = LinuxAuthService.shared
     @State private var isShowingLaunchLock: Bool = false
-    @State private var chordMonitor: Any? = nil
     @State private var globalMemoText: String = UserDefaults.standard.string(forKey: "TohoStudio_V3_GlobalMemoPad") ?? ""
     @State private var bugReportInput: String = ""
 
-    public init() {}
+    public init(initialDestination: V3AppDestination? = nil) {
+        _session = StateObject(wrappedValue: V3WorkspaceSession(initialDestination: initialDestination))
+    }
+
+    private var isActiveWindowSession: Bool {
+        coordinator.activeSession == nil || coordinator.activeSession?.id == session.id
+    }
+
+    private var shouldShowTabBar: Bool {
+        guard coordinator.isPanelTabMode else { return false }
+        return session.tabs.count > 1 || !session.isShowingAppTop
+    }
 
     public var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                // Panel Tab Mode Bar (cmd+w+p)
-                if coordinator.isPanelTabMode && !coordinator.isShowingAppTop {
-                    HStack(spacing: 6) {
-                        Button("アプリトップ") { coordinator.returnToAppTop() }.buttonStyle(.bordered).controlSize(.small)
-                        ForEach(coordinator.openPanelTabs) { tab in
-                            Button(tab.rawValue) { coordinator.open(tab, recordHistory: false) }
-                                .buttonStyle(.bordered)
-                                .tint(coordinator.activeDestination == tab ? .accentColor : .secondary)
-                                .controlSize(.small)
-                        }
-                        Spacer()
-                        Button("パネル表示終了") { coordinator.isPanelTabMode = false }.buttonStyle(.bordered).controlSize(.small)
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Color(NSColor.controlBackgroundColor))
+                // Multi-Tab & Multi-Window Workspace Bar
+                if shouldShowTabBar {
+                    workspaceTabBar
                     Divider()
                 }
 
-                // Active Workspace
-                if coordinator.isShowingAppTop {
-                    V3AppTopScreenView()
-                        .transition(.opacity)
-                } else {
-                    activeDestinationView
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .scaleEffect(appState.zoomScale)
+                // Active Workspace (keeps each open tab's view state alive while switching tabs)
+                ZStack {
+                    ForEach(session.tabs) { tab in
+                        let isSelected = (tab.id == session.selectedTabID)
+                        Group {
+                            if let dest = tab.destination {
+                                destinationView(for: dest)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .scaleEffect(appState.zoomScale)
+                            } else {
+                                V3AppTopScreenView()
+                            }
+                        }
+                        .opacity(isSelected ? 1 : 0)
+                        .allowsHitTesting(isSelected)
+                        .zIndex(isSelected ? 1 : 0)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             // Fullscreen Software List Overlay (cmd+d+option+s / cmd+t+s)
-            if coordinator.isShowingSoftwareGridOverlay {
+            if isActiveWindowSession && coordinator.isShowingSoftwareGridOverlay {
                 ZStack {
                     Color(NSColor.windowBackgroundColor).opacity(0.96).ignoresSafeArea()
                     VStack(spacing: 16) {
@@ -78,18 +88,31 @@ public struct RootViewV3: View {
                                 .buttonStyle(.borderedProminent)
                         }
                         ScrollView {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 12)], spacing: 12) {
                                 ForEach(V3AppDestination.allCases) { dest in
-                                    Button(action: { coordinator.open(dest) }) {
-                                        HStack {
-                                            Image(systemName: dest.iconName).foregroundColor(dest.accentColor)
-                                            Text(dest.rawValue).font(.headline).foregroundColor(.primary)
-                                            Spacer()
+                                    HStack(spacing: 8) {
+                                        Button(action: { coordinator.openInNewTab(dest) }) {
+                                            HStack {
+                                                Image(systemName: dest.iconName).foregroundColor(dest.accentColor)
+                                                Text(dest.rawValue).font(.headline).foregroundColor(.primary)
+                                                Spacer()
+                                            }
+                                            .contentShape(Rectangle())
                                         }
-                                        .padding(12)
-                                        .background(Color(NSColor.controlBackgroundColor))
-                                        .cornerRadius(10)
-                                    }.buttonStyle(.plain)
+                                        .buttonStyle(.plain)
+                                        .help("このウィンドウのタブで開く")
+
+                                        Button(action: { coordinator.openInNewWindow(dest) }) {
+                                            Image(systemName: "macwindow.badge.plus")
+                                                .foregroundColor(.accentColor)
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                        .help("\(dest.rawValue) を別ウィンドウで同時表示")
+                                    }
+                                    .padding(12)
+                                    .background(Color(NSColor.controlBackgroundColor))
+                                    .cornerRadius(10)
                                 }
                             }
                         }
@@ -100,13 +123,13 @@ public struct RootViewV3: View {
             }
 
             // Global Trial Video Ad Overlay
-            if optionalAds.isPlayingTrialVideo {
+            if isActiveWindowSession && optionalAds.isPlayingTrialVideo {
                 V3TrialAdOverlayView()
                     .zIndex(150)
             }
 
             // Global Toast Feedback
-            if let toast = coordinator.toastMessage {
+            if isActiveWindowSession, let toast = coordinator.toastMessage {
                 VStack {
                     Spacer()
                     HStack(spacing: 8) {
@@ -132,49 +155,257 @@ public struct RootViewV3: View {
                 .zIndex(195)
             }
         }
+        .background(
+            V3WindowKeyObserver(
+                onBecomeKey: {
+                    coordinator.registerActiveSession(session)
+                }
+            )
+        )
+        .navigationTitle(session.windowTitle)
         .frame(minWidth: 1120, minHeight: 720)
         .onAppear {
+            coordinator.openWindowHandler = { request in
+                openWindow(id: V3WindowID.moduleWorkspace, value: request)
+            }
+            coordinator.registerActiveSession(session)
             // Silent v3.0.4 Program Integrity Guard sweep (NO blocking alert popup!)
             TohoStudioV3Paths.shared.ensureStandardDirectoriesExist()
             ResourceIntegrityProtectionService.shared.runSilentProgramGuardSweep()
             if linuxAuth.account.requirePasswordOnAppLaunch && !linuxAuth.isAuthenticatedSession && coordinator.hasCompletedV3Setup {
                 isShowingLaunchLock = true
             }
-            installChordShortcutMonitor()
+            V3ChordShortcutMonitor.shared.installIfNeeded()
         }
-        .onDisappear {
-            if let monitor = chordMonitor {
-                NSEvent.removeMonitor(monitor)
-                chordMonitor = nil
+        .onChange(of: session.selectedTabID) { _ in
+            if isActiveWindowSession {
+                coordinator.syncCoordinatorState(from: session)
             }
         }
-        .sheet(isPresented: $coordinator.isShowingOnboarding) {
+        .onChange(of: session.tabs) { _ in
+            if isActiveWindowSession {
+                coordinator.syncCoordinatorState(from: session)
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { isActiveWindowSession && coordinator.isShowingOnboarding },
+            set: { coordinator.isShowingOnboarding = $0 }
+        )) {
             OnboardingWizardV3View()
         }
-        .sheet(isPresented: $coordinator.isShowingFeatureList) {
+        .sheet(isPresented: Binding(
+            get: { isActiveWindowSession && coordinator.isShowingFeatureList },
+            set: { coordinator.isShowingFeatureList = $0 }
+        )) {
             V3FeatureListModalView()
         }
-        .sheet(isPresented: $coordinator.isShowingMenuBarOptions) {
+        .sheet(isPresented: Binding(
+            get: { isActiveWindowSession && coordinator.isShowingMenuBarOptions },
+            set: { coordinator.isShowingMenuBarOptions = $0 }
+        )) {
             V3MenuBarOptionsModalView()
         }
-        .sheet(isPresented: $coordinator.isShowingCodeMode) {
+        .sheet(isPresented: Binding(
+            get: { isActiveWindowSession && coordinator.isShowingCodeMode },
+            set: { coordinator.isShowingCodeMode = $0 }
+        )) {
             V3CodeModeOverlayView()
         }
-        .sheet(isPresented: $coordinator.isShowingDocumentViewer) {
+        .sheet(isPresented: Binding(
+            get: { isActiveWindowSession && coordinator.isShowingDocumentViewer },
+            set: { coordinator.isShowingDocumentViewer = $0 }
+        )) {
             V3HelpDocumentViewerSheet(
                 title: coordinator.activeDocumentTitle,
                 relativePath: coordinator.activeDocumentRelativePath,
                 onClose: { coordinator.isShowingDocumentViewer = false }
             )
         }
-        .sheet(item: $appState.activeModal) { modal in
+        .sheet(item: Binding(
+            get: { isActiveWindowSession ? appState.activeModal : nil },
+            set: { appState.activeModal = $0 }
+        )) { modal in
             v3SystemModalSheet(for: modal)
         }
     }
 
+    // MARK: - Multi-Tab & Multi-Window Bar
+
+    private var workspaceTabBar: some View {
+        HStack(spacing: 6) {
+            Button {
+                session.openNewAppTopTab()
+                coordinator.registerActiveSession(session)
+            } label: {
+                Image(systemName: "square.grid.2x2.fill")
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help("アプリトップを開く (cmd+0)")
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    ForEach(session.tabs) { tab in
+                        workspaceTabPill(tab)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+
+            Divider().frame(height: 18)
+
+            Menu {
+                Button("アプリトップ (新規タブ)") {
+                    session.openNewAppTopTab()
+                    coordinator.registerActiveSession(session)
+                }
+                Divider()
+                Section {
+                    ForEach(V3AppDestination.baseSoftwares) { dest in
+                        Button {
+                            session.openInTab(dest, forceNewTab: true)
+                            coordinator.registerActiveSession(session)
+                        } label: {
+                            Label(dest.rawValue, systemImage: dest.iconName)
+                        }
+                    }
+                } header: {
+                    Text("内蔵ソフトをタブで追加")
+                }
+                Section {
+                    ForEach(V3AppDestination.miniApps) { dest in
+                        Button {
+                            session.openInTab(dest, forceNewTab: true)
+                            coordinator.registerActiveSession(session)
+                        } label: {
+                            Label(dest.rawValue, systemImage: dest.iconName)
+                        }
+                    }
+                } header: {
+                    Text("ミニソフトをタブで追加")
+                }
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 12, weight: .bold))
+            }
+            .menuStyle(.borderlessButton)
+            .frame(width: 26, height: 22)
+            .help("内蔵ソフト・ミニソフトを新しいタブで追加")
+
+            Menu {
+                Button("新しい空ウィンドウ (アプリトップ)") {
+                    coordinator.openInNewWindow(nil)
+                }
+                if let currentDest = session.activeDestination {
+                    Button("現在の「\(currentDest.rawValue)」を別ウィンドウに切り出す") {
+                        coordinator.popOutTab(session.selectedTabID, from: session)
+                    }
+                }
+                Divider()
+                Section {
+                    ForEach(V3AppDestination.baseSoftwares) { dest in
+                        Button {
+                            coordinator.openInNewWindow(dest)
+                        } label: {
+                            Label(dest.rawValue, systemImage: dest.iconName)
+                        }
+                    }
+                } header: {
+                    Text("内蔵ソフトを別ウィンドウで同時表示")
+                }
+                Section {
+                    ForEach(V3AppDestination.miniApps) { dest in
+                        Button {
+                            coordinator.openInNewWindow(dest)
+                        } label: {
+                            Label(dest.rawValue, systemImage: dest.iconName)
+                        }
+                    }
+                } header: {
+                    Text("ミニソフトを別ウィンドウで同時表示")
+                }
+            } label: {
+                Image(systemName: "macwindow.badge.plus")
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .menuStyle(.borderlessButton)
+            .frame(width: 28, height: 22)
+            .help("内蔵ソフト・ミニソフトを別ウィンドウで同時表示")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color(NSColor.controlBackgroundColor))
+    }
+
+    private func workspaceTabPill(_ tab: V3WorkspaceTab) -> some View {
+        let isSelected = (tab.id == session.selectedTabID)
+        return HStack(spacing: 6) {
+            Image(systemName: tab.iconName)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(isSelected ? tab.accentColor : .secondary)
+
+            Text(tab.title)
+                .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                .foregroundColor(isSelected ? .primary : .secondary)
+                .lineLimit(1)
+
+            Button {
+                coordinator.popOutTab(tab.id, from: session)
+            } label: {
+                Image(systemName: "arrow.up.right.square")
+                    .font(.system(size: 10))
+                    .foregroundColor(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("このタブを別ウィンドウに切り出して同時表示")
+
+            Button {
+                session.closeTab(tab.id)
+                coordinator.registerActiveSession(session)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundColor(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("タブを閉じる")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.08))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(isSelected ? Color.accentColor.opacity(0.55) : Color.clear, lineWidth: 1)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            session.selectTab(tab.id)
+            coordinator.registerActiveSession(session)
+        }
+        .contextMenu {
+            Button("別ウィンドウに切り出す") {
+                coordinator.popOutTab(tab.id, from: session)
+            }
+            if let dest = tab.destination {
+                Button("同じソフトをもう1つ別ウィンドウで開く") {
+                    coordinator.openInNewWindow(dest)
+                }
+            }
+            Divider()
+            Button("タブを閉じる") {
+                session.closeTab(tab.id)
+                coordinator.registerActiveSession(session)
+            }
+        }
+    }
+
     @ViewBuilder
-    private var activeDestinationView: some View {
-        switch coordinator.activeDestination {
+    private func destinationView(for destination: V3AppDestination) -> some View {
+        switch destination {
         // 6 Base Software
         case .movieMaker: MovieMakerV3View()
         case .characterMaker: CharacterMakerV3View()
@@ -340,44 +571,6 @@ public struct RootViewV3: View {
         }
     }
 
-    private func installChordShortcutMonitor() {
-        guard chordMonitor == nil else { return }
-        chordMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            guard let chars = event.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty else { return event }
-            if flags == .command, ["t", "f", "e", "d", "p", "w", "h"].contains(chars) {
-                coordinator.beginChordPrefix("cmd+\(chars)")
-                return event
-            }
-            if coordinator.activeChordPrefix != nil, flags.isEmpty {
-                if let chord = coordinator.completeChord(key: chars) {
-                    handleCompletedChord(chord)
-                    return nil
-                }
-            }
-            return event
-        }
-    }
-
-    private func handleCompletedChord(_ chord: String) {
-        switch chord {
-        case "cmd+t+s": coordinator.isShowingSoftwareGridOverlay.toggle()
-        case "cmd+t+d": appState.activeModal = .developer
-        case "cmd+f+n": appState.activeModal = .newProject
-        case "cmd+f+r": coordinator.open(.assetStudio)
-        case "cmd+f+e": appState.activeModal = .fileExport
-        case "cmd+f+i": appState.activeModal = .fileInfo
-        case "cmd+d+s": appState.activeModal = .backgroundProcess
-        case "cmd+d+l": appState.activeModal = .logsAndAchievements
-        case "cmd+d+b": appState.activeModal = .bugReport
-        case "cmd+w+r": coordinator.softResetCurrentModule()
-        case "cmd+w+p": coordinator.isPanelTabMode.toggle()
-        case "cmd+w+o": coordinator.isShowingMenuBarOptions = true
-        case "cmd+h+d": coordinator.openDocument(relativePath: nil, title: "Toho-Studio \(V3StudioCoordinator.displayVersion) 取扱説明書")
-        default: break
-        }
-    }
-
     private static func currentResidentMemoryMB() -> Double {
         var info = mach_task_basic_info()
         var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size) / 4
@@ -473,6 +666,115 @@ private struct V3SaveProjectAsSheetView: View {
         .onAppear {
             let cleaned = SlideRecognitionService.cleanProjectBaseName(from: appState.currentProjectName)
             fileNameInput = cleaned.isEmpty ? "新規プロジェクト" : cleaned
+        }
+    }
+}
+
+/// Process-wide singleton chord shortcut monitor so opening multiple windows never duplicates key events.
+private final class V3ChordShortcutMonitor {
+    static let shared = V3ChordShortcutMonitor()
+    private var monitor: Any?
+
+    private init() {}
+
+    func installIfNeeded() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            guard let chars = event.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty else { return event }
+            let coordinator = V3StudioCoordinator.shared
+            if flags == .command, ["t", "f", "e", "d", "p", "w", "h"].contains(chars) {
+                coordinator.beginChordPrefix("cmd+\(chars)")
+                return event
+            }
+            if coordinator.activeChordPrefix != nil, flags.isEmpty {
+                if let chord = coordinator.completeChord(key: chars) {
+                    self.handleCompletedChord(chord)
+                    return nil
+                }
+            }
+            return event
+        }
+    }
+
+    private func handleCompletedChord(_ chord: String) {
+        let coordinator = V3StudioCoordinator.shared
+        let appState = AppState.shared
+        switch chord {
+        case "cmd+t+s": coordinator.isShowingSoftwareGridOverlay.toggle()
+        case "cmd+t+d": appState.activeModal = .developer
+        case "cmd+f+n": appState.activeModal = .newProject
+        case "cmd+f+r": coordinator.open(.assetStudio)
+        case "cmd+f+e": appState.activeModal = .fileExport
+        case "cmd+f+i": appState.activeModal = .fileInfo
+        case "cmd+d+s": appState.activeModal = .backgroundProcess
+        case "cmd+d+l": appState.activeModal = .logsAndAchievements
+        case "cmd+d+b": appState.activeModal = .bugReport
+        case "cmd+w+n": coordinator.openInNewWindow(nil)
+        case "cmd+w+r": coordinator.softResetCurrentModule()
+        case "cmd+w+p": coordinator.isPanelTabMode.toggle()
+        case "cmd+w+o": coordinator.isShowingMenuBarOptions = true
+        case "cmd+h+d": coordinator.openDocument(relativePath: nil, title: "Toho-Studio \(V3StudioCoordinator.displayVersion) 取扱説明書")
+        default: break
+        }
+    }
+}
+
+/// Observes NSWindow key focus so multi-window simultaneous workspaces automatically sync the active session to the menu bar.
+private struct V3WindowKeyObserver: NSViewRepresentable {
+    let onBecomeKey: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onBecomeKey: onBecomeKey)
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        DispatchQueue.main.async {
+            context.coordinator.attach(to: view.window)
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.onBecomeKey = onBecomeKey
+        DispatchQueue.main.async {
+            context.coordinator.attach(to: nsView.window)
+        }
+    }
+
+    final class Coordinator: NSObject {
+        var onBecomeKey: () -> Void
+        private weak var observedWindow: NSWindow?
+        private var observer: NSObjectProtocol?
+
+        init(onBecomeKey: @escaping () -> Void) {
+            self.onBecomeKey = onBecomeKey
+        }
+
+        func attach(to window: NSWindow?) {
+            guard let window, window !== observedWindow else { return }
+            if let observer {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            observedWindow = window
+            window.tabbingMode = .preferred
+            observer = NotificationCenter.default.addObserver(
+                forName: NSWindow.didBecomeKeyNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                self?.onBecomeKey()
+            }
+            if window.isKeyWindow {
+                onBecomeKey()
+            }
+        }
+
+        deinit {
+            if let observer {
+                NotificationCenter.default.removeObserver(observer)
+            }
         }
     }
 }

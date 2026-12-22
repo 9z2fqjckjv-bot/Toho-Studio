@@ -170,8 +170,17 @@ public struct V3AppTopScreenView: View {
         }
     }
 
+    private func openDestinationFromAppTop(_ dest: V3AppDestination) {
+        let flags = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags.contains(.command) || flags.contains(.option) {
+            coordinator.openInNewWindow(dest)
+        } else {
+            coordinator.open(dest)
+        }
+    }
+
     private func baseSoftwareIconButton(_ dest: V3AppDestination) -> some View {
-        Button(action: { coordinator.open(dest) }) {
+        Button(action: { openDestinationFromAppTop(dest) }) {
             VStack(spacing: 10) {
                 Image(systemName: keynoteBaseIconName(for: dest))
                     .font(.system(size: 76, weight: .regular))
@@ -187,11 +196,16 @@ public struct V3AppTopScreenView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(dest.subtitle)
+        .help("\(dest.subtitle)（クリック: タブで開く / ⌘・⌥クリックまたは右クリック: 別ウィンドウで同時表示）")
+        .contextMenu {
+            Button("タブで開く") { coordinator.open(dest) }
+            Button("新しいタブで開く") { coordinator.openInNewTab(dest, allowDuplicate: true) }
+            Button("別ウィンドウで同時表示") { coordinator.openInNewWindow(dest) }
+        }
     }
 
     private func miniAppIconButton(_ dest: V3AppDestination) -> some View {
-        Button(action: { coordinator.open(dest) }) {
+        Button(action: { openDestinationFromAppTop(dest) }) {
             VStack(spacing: 8) {
                 Image(systemName: keynoteMiniIconName(for: dest))
                     .font(.system(size: 42, weight: .regular))
@@ -207,7 +221,12 @@ public struct V3AppTopScreenView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(dest.subtitle)
+        .help("\(dest.subtitle)（クリック: タブで開く / ⌘・⌥クリックまたは右クリック: 別ウィンドウで同時表示）")
+        .contextMenu {
+            Button("タブで開く") { coordinator.open(dest) }
+            Button("新しいタブで開く") { coordinator.openInNewTab(dest, allowDuplicate: true) }
+            Button("別ウィンドウで同時表示") { coordinator.openInNewWindow(dest) }
+        }
     }
 
     private func keynoteBaseIconName(for dest: V3AppDestination) -> String {

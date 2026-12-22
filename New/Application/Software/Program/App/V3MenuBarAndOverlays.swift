@@ -26,37 +26,84 @@ public struct TohoStudioV3MenuCommands: Commands {
     }
 
     public var body: some Commands {
-        // 1. Toho-Studio (cmd+t)
-        CommandMenu("Toho-Studio") {
+        primaryCommands
+        secondaryCommands
+    }
+
+    @CommandsBuilder
+    private var primaryCommands: some Commands {
+        // 1. Toho-Studio (システム標準アプリメニューへ統合し二重表示を防止)
+        CommandGroup(replacing: .appInfo) {
             Button("アプリトップに戻る") { coordinator.returnToAppTop() }
                 .keyboardShortcut("0", modifiers: .command)
             Button("ソフト一覧 (cmd+t+s)") { coordinator.isShowingSoftwareGridOverlay.toggle() }
             Divider()
-            Menu("内蔵ソフトを開く") {
+            Button("Toho-Studio について (\(V3StudioCoordinator.displayVersion))") {
+                coordinator.showToast("Toho-Studio \(V3StudioCoordinator.brandFooter)")
+            }
+        }
+
+        CommandGroup(replacing: .appSettings) {
+            Menu("内蔵ソフトを開く (タブ)") {
                 ForEach(V3AppDestination.baseSoftwares) { dest in
-                    Button(dest.rawValue) { coordinator.open(dest) }
+                    Button(dest.rawValue) { coordinator.openInNewTab(dest) }
                 }
             }
-            Menu("ミニソフトを開く") {
+            Menu("ミニソフトを開く (タブ)") {
                 ForEach(V3AppDestination.miniApps) { dest in
-                    Button(dest.rawValue) { coordinator.open(dest) }
+                    Button(dest.rawValue) { coordinator.openInNewTab(dest) }
+                }
+            }
+            Menu("別ウィンドウで同時表示") {
+                Section {
+                    ForEach(V3AppDestination.baseSoftwares) { dest in
+                        Button(dest.rawValue) { coordinator.openInNewWindow(dest) }
+                    }
+                } header: {
+                    Text("内蔵ソフト")
+                }
+                Section {
+                    ForEach(V3AppDestination.miniApps) { dest in
+                        Button(dest.rawValue) { coordinator.openInNewWindow(dest) }
+                    }
+                } header: {
+                    Text("ミニソフト")
                 }
             }
             Menu("PaidProgram") {
-                Button("PaidApp (公式有料機能)") { coordinator.open(.paidApp) }
+                Button("PaidApp (公式有料機能)") { coordinator.openInNewTab(.paidApp) }
                 Button("Paid-Info (課金＆使用量)") { coordinator.openPaidInfo() }
             }
             Divider()
             Button("初回ツアーを表示") { coordinator.isShowingOnboarding = true }
             Button("開発者 (developer)") { appState.activeModal = .developer }
             Button("メニューバーのオプション (cmd+m)") { coordinator.isShowingMenuBarOptions = true }
-                .keyboardShortcut("m", modifiers: .command)
+                .keyboardShortcut(",", modifiers: .command)
         }
 
-        // 2. ファイル (cmd+f)
-        CommandMenu("ファイル") {
+        // 2. ファイル (システム標準「ファイル」メニューへ統合し二重表示を防止)
+        CommandGroup(replacing: .newItem) {
             Button("新規作成 (cmd+f+n)") { appState.activeModal = .newProject }
                 .keyboardShortcut("n", modifiers: .command)
+            Button("新しいウィンドウを開く (cmd+w+n)") {
+                coordinator.openInNewWindow(nil)
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+            Button("新しいタブを開く (アプリトップ)") {
+                coordinator.returnToAppTop()
+            }
+            .keyboardShortcut("t", modifiers: [.command, .shift])
+            Menu("内蔵ソフトを新しいタブで開く") {
+                ForEach(V3AppDestination.baseSoftwares) { dest in
+                    Button(dest.rawValue) { coordinator.openInNewTab(dest, allowDuplicate: true) }
+                }
+            }
+            Menu("ミニソフトを新しいタブで開く") {
+                ForEach(V3AppDestination.miniApps) { dest in
+                    Button(dest.rawValue) { coordinator.openInNewTab(dest, allowDuplicate: true) }
+                }
+            }
+            Divider()
             Button("ファイル読み込み (cmd+f+r)") { coordinator.open(.assetStudio) }
             Button("書き出し (cmd+f+e)") { appState.activeModal = .fileExport }
             Button("複製 (cmd+f+c)") {
@@ -66,6 +113,9 @@ public struct TohoStudioV3MenuCommands: Commands {
             }
             Button("巻き戻し (cmd+f+b)") { appState.performUndo(); coordinator.showToast("以前の編集状態へ巻き戻しました") }
             Button("バックアップ (cmd+f+shift+b) [有料]") { coordinator.openPaidApp(category: .cloud) }
+        }
+
+        CommandGroup(after: .newItem) {
             Divider()
             Button("上書き保存 (cmd+f+s)") {
                 syncActiveModuleForSave()
@@ -73,12 +123,12 @@ public struct TohoStudioV3MenuCommands: Commands {
                 let ext = appState.currentModule.projectExtension
                 coordinator.showToast("素材スタジオ＞編集ファイルへ上書き保存しました: \(appState.currentProjectName).\(ext)")
             }
-                .keyboardShortcut("s", modifiers: .command)
+            .keyboardShortcut("s", modifiers: .command)
             Button("ファイル保存 (cmd+f+shift+s)") {
                 syncActiveModuleForSave()
                 appState.activeModal = .fileSaveAs
             }
-                .keyboardShortcut("s", modifiers: [.command, .shift])
+            .keyboardShortcut("s", modifiers: [.command, .shift])
             Divider()
             Button("ファイル修復 (cmd+f+shift+r)") { coordinator.showToast("編集ファイルの破損チェックと自動修復を実行しました") }
             Button("整合性確認 (cmd+f+shift+c)") {
@@ -88,12 +138,21 @@ public struct TohoStudioV3MenuCommands: Commands {
             Button("ファイル情報 (cmd+f+i)") { appState.activeModal = .fileInfo }
         }
 
-        // 3. 編集 (cmd+e)
-        CommandMenu("編集") {
+        CommandGroup(replacing: .importExport) {}
+        CommandGroup(replacing: .printItem) {}
+    }
+
+    @CommandsBuilder
+    private var secondaryCommands: some Commands {
+        // 3. 編集 (システム標準「編集」メニューへ統合し二重表示を防止)
+        CommandGroup(replacing: .undoRedo) {
             Button("やり直す (cmd+z)") { appState.performUndo() }
                 .keyboardShortcut("z", modifiers: .command)
             Button("進める (cmd+shift+z)") { appState.performRedo() }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
+        }
+
+        CommandGroup(after: .pasteboard) {
             Divider()
             if coordinator.activeDestination != .gameMaker {
                 Button("トリミング (cmd+t)") { appState.activeModal = .trimmingPopup }
@@ -127,8 +186,12 @@ public struct TohoStudioV3MenuCommands: Commands {
             Button("編集メモ (cmd+e+n)") { appState.activeModal = .memoPad }
         }
 
-        // 4. 表示 (cmd+d)
-        CommandMenu("表示") {
+        // 4. 表示 (システム標準「表示」メニューへ統合し二重表示を防止)
+        CommandGroup(replacing: .toolbar) {
+            Button(coordinator.isPanelTabMode ? "ソフトタブバーを隠す (cmd+w+p)" : "ソフトタブバーを表示 (cmd+w+p)") {
+                coordinator.isPanelTabMode.toggle()
+            }
+            Divider()
             Button("全画面表示 (cmd+d+a)") { appState.toggleMovieFullScreenPlayback() }
             Button("進捗状況確認 (cmd+d+s)") { appState.activeModal = .backgroundProcess }
             Button("ログと実績 (cmd+d+l)") { appState.activeModal = .logsAndAchievements }
@@ -151,6 +214,8 @@ public struct TohoStudioV3MenuCommands: Commands {
             Button("拡大 (cmd+d+z)") { appState.zoomScale = min(2.5, appState.zoomScale + 0.1) }
             Button("縮小 (cmd+d+shift+z)") { appState.zoomScale = max(0.5, appState.zoomScale - 0.1) }
         }
+
+        CommandGroup(replacing: .sidebar) {}
 
         // 5. 再生 (cmd+p) — Per guide.md: ONLY enabled/functional in MovieMaker!
         CommandMenu("再生") {
@@ -175,21 +240,63 @@ public struct TohoStudioV3MenuCommands: Commands {
             .disabled(!inMovieMaker)
         }
 
-        // 6. ウィンドウ (cmd+w)
-        CommandMenu("ウィンドウ") {
+        // 6. ウインドウ (システム標準「ウインドウ」メニューへ統合し「ウィンドウ / ウインドウ」二重表示を防止)
+        CommandGroup(before: .windowList) {
+            Divider()
+            Button("新規展開 / 別ウィンドウを開く (cmd+w+n)") {
+                coordinator.openInNewWindow(nil)
+            }
+            Button("現在のタブを別ウィンドウに切り出す") {
+                if let session = coordinator.activeSession {
+                    coordinator.popOutTab(session.selectedTabID, from: session)
+                }
+            }
+            Button("現在のタブを閉じる") {
+                if let session = coordinator.activeSession {
+                    session.closeTab(session.selectedTabID)
+                    coordinator.syncCoordinatorState(from: session)
+                }
+            }
+            Button("次のタブへ切替") {
+                if let session = coordinator.activeSession {
+                    session.selectNextTab()
+                    coordinator.syncCoordinatorState(from: session)
+                }
+            }
+            .keyboardShortcut("]", modifiers: [.command, .shift])
+            Button("前のタブへ切替") {
+                if let session = coordinator.activeSession {
+                    session.selectPreviousTab()
+                    coordinator.syncCoordinatorState(from: session)
+                }
+            }
+            .keyboardShortcut("[", modifiers: [.command, .shift])
+            Menu("内蔵ソフトを別ウィンドウで同時表示") {
+                ForEach(V3AppDestination.baseSoftwares) { dest in
+                    Button(dest.rawValue) { coordinator.openInNewWindow(dest) }
+                }
+            }
+            Menu("ミニソフトを別ウィンドウで同時表示") {
+                ForEach(V3AppDestination.miniApps) { dest in
+                    Button(dest.rawValue) { coordinator.openInNewWindow(dest) }
+                }
+            }
+            Divider()
             Button("レイアウト切替 (cmd+w+l)") { coordinator.showToast("編集画面レイアウトを切り替えました") }
             Button("コードモード (cmd+c)") { coordinator.isShowingCodeMode.toggle() }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
             Button("リセット (cmd+w+r)") { coordinator.softResetCurrentModule() }
             Button("更新 / 画面復元 (cmd+w+shift+r)") { coordinator.restoreAfterReset() }
-            Button("新規展開 (cmd+w+n)") { coordinator.showToast("新しい編集ウィンドウを展開しました") }
             Button("アプリを閉じる / 非表示 (cmd+w+q)") { NSApplication.shared.hide(nil) }
-            Button("パネル表示 (タブ統合) (cmd+w+p)") { coordinator.isPanelTabMode.toggle() }
+            Button(coordinator.isPanelTabMode ? "パネル表示 (タブ統合) OFF (cmd+w+p)" : "パネル表示 (タブ統合) ON (cmd+w+p)") {
+                coordinator.isPanelTabMode.toggle()
+            }
             Button("オプション (cmd+w+o)") { coordinator.isShowingMenuBarOptions = true }
+            Divider()
         }
 
-        // 7. ヘルプ (cmd+h)
-        CommandMenu("ヘルプ") {
+        // 7. ヘルプ (システム標準「ヘルプ」メニューへ統合し二重表示を防止)
+        CommandGroup(replacing: .help) {
             Button("取扱説明書 (cmd+h+d)") { coordinator.openDocument(relativePath: nil, title: "Toho-Studio \(V3StudioCoordinator.displayVersion) 取扱説明書") }
             Button("ヘルプガイド (cmd+h+g)") { coordinator.openDocument(relativePath: "Helps/Guide/ヘルプガイド.md", title: "\(V3StudioCoordinator.displayVersion) ヘルプガイド") }
             Button("Q&A (cmd+h+q)") { coordinator.openDocument(relativePath: "Helps/QA.md", title: "Toho-Studio Q&A") }

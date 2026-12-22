@@ -183,4 +183,49 @@ final class TohoStudioV3Tests: XCTestCase {
         let exportURL = StorageManager.shared.uniqueExportFileURL(module: .soundMaker, baseName: "BGMテスト", ext: "wav")
         XCTAssertTrue(exportURL.path.contains("AssetStudio/AppsExport/SoundMaker"))
     }
+
+    func testWorkspaceSessionMultiTabAndPopOutWindowFlow() {
+        let session = V3WorkspaceSession(initialDestination: nil)
+        XCTAssertEqual(session.tabs.count, 1)
+        XCTAssertTrue(session.isShowingAppTop)
+
+        // Opening first software replaces empty App Top tab
+        session.openInTab(.movieMaker)
+        XCTAssertEqual(session.tabs.count, 1)
+        XCTAssertEqual(session.activeDestination, .movieMaker)
+        XCTAssertTrue(session.windowTitle.contains("ムービーメーカー"))
+
+        // Opening second software creates a dedicated tab so both stay open
+        session.openInTab(.soundMaker)
+        XCTAssertEqual(session.tabs.count, 2)
+        XCTAssertEqual(session.activeDestination, .soundMaker)
+
+        // Opening an already-open software focuses existing tab unless forceNewTab is true
+        session.openInTab(.movieMaker)
+        XCTAssertEqual(session.tabs.count, 2)
+        XCTAssertEqual(session.activeDestination, .movieMaker)
+
+        session.openInTab(.tohoAIStudio, forceNewTab: true)
+        XCTAssertEqual(session.tabs.count, 3)
+        XCTAssertEqual(session.activeDestination, .tohoAIStudio)
+
+        // Pop-out dispatches independent window request and removes popped tab from source session
+        let coordinator = V3StudioCoordinator.shared
+        let prevHandler = coordinator.openWindowHandler
+        defer { coordinator.openWindowHandler = prevHandler }
+        var launchedRequests: [V3WindowLaunchRequest] = []
+        coordinator.openWindowHandler = { req in
+            launchedRequests.append(req)
+        }
+        coordinator.popOutTab(session.selectedTabID, from: session)
+        XCTAssertEqual(launchedRequests.count, 1)
+        XCTAssertEqual(launchedRequests.first?.destination, .tohoAIStudio)
+        XCTAssertEqual(session.tabs.count, 2)
+
+        // Closing all tabs returns gracefully to App Top tab
+        session.closeTab(session.selectedTabID)
+        session.closeTab(session.selectedTabID)
+        XCTAssertEqual(session.tabs.count, 1)
+        XCTAssertTrue(session.isShowingAppTop)
+    }
 }

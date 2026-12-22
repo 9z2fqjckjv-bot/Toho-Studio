@@ -361,6 +361,133 @@ public struct V3ShortcutBinding: Identifiable, Codable, Equatable {
     }
 }
 
+// MARK: - Multi-Window & Multi-Tab Workspace Models
+
+public enum V3WindowID {
+    public static let moduleWorkspace = "TohoStudioV3ModuleWorkspace"
+}
+
+public struct V3WindowLaunchRequest: Codable, Hashable, Identifiable {
+    public var id: UUID
+    public var destination: V3AppDestination?
+
+    public init(id: UUID = UUID(), destination: V3AppDestination? = nil) {
+        self.id = id
+        self.destination = destination
+    }
+}
+
+public struct V3WorkspaceTab: Identifiable, Equatable {
+    public let id: UUID
+    public var destination: V3AppDestination?
+
+    public init(id: UUID = UUID(), destination: V3AppDestination? = nil) {
+        self.id = id
+        self.destination = destination
+    }
+
+    public var title: String {
+        destination?.rawValue ?? "アプリトップ"
+    }
+
+    public var iconName: String {
+        destination?.iconName ?? "square.grid.2x2.fill"
+    }
+
+    public var accentColor: Color {
+        destination?.accentColor ?? .blue
+    }
+}
+
+/// Per-window independent workspace session supporting 1 software/mini-app per tab and multi-window simultaneous display.
+public final class V3WorkspaceSession: ObservableObject, Identifiable {
+    public let id: UUID = UUID()
+    @Published public var tabs: [V3WorkspaceTab]
+    @Published public var selectedTabID: UUID
+
+    public init(initialDestination: V3AppDestination? = nil) {
+        let initialTab = V3WorkspaceTab(destination: initialDestination)
+        self.tabs = [initialTab]
+        self.selectedTabID = initialTab.id
+    }
+
+    public var selectedTab: V3WorkspaceTab? {
+        tabs.first(where: { $0.id == selectedTabID }) ?? tabs.first
+    }
+
+    public var activeDestination: V3AppDestination? {
+        selectedTab?.destination
+    }
+
+    public var isShowingAppTop: Bool {
+        activeDestination == nil
+    }
+
+    public var windowTitle: String {
+        if let dest = activeDestination {
+            return "\(dest.rawValue) — Toho-Studio \(V3StudioCoordinator.displayVersion)"
+        }
+        return "Toho-Studio \(V3StudioCoordinator.displayVersion)"
+    }
+
+    public func openInTab(_ destination: V3AppDestination, forceNewTab: Bool = false) {
+        if !forceNewTab, let existing = tabs.first(where: { $0.destination == destination }) {
+            selectedTabID = existing.id
+            return
+        }
+        if !forceNewTab,
+           let currentIndex = tabs.firstIndex(where: { $0.id == selectedTabID }),
+           tabs[currentIndex].destination == nil {
+            tabs[currentIndex].destination = destination
+            selectedTabID = tabs[currentIndex].id
+            return
+        }
+        let newTab = V3WorkspaceTab(destination: destination)
+        tabs.append(newTab)
+        selectedTabID = newTab.id
+    }
+
+    public func openNewAppTopTab() {
+        if let existingTop = tabs.first(where: { $0.destination == nil }) {
+            selectedTabID = existingTop.id
+            return
+        }
+        let topTab = V3WorkspaceTab(destination: nil)
+        tabs.append(topTab)
+        selectedTabID = topTab.id
+    }
+
+    public func selectTab(_ tabID: UUID) {
+        guard tabs.contains(where: { $0.id == tabID }) else { return }
+        selectedTabID = tabID
+    }
+
+    public func closeTab(_ tabID: UUID) {
+        guard let idx = tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        if tabs.count == 1 {
+            tabs[0].destination = nil
+            selectedTabID = tabs[0].id
+            return
+        }
+        let wasSelected = (selectedTabID == tabID)
+        tabs.remove(at: idx)
+        if wasSelected {
+            let nextIndex = min(idx, tabs.count - 1)
+            selectedTabID = tabs[nextIndex].id
+        }
+    }
+
+    public func selectNextTab() {
+        guard tabs.count > 1, let idx = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
+        selectedTabID = tabs[(idx + 1) % tabs.count].id
+    }
+
+    public func selectPreviousTab() {
+        guard tabs.count > 1, let idx = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
+        selectedTabID = tabs[(idx - 1 + tabs.count) % tabs.count].id
+    }
+}
+
 // MARK: - Central v3.0.0 Coordinator (Bridges Legacy AppState + All 18 v3.0.0 Modules)
 
 public final class V3StudioCoordinator: ObservableObject {
@@ -371,12 +498,16 @@ public final class V3StudioCoordinator: ObservableObject {
            !shortVer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return shortVer
         }
-        return "3.0.7"
+        return "3.0.8"
     }
     public static var versionString: String { appVersion }
     public static var displayVersion: String { "v\(appVersion)" }
     public static var brandingFooter: String { "\(displayVersion) Powered By zuyasi & Nanndemoya" }
     public static var brandFooter: String { brandingFooter }
+
+    // Multi-Window & Tab Session Coordination
+    public weak var activeSession: V3WorkspaceSession?
+    public var openWindowHandler: ((V3WindowLaunchRequest) -> Void)?
 
     // Navigation
     @Published public var isShowingOnboarding: Bool = false
@@ -384,7 +515,7 @@ public final class V3StudioCoordinator: ObservableObject {
     @Published public var activeDestination: V3AppDestination = .movieMaker
     @Published public var previousDestination: V3AppDestination = .assetStudio
     @Published public var openPanelTabs: [V3AppDestination] = []
-    @Published public var isPanelTabMode: Bool = false
+    @Published public var isPanelTabMode: Bool = true
 
     // PaidApp deep-link category
     @Published public var paidAppInitialCategory: V3PaidCategory = .adsFree
@@ -471,21 +602,54 @@ public final class V3StudioCoordinator: ObservableObject {
         loadPersistedV3Settings()
     }
 
+    public func registerActiveSession(_ session: V3WorkspaceSession) {
+        activeSession = session
+        syncCoordinatorState(from: session)
+    }
+
+    public func syncCoordinatorState(from session: V3WorkspaceSession) {
+        let dest = session.activeDestination
+        let showingTop = (dest == nil)
+        if isShowingAppTop != showingTop {
+            isShowingAppTop = showingTop
+        }
+        AppState.shared.isShowingAppTop = showingTop
+        if let dest {
+            if activeDestination != dest {
+                previousDestination = activeDestination
+                activeDestination = dest
+            }
+            if let legacy = dest.legacySoftwareModule, AppState.shared.currentModule != legacy {
+                AppState.shared.previousModule = AppState.shared.currentModule
+                AppState.shared.currentModule = legacy
+            }
+        }
+        let tabDestinations = session.tabs.compactMap(\.destination)
+        if openPanelTabs != tabDestinations {
+            openPanelTabs = tabDestinations
+        }
+    }
+
     public func open(_ destination: V3AppDestination, recordHistory: Bool = true) {
-        if !isShowingAppTop && activeDestination != destination {
-            previousDestination = activeDestination
+        if let session = activeSession {
+            session.openInTab(destination, forceNewTab: false)
+            syncCoordinatorState(from: session)
+        } else {
+            if !isShowingAppTop && activeDestination != destination {
+                previousDestination = activeDestination
+            }
+            activeDestination = destination
+            isShowingAppTop = false
+            if isPanelTabMode && !openPanelTabs.contains(destination) {
+                openPanelTabs.append(destination)
+            }
+            if let legacy = destination.legacySoftwareModule {
+                AppState.shared.previousModule = AppState.shared.currentModule
+                AppState.shared.currentModule = legacy
+                AppState.shared.isShowingAppTop = false
+            }
         }
-        activeDestination = destination
-        isShowingAppTop = false
         isShowingSoftwareGridOverlay = false
-        if isPanelTabMode && !openPanelTabs.contains(destination) {
-            openPanelTabs.append(destination)
-        }
-        if let legacy = destination.legacySoftwareModule {
-            AppState.shared.previousModule = AppState.shared.currentModule
-            AppState.shared.currentModule = legacy
-            AppState.shared.isShowingAppTop = false
-        }
         if recordHistory {
             ResourceIntegrityProtectionService.shared.recordProgramExecution(
                 module: destination.folderName,
@@ -496,12 +660,64 @@ public final class V3StudioCoordinator: ObservableObject {
         }
     }
 
+    public func openInNewTab(_ destination: V3AppDestination, allowDuplicate: Bool = false, recordHistory: Bool = true) {
+        if let session = activeSession {
+            session.openInTab(destination, forceNewTab: allowDuplicate)
+            syncCoordinatorState(from: session)
+        } else {
+            open(destination, recordHistory: false)
+        }
+        isShowingSoftwareGridOverlay = false
+        if recordHistory {
+            ResourceIntegrityProtectionService.shared.recordProgramExecution(
+                module: destination.folderName,
+                action: "OpenInNewTab(\(destination.rawValue))",
+                outcome: "OK"
+            )
+            AppState.shared.addHistory("新規タブで起動: \(destination.rawValue) (\(V3StudioCoordinator.displayVersion))")
+        }
+    }
+
+    public func openInNewWindow(_ destination: V3AppDestination?, recordHistory: Bool = true) {
+        isShowingSoftwareGridOverlay = false
+        if let handler = openWindowHandler {
+            handler(V3WindowLaunchRequest(destination: destination))
+            if recordHistory {
+                let name = destination?.rawValue ?? "アプリトップ"
+                ResourceIntegrityProtectionService.shared.recordProgramExecution(
+                    module: destination?.folderName ?? "AppTop",
+                    action: "OpenInNewWindow(\(name))",
+                    outcome: "OK"
+                )
+                AppState.shared.addHistory("別ウィンドウで同時表示: \(name) (\(V3StudioCoordinator.displayVersion))")
+            }
+        } else if let destination {
+            openInNewTab(destination, allowDuplicate: true, recordHistory: recordHistory)
+        } else {
+            returnToAppTop()
+        }
+    }
+
+    public func popOutTab(_ tabID: UUID, from session: V3WorkspaceSession) {
+        guard let tab = session.tabs.first(where: { $0.id == tabID }) else { return }
+        openInNewWindow(tab.destination)
+        if session.tabs.count > 1 {
+            session.closeTab(tabID)
+            syncCoordinatorState(from: session)
+        }
+    }
+
     public func returnToAppTop() {
         withAnimation(.easeInOut(duration: 0.2)) {
-            isShowingAppTop = true
+            if let session = activeSession {
+                session.openNewAppTopTab()
+                syncCoordinatorState(from: session)
+            } else {
+                isShowingAppTop = true
+                AppState.shared.isShowingAppTop = true
+            }
             isShowingSoftwareGridOverlay = false
         }
-        AppState.shared.isShowingAppTop = true
     }
 
     public func openPaidApp(category: V3PaidCategory) {

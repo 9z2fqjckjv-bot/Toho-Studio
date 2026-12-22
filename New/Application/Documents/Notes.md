@@ -1,7 +1,27 @@
-# Toho-Studio v3.0.7 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.0.8 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.0.7` (`Powered By zuyasi & Nanndemoya`)
+- **バージョン**: `v3.0.8` (`Powered By zuyasi & Nanndemoya`)
 - **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + VirtualBuddy 仮想Mac / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.0.7 → v3.0.8）
+
+1. **macOS 画面上部メニューバーの完全統合（二重表示の解消）**:
+   - 従来の `CommandMenu` 二重追加を廃止し、`CommandGroup`（`replacing: .appInfo` / `replacing: .appSettings` / `replacing: .newItem` / `after: .newItem` / `replacing: .undoRedo` / `after: .pasteboard` / `replacing: .toolbar` / `before: .windowList` / `replacing: .help`）で macOS 標準メニューへ統合。
+   - 独自トップレベルメニューは `再生` のみとし、通常表示・フルスクリーン表示ともにトップレベルを **7項目＋Appleメニュー（計8）** に統一。
+   - 非 `DocumentGroup` 環境で `CommandGroup(replacing: .saveItem)` が表示されない事象を `CommandGroup(after: .newItem)` へ修正し、保存・ファイル修復・整合性確認・ファイル情報の全項目を表示。
+   - `再生` メニューの有効／無効をフォーカス中ウィンドウの状態（ムービーメーカー表示中のみ有効）へ連動。
+2. **マルチタブ ＆ 独立ウィンドウ同時表示ワークスペース（`V3WorkspaceSession`）**:
+   - 各ウィンドウが独立した `V3WorkspaceSession` を保持し、1つの内蔵ソフト／ミニソフト＝1タブとして複数ソフトを並列表示・切替可能に実装。
+   - ワークスペースタブバー（左端アプリトップボタン、タブごとのアイコン・タイトル・`↗` 別ウィンドウ切り出しボタン・`×` 閉じるボタン・右クリックメニュー、右端 `+` 追加メニュー）を追加し、`ZStack` マウント保持によりタブ切替時も編集状態・スクロール位置を維持。
+   - `WindowGroup(id: V3WindowID.moduleWorkspace, for: V3WindowLaunchRequest.self)` を追加し、アプリトップアイコンの `⌘` / `⌥` クリック・右クリックメニュー・メニューバー・タブ切り出し（`↗`）から複数ウィンドウ同時表示を実現。
+   - タイトルバーおよびウインドウメニュー一覧へアクティブソフト名（`<ソフト名> — Toho-Studio v3.0.8`）を動的連動。
+3. **複数ウィンドウ時のフォーカス連動・多重発火防止・macOS ネイティブタブ結合**:
+   - `V3WindowKeyObserver` により前面ウィンドウのセッションを自動追跡し、非アクティブウィンドウでのシート重複表示やショートカット多重発火を防止。
+   - `TohoStudioV3AppDelegate` にて `NSWindow.allowsAutomaticWindowTabbing = true` および全メインウィンドウ共通の `tabbingIdentifier = "TohoStudioV3Workspace"` / `tabbingMode = .preferred` を適用し、異なる `WindowGroup` 間のウィンドウでも「ウインドウ > すべてのウインドウを結合」を有効化。
+4. **ユニットテスト ＆ 内蔵セルフテスト拡充**:
+   - `TohoStudioV3Tests.swift` に `testWorkspaceSessionMultiTabAndPopOutWindowFlow()` を追加し、さらに `--test-v3-all` セルフテストへ `V3WorkspaceSession` のタブ追加・別ウィンドウ切り出しアサーションを追加（macOS 実機チェックリスト A/B/C 全項目合格）。
 
 ---
 
