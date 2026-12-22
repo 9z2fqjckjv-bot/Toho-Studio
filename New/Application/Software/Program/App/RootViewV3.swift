@@ -201,6 +201,9 @@ public struct RootViewV3: View {
 
     @ViewBuilder
     private func v3SystemModalSheet(for modal: ActiveModal) -> some View {
+        if modal == .batchVoiceGenerator {
+            BatchVoiceGenerationSheet()
+        } else {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("\(modal.rawValue) — Toho-Studio \(V3StudioCoordinator.displayVersion)").font(.title3.bold())
@@ -334,6 +337,7 @@ public struct RootViewV3: View {
         }
         .padding(20)
         .frame(minWidth: 560, minHeight: 400)
+        }
     }
 
     private func installChordShortcutMonitor() {

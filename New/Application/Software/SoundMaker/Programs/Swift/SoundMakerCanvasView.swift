@@ -489,6 +489,10 @@ public struct SoundMakerView: View {
                         panel.allowsMultipleSelection = false
                         panel.canChooseFiles = true
                         panel.canChooseDirectories = false
+                        let projectDir = TohoStudioV3Paths.shared.slidesScenarioProjectDir
+                        if FileManager.default.fileExists(atPath: projectDir) {
+                            panel.directoryURL = URL(fileURLWithPath: projectDir)
+                        }
                         panel.message = "サウンドメーカーへインポートするスライド＆シナリオファイル (.tsssm / .key) を選択してください"
                         if panel.runModal() == .OK, let url = panel.url {
                             appState.importSlideScenarioFile(from: url, targetModule: .soundMaker) { success, _ in

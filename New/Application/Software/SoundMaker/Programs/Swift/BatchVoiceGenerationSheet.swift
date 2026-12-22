@@ -82,6 +82,7 @@ public struct BatchVoiceGenerationSheet: View {
                 // Left Configuration & Speaker Template Sidebar
                 sidebarConfigView
                     .frame(width: 360)
+                    .clipped()
                     .background(Color(red: 0.16, green: 0.17, blue: 0.19))
 
                 Divider()
@@ -166,14 +167,19 @@ public struct BatchVoiceGenerationSheet: View {
 
                     Picker("", selection: $sourceOption) {
                         Text("現在のスライド (\(appState.slides.count)枚)").tag("current")
-                        Text("外部ファイル (.tspm / .key)").tag("file")
+                        Text("外部ファイル (.tsssm / .tspm / .key)").tag("file")
                     }
                     .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity)
                     .onChange(of: sourceOption) { val in
                         if val == "current" {
                             loadInitialItems()
                         } else {
-                            selectExternalFile()
+                            DispatchQueue.main.async {
+                                selectExternalFile()
+                            }
                         }
                     }
 
@@ -249,6 +255,8 @@ public struct BatchVoiceGenerationSheet: View {
                         }
                     }
                     .pickerStyle(.menu)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
 
                     Text(globalQuality.isEnabled
                          ? "44.1kHzアップサンプリング・高域明瞭化イコライザーにより、こもりのないクリアな音質で生成します。"
@@ -275,6 +283,8 @@ public struct BatchVoiceGenerationSheet: View {
                         }
                     }
                     .pickerStyle(.menu)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
 
                     Text(globalEffect == .echo
                          ? "ディレイ残響を適用し、ゆっくり実況でおなじみの反響エコーサウンドを付加します。"
@@ -297,6 +307,7 @@ public struct BatchVoiceGenerationSheet: View {
                         Text("全スライド一律固定").tag("uniform")
                     }
                     .pickerStyle(.radioGroup)
+                    .labelsHidden()
                     .font(.caption)
 
                     if speedMode == "uniform" {
@@ -331,6 +342,7 @@ public struct BatchVoiceGenerationSheet: View {
                 }
             }
             .padding(14)
+            .frame(width: 360, alignment: .leading)
         }
     }
 
@@ -425,6 +437,7 @@ public struct BatchVoiceGenerationSheet: View {
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
+                .frame(maxWidth: .infinity)
             }
 
             // Current Settings Summary & Customize Toggle
@@ -926,35 +939,49 @@ public struct BatchVoiceGenerationSheet: View {
         panel.allowsMultipleSelection = false
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
-        panel.message = "スライド＆シナリオファイル (.tspm / .key) を選択してください"
+        let projectDir = TohoStudioV3Paths.shared.slidesScenarioProjectDir
+        if FileManager.default.fileExists(atPath: projectDir) {
+            panel.directoryURL = URL(fileURLWithPath: projectDir)
+        }
+        panel.message = "スライド＆シナリオファイル (.tsssm / .tspm / .key) を選択してください"
 
-        if panel.runModal() == .OK, let url = panel.url {
-            loadedFileName = url.lastPathComponent
-            let newCleanBase = SlideRecognitionService.cleanProjectBaseName(from: url.lastPathComponent)
-            let prevCleanBase = SlideRecognitionService.cleanProjectBaseName(from: appState.currentProjectName)
-            DispatchQueue.global(qos: .userInitiated).async {
-                let loadedSlides = SlideRecognitionService.shared.extractSlidesFromPath(filePath: url.path)
-                let items = batchService.extractBatchItems(
-                    from: loadedSlides,
-                    defaultEffect: globalEffect,
-                    defaultQuality: globalQuality
-                )
-                DispatchQueue.main.async {
-                    if !loadedSlides.isEmpty {
-                        if !newCleanBase.isEmpty && newCleanBase != prevCleanBase {
-                            self.appState.soundClips.removeAll()
-                            self.appState.movieScenes.removeAll()
+        let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
+            if response == .OK, let url = panel.url {
+                self.loadedFileName = url.lastPathComponent
+                let newCleanBase = SlideRecognitionService.cleanProjectBaseName(from: url.lastPathComponent)
+                let prevCleanBase = SlideRecognitionService.cleanProjectBaseName(from: self.appState.currentProjectName)
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let loadedSlides = SlideRecognitionService.shared.extractSlidesFromPath(filePath: url.path)
+                    let items = self.batchService.extractBatchItems(
+                        from: loadedSlides,
+                        defaultEffect: self.globalEffect,
+                        defaultQuality: self.globalQuality
+                    )
+                    DispatchQueue.main.async {
+                        if !loadedSlides.isEmpty {
+                            if !newCleanBase.isEmpty && newCleanBase != prevCleanBase {
+                                self.appState.soundClips.removeAll()
+                                self.appState.movieScenes.removeAll()
+                            }
+                            self.appState.slides = loadedSlides
+                            self.appState.currentProjectPath = url.path
+                            if !newCleanBase.isEmpty {
+                                self.appState.currentProjectName = newCleanBase
+                            }
                         }
-                        self.appState.slides = loadedSlides
-                        self.appState.currentProjectPath = url.path
-                        if !newCleanBase.isEmpty {
-                            self.appState.currentProjectName = newCleanBase
-                        }
+                        self.batchItems = items
+                        self.appState.log("外部ファイル \(url.lastPathComponent) から \(items.count) 件のセリフを抽出しました")
                     }
-                    self.batchItems = items
-                    self.appState.log("外部ファイル \(url.lastPathComponent) から \(items.count) 件のセリフを抽出しました")
                 }
+            } else if self.loadedFileName.isEmpty {
+                self.sourceOption = "current"
             }
+        }
+
+        if let hostWindow = NSApp.keyWindow ?? NSApp.mainWindow {
+            panel.beginSheetModal(for: hostWindow, completionHandler: handleResponse)
+        } else {
+            panel.begin(completionHandler: handleResponse)
         }
     }
 

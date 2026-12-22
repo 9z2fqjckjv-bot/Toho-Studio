@@ -7,6 +7,8 @@ import TohoCore
 
 public enum SoundMakerV3Screen: Equatable {
     case home
+    case pickSlideScenario
+    case loadingSlideScenario(String)
     case pickAsset
     case pickProject
     case dialogueSourcePicker
@@ -60,6 +62,7 @@ public struct SoundMakerV3View: View {
     @ObservedObject private var bridge = AquesTalkBridge.shared
 
     @State private var screen: SoundMakerV3Screen = .home
+    @State private var slidePickerReturnScreen: SoundMakerV3Screen = .home
     @State private var isPickingTextForDialogue: Bool = false
     @State private var charEditBackup: (name: String, source: String, kind: String, pitch: Double, speed: Double, volume: Double, hex: String)? = nil
     @State private var activeTemplate: SoundMakerV3Template = .template1TrackHeaders
@@ -121,6 +124,40 @@ public struct SoundMakerV3View: View {
             switch screen {
             case .home:
                 soundHomeScreen
+            case .pickSlideScenario:
+                VStack(spacing: 0) {
+                    if !appState.slides.isEmpty {
+                        HStack(spacing: 12) {
+                            Image(systemName: "doc.richtext.fill")
+                                .foregroundColor(.teal)
+                            Text("現在スライド＆シナリオメーカーで開いているデータ（\(appState.slides.count)枚）をそのまま読み込めます")
+                                .font(.caption.bold())
+                            Spacer()
+                            Button("現在のスライドを読み込む") {
+                                importCurrentSlidesIntoSoundMaker()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Color(NSColor.controlBackgroundColor))
+                        Divider()
+                    }
+                    V3DirectoryFilePickerView(
+                        title: "サウンドメーカー　s&s選択画面",
+                        directoryPath: paths.slidesScenarioProjectDir,
+                        allowedExtensions: ["tsssm", "tspm", "key", "pptx", "json"],
+                        onBackHome: { screen = slidePickerReturnScreen },
+                        onOpenFile: { path in beginLoadSlideScenario(path: path) }
+                    )
+                }
+            case .loadingSlideScenario(let label):
+                V3LoadingWithOptionalAdView(
+                    statusText: "\(label) を読み込み中…",
+                    destination: .soundMaker,
+                    onCancelHome: { screen = slidePickerReturnScreen }
+                )
             case .pickAsset:
                 V3DirectoryFilePickerView(
                     title: isPickingTextForDialogue ? "サウンドメーカー　セリフテキスト選択画面" : "サウンドメーカー　Asset選択画面",
@@ -201,6 +238,10 @@ public struct SoundMakerV3View: View {
 
     private var soundHomeScreen: some View {
         V3SoftwareHomeShell(rightHeaderTitle: "サウンドメーカーホーム画面", adType: .processing) {
+            V3KeynoteButton("スライド＆シナリオメーカーから読み込み", color: V3KeynoteTheme.cyanButton, width: 300, height: 42, font: .subheadline.bold()) {
+                slidePickerReturnScreen = .home
+                screen = .pickSlideScenario
+            }
             V3KeynoteButton("セリフ音声ファイルを生成", color: V3KeynoteTheme.cyanButton, width: 300, height: 42) {
                 screen = .dialogueSourcePicker
             }
@@ -242,8 +283,8 @@ public struct SoundMakerV3View: View {
             Text("サウンドメーカー セリフ参照画面 — セリフの参照元…").font(.title2.bold())
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
                 soundCard("スライド＆シナリオメーカー", "Slides&ScenarioMaker/Project から台本を読み込み", "doc.richtext", .teal) {
-                    screen = .editor
-                    appState.activeModal = .batchVoiceGenerator
+                    slidePickerReturnScreen = .dialogueSourcePicker
+                    screen = .pickSlideScenario
                 }
                 soundCard("サウンドメーカー", "既存プロジェクトからセリフを参照", "waveform", .purple) {
                     screen = .pickProject
@@ -545,6 +586,10 @@ public struct SoundMakerV3View: View {
                         .font(.caption.bold())
                         .foregroundColor(.white.opacity(0.75))
                     allFeaturePaneButton("セリフ音声生成", icon: "waveform.badge.mic") { screen = .dialogueSourcePicker }
+                    allFeaturePaneButton("スライド＆シナリオから読み込み", icon: "doc.richtext") {
+                        slidePickerReturnScreen = .editor
+                        screen = .pickSlideScenario
+                    }
                     allFeaturePaneButton("スライドから一括音声生成", icon: "sparkles.rectangle.stack") { appState.activeModal = .batchVoiceGenerator }
                     allFeaturePaneButton("SE詳細設定 (時間式/単語式)", icon: "slider.horizontal.3") { isShowingSEBasicModal = true }
                     allFeaturePaneButton("肉声・内蔵楽器収録", icon: "pianokeys") { isShowingInstrumentSheet = true }
@@ -887,6 +932,28 @@ public struct SoundMakerV3View: View {
         }
         .padding(24)
         .frame(minWidth: 540)
+    }
+
+    private func beginLoadSlideScenario(path: String) {
+        let fileName = (path as NSString).lastPathComponent
+        screen = .loadingSlideScenario(fileName)
+        appState.importSlideScenarioFile(from: URL(fileURLWithPath: path), targetModule: .soundMaker) { success, count in
+            if success {
+                coordinator.showToast("スライド＆シナリオ「\(fileName)」を読み込みました (\(count)件)")
+                screen = .editor
+                appState.activeModal = .batchVoiceGenerator
+            } else {
+                coordinator.showToast("「\(fileName)」からスライド＆シナリオを読み込めませんでした")
+                screen = .pickSlideScenario
+            }
+        }
+    }
+
+    private func importCurrentSlidesIntoSoundMaker() {
+        appState.importCurrentSlides(to: .soundMaker)
+        coordinator.showToast("現在のスライド (\(appState.slides.count)枚) をサウンドメーカーへ読み込みました")
+        screen = .editor
+        appState.activeModal = .batchVoiceGenerator
     }
 
     private func syncHexFromRGB() {

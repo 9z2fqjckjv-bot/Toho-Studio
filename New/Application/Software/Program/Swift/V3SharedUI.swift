@@ -860,9 +860,15 @@ public struct V3DirectoryFilePickerView: View {
             if rel.hasPrefix(".") || rel.contains("/.") || rel.contains("Old/") { continue }
             let full = (directoryPath as NSString).appendingPathComponent(rel)
             var isDir: ObjCBool = false
-            if fm.fileExists(atPath: full, isDirectory: &isDir), !isDir.boolValue {
+            if fm.fileExists(atPath: full, isDirectory: &isDir) {
                 let ext = (full as NSString).pathExtension.lowercased()
-                if allowedExtensions.isEmpty || allowedExtensions.contains(ext) {
+                if isDir.boolValue {
+                    // macOS Keynote (.key) パッケージディレクトリは1つのファイルとして扱う
+                    if ext == "key" && (allowedExtensions.isEmpty || allowedExtensions.contains(ext)) {
+                        found.append(full)
+                        enumerator.skipDescendants()
+                    }
+                } else if allowedExtensions.isEmpty || allowedExtensions.contains(ext) {
                     found.append(full)
                 }
             }

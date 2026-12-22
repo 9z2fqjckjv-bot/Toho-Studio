@@ -1062,9 +1062,9 @@ public final class SlideRecognitionService: ObservableObject {
         let fileManager = FileManager.default
         let cleanBase = SlideRecognitionService.cleanProjectBaseName(from: filePath)
 
-        // 1. 指定ファイル自体が .tspm または .json の場合は直接読み込み
+        // 1. 指定ファイル自体が .tsssm / .tspm / .json の場合は直接読み込み
         let ext = URL(fileURLWithPath: filePath).pathExtension.lowercased()
-        if ext == "tspm" || ext == "json" {
+        if ext == "tsssm" || ext == "tspm" || ext == "json" {
             if var directSlides = loadSlidesFromTspmOrJson(path: filePath), !directSlides.isEmpty {
                 for i in 0..<directSlides.count {
                     let s = directSlides[i]
