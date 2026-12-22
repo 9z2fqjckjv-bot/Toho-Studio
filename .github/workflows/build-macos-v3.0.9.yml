@@ -1,0 +1,157 @@
+name: Build & Release Toho-Studio v3.0.9 (Universal & Intel x86_64)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v3.0.9'
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-v309:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Swift, Python & Xcode toolchain
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          swift --version
+          python3 --version
+
+      - name: Run v3.0.9 Python & Shell verification suite (no bytecode)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python3 -B New/Application/Software/Program/Tests/test_v3_python_suite.py
+
+      - name: Run Swift static source checks (no Bundle.module / Python -B)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          chmod +x scripts/verify_app_bundle.py scripts/verify_app_bundle.sh
+          ./scripts/verify_app_bundle.sh --source-root New/Application/Software
+
+      - name: Run SwiftPM unit tests (TohoStudioTests)
+        working-directory: New/Application/Software
+        run: |
+          swift test --parallel
+
+      - name: Build, strictly sign, verify & package Universal (x86_64 + arm64) and Intel (x86_64) v3.0.9
+        run: |
+          chmod +x scripts/build_and_install_v3.0.9.sh install_v3.0.9.command
+          ./scripts/build_and_install_v3.0.9.sh \
+            --arch universal \
+            --build-intel-app \
+            --skip-install \
+            --no-prompt
+
+      - name: Run built binary self-tests (--test-v3-all) & re-verify signature after runtime
+        run: |
+          New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio --test-v3-all
+          # Confirm runtime execution did not write __pycache__ or break bundle signature
+          ./scripts/verify_app_bundle.sh --arch universal New/Application/Toho-Studio.app
+
+      - name: Run macOS verification gate on bundles and ZIP archives
+        run: |
+          echo "=== Universal Toho-Studio.app & v3.0.9.zip ==="
+          file New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio
+          lipo -info New/Application/Toho-Studio.app/Contents/MacOS/TohoStudio
+          ./scripts/verify_app_bundle.sh --arch universal New/Application/Toho-Studio.app --zip "DMG&ZIP/v3.0.9.zip"
+
+          echo "=== Intel Toho-Studio-Intel.app & v3.0.9-intel.zip ==="
+          file New/Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio
+          lipo -info New/Application/Toho-Studio-Intel.app/Contents/MacOS/TohoStudio
+          ./scripts/verify_app_bundle.sh --arch x86_64 New/Application/Toho-Studio-Intel.app --zip "DMG&ZIP/v3.0.9-intel.zip"
+
+          ls -lh \
+            DMG\&ZIP/v3.0.9.zip \
+            DMG\&ZIP/v3.0.9.dmg \
+            DMG\&ZIP/v3.0.9-intel.zip \
+            DMG\&ZIP/v3.0.9-intel.dmg
+
+      - name: Stage macOS v3.0.9 build outputs
+        run: |
+          mkdir -p build_outputs_v309
+          ditto -c -k --sequesterRsrc --keepParent New/Application/Toho-Studio.app build_outputs_v309/Toho-Studio-v3.0.9-universal-app.zip
+          ditto -c -k --sequesterRsrc --keepParent New/Application/Toho-Studio-Intel.app build_outputs_v309/Toho-Studio-v3.0.9-intel-app.zip
+          cp -f DMG\&ZIP/v3.0.9.zip build_outputs_v309/
+          cp -f DMG\&ZIP/v3.0.9.dmg build_outputs_v309/
+          cp -f DMG\&ZIP/v3.0.9-intel.zip build_outputs_v309/
+          cp -f DMG\&ZIP/v3.0.9-intel.dmg build_outputs_v309/
+          ls -lh build_outputs_v309/
+
+      - name: Upload macOS v3.0.9 build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tohostudio-v3.0.9-macos-builds
+          path: build_outputs_v309/
+          retention-days: 14
+
+  verify-linux-v309:
+    needs: build-macos-v309
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download macOS build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: tohostudio-v3.0.9-macos-builds
+          path: build_outputs_v309
+
+      - name: Run Linux cross-platform verification gate (stdlib Python 3 only)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          chmod +x scripts/verify_app_bundle.py scripts/verify_app_bundle.sh
+          ./scripts/verify_app_bundle.sh --arch universal --zip build_outputs_v309/v3.0.9.zip --source-root New/Application/Software
+          ./scripts/verify_app_bundle.sh --arch x86_64 --zip build_outputs_v309/v3.0.9-intel.zip
+
+  publish-release-v309:
+    needs: [build-macos-v309, verify-linux-v309]
+    if: startsWith(github.ref, 'refs/tags/v3.0.9') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download macOS build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: tohostudio-v3.0.9-macos-builds
+          path: build_outputs_v309
+
+      - name: Publish GitHub Release v3.0.9 with verified packages & resource page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v3.0.9"
+          TITLE="Toho-Studio v3.0.9 — 素材スタジオ実ファイル同期・キャラメーカーAsset選択＆キャンバス読み込み・全5メーカー共通パネル化"
+          if ! gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" \
+              --title "${TITLE}" \
+              --notes-file New/Application/Documents/Notes.md
+          else
+            gh release edit "${TAG}" \
+              --title "${TITLE}" \
+              --notes-file New/Application/Documents/Notes.md
+          fi
+          gh release upload "${TAG}" \
+            "build_outputs_v309/v3.0.9.dmg#Toho-Studio v3.0.9 Universal Installer (.dmg)" \
+            "build_outputs_v309/v3.0.9.zip#Toho-Studio v3.0.9 Universal App Archive (.zip)" \
+            "build_outputs_v309/v3.0.9-intel.dmg#Toho-Studio v3.0.9 Intel Mac Installer (.dmg)" \
+            "build_outputs_v309/v3.0.9-intel.zip#Toho-Studio v3.0.9 Intel Mac App Archive (.zip)" \
+            "install_v3.0.9.command#macOS Unified Installer Launcher (install_v3.0.9.command)" \
+            "Documents/v3.0.9_resource_page.html#Toho-Studio v3.0.9 Resource Page HTML" \
+            --clobber
+          gh release view "${TAG}" --json tagName,url,assets

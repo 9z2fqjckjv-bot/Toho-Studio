@@ -444,16 +444,14 @@ public struct GameMakerV3View: View {
                         generatedCodeView(lang: "Swift / Python (高度コードモード)", code: generatedSwiftPythonCode)
                     }
                 case .assetStudio:
-                    List(appState.materials) { m in
-                        HStack {
-                            Text(m.title).font(.caption)
-                            Spacer()
-                            Button("シーンへ配置") {
-                                objects.append(GameSceneObject(name: m.title, kind: m.category))
-                                coordinator.showToast("\(m.title) をシーンへ配置しました")
-                            }.buttonStyle(.bordered).controlSize(.mini)
+                    V3EmbeddedAssetStudioPanel(
+                        title: "素材スタジオ (AssetStudio/Asset)",
+                        actionLabel: "シーンへ配置",
+                        onSelect: { m in
+                            objects.append(GameSceneObject(name: m.title, kind: m.category))
+                            coordinator.showToast("\(m.title) をシーンへ配置しました")
                         }
-                    }
+                    )
                 case .optionalAd:
                     V3OptionalAdSlotView(destination: .gameMaker, title: "任意広告").padding(10)
                 case .manual:

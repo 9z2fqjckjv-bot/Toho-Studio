@@ -1,7 +1,26 @@
-# Toho-Studio v3.0.8 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.0.9 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.0.8` (`Powered By zuyasi & Nanndemoya`)
+- **バージョン**: `v3.0.9` (`Powered By zuyasi & Nanndemoya`)
 - **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + VirtualBuddy 仮想Mac / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.0.8 → v3.0.9）
+
+1. **キャラクターメーカー Asset 選択の拡張子ルール整合性修正 (`PaidEntitlementEngine.swift`)**:
+   - `characterExtensions` 全プランに `.jpeg` を追加。
+   - 基本的な立ち絵制作（透過 PNG・PSDTool 連携 PSD）を無料版でも成立させる読み込み用許可リスト `characterImportExtensions`（無料版でも `.png` / `.psd` / `.jpg` / `.jpeg` / `.gdraw` 許可）を新設し、キャラメーカー Asset 選択画面へ適用。
+2. **`V3DirectoryFilePickerView` の非同期スキャン・フォルダ絞り込み・ページング・拡張子ガイド対応 (`V3SharedUI.swift`)**:
+   - 大量素材（15,000件以上）でも UI フリーズしないバックグラウンド非同期スキャン（`scanDirectorySync`）と読み込み中インジケーターを実装し、`Thumbs.db` / `__MACOSX` / `__pycache__` 等を自動除外。
+   - トップレベルフォルダ絞り込みチップ、相対パス検索、200件単位のページング表示、および拡張子フィルタで除外された件数・内訳と PaidApp 解放導線の明示表示を追加。
+3. **素材スタジオ実ファイル同期 ＆ ハードコードダミー素材の廃止 (`AppState.swift` / `AssetStudioV3View.swift`)**:
+   - 起動時に固定表示されていたダミー素材4件（`博麗霊夢_立ち絵通常` 等）を廃止し、`AssetStudio/Asset` および `AssetStudio/AppsExport` の実ファイルを非同期同期する `scanMaterialsFromDirectories` / `syncMaterialsFromAssetStudio` を実装。
+   - `AssetStudioV3View.rescanAll()` 実行時に `appState.syncMaterialsFromAssetStudio()` を呼び出し、インポート・削除結果を他メーカータブへリアルタイム同期。
+4. **全5メーカー共通の組み込み素材スタジオパネル (`V3EmbeddedAssetStudioPanel`) ＆ キャラメーカーキャンバス接続**:
+   - 検索欄・フォルダ絞り込みチップ・更新ボタン・200件ページング・選択コールバックを備えた `V3EmbeddedAssetStudioPanel` を新設し、キャラクターメーカー・ムービーメーカー・サウンドメーカー・スライド＆シナリオメーカー・ゲームメーカーの全5メーカーへ統一展開。
+   - `CharacterMakerV3View` に `loadAssetIntoCanvas(path:)` を実装し、Asset 選択画面およびテンプレート1右上パネルから `.png` 等をキャンバスパーツへ追加、`.psd` を `PSDToolService` へ読み込みできるよう接続。
+5. **ユニットテスト拡充 (`TohoStudioV3Tests.swift`)**:
+   - `testCharacterImportExtensionsAndDirectoryPickerScan` および `testAppStateScanMaterialsFromActualDirectories` を追加（計14テスト構成）。
 
 ---
 

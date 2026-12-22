@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toho-Studio v3.0.9 公式リソースページ</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --surface: #171d27;
+      --surface-alt: #1f2735;
+      --border: #2b3648;
+      --text: #eef2f7;
+      --muted: #9aa7bd;
+      --accent: #f59e0b;
+      --accent-2: #3b82f6;
+      --ok: #22c55e;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at top right, #1b2436 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+    header {
+      background: linear-gradient(135deg, #1d283a 0%, #151b26 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.35);
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .badge.version { background: rgba(34,197,94,0.18); color: #86efac; }
+    .badge.arch { background: rgba(59,130,246,0.18); color: #93c5fd; }
+    .badge.path { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .badge.modular { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+    .badge.ai { background: rgba(6,182,212,0.18); color: #67e8f9; }
+    h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: 0.02em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 15px; }
+    h2 {
+      font-size: 20px;
+      margin: 30px 0 14px;
+      padding-left: 12px;
+      border-left: 4px solid var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: #fff;
+    }
+    .card p, .card li {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 6px 0;
+    }
+    .card ul { padding-left: 18px; margin: 8px 0 0; }
+    .notice {
+      background: rgba(245, 158, 11, 0.10);
+      border: 1px solid rgba(245, 158, 11, 0.40);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 18px 0;
+      font-size: 14px;
+      color: #fde68a;
+    }
+    .dl-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .dl-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .dl-item .title { font-weight: 700; font-size: 15px; }
+    .dl-item .desc { font-size: 13px; color: var(--muted); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--accent-2);
+    }
+    .btn.secondary { background: #334155; }
+    .btn.orange { background: #d97706; }
+    .btn.green { background: #16a34a; }
+    pre {
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      color: #dbeafe;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(255,255,255,0.07);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+    pre code { background: none; padding: 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { background: var(--surface-alt); color: #fff; }
+    td { color: var(--muted); }
+    footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge version">Version v3.0.9（素材スタジオ実ファイル同期・キャラメーカーAsset連携・全5メーカー共通パネル・2026-12-22）</span>
+        <span class="badge arch">Universal Binary (Apple Silicon arm64 + Intel x86_64)</span>
+        <span class="badge modular">ユニットテスト 14件構成 ＆ 厳格署名・自動検証ゲート対応</span>
+        <span class="badge ai">非同期スキャン ＆ フォルダ絞り込み ＆ キャンバス/PSDTool直接読込</span>
+        <span class="badge path">統一配置先: /Volumes/Data/TohoStudio</span>
+      </div>
+      <h1>Toho-Studio v3.0.9 公式リソースページ</h1>
+      <p class="subtitle">東方Project二次創作 統合クリエイティブスイート（macOS 13+）v3.0.9 — 素材スタジオ実ファイル自動同期・キャラクターメーカー Asset 選択＆キャンバス読み込み接続・全5メーカー共通 <code>V3EmbeddedAssetStudioPanel</code> 導入版</p>
+    </header>
+
+    <h2>v3.0.9 の主な修正・改善ポイント（v3.0.8 → v3.0.9）</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. キャラメーカー Asset 選択の拡張子ルール整合性修正</h3>
+        <ul>
+          <li><code>PaidEntitlementEngine.characterExtensions</code> に <code>.jpeg</code> を追加し、さらに読み込み専用 <code>characterImportExtensions</code> を新設。</li>
+          <li>無料版でも透過立ち絵（<code>.png</code>）・PSDTool 連携（<code>.psd</code>）・<code>.jpg</code> / <code>.jpeg</code> / <code>.gdraw</code> を読み込めるようになり、「ファイルが見つかりませんでした」誤表示を解消。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>2. <code>V3DirectoryFilePickerView</code> 非同期スキャン ＆ フォルダ絞り込み</h3>
+        <ul>
+          <li>15,000件以上の素材ディレクトリでも UI フリーズしないバックグラウンド非同期スキャン・200件ページング・<code>Thumbs.db</code> 除外を実装。</li>
+          <li>トップレベルフォルダ絞り込みチップ・相対パス検索、および拡張子除外件数＆ PaidApp 解放導線の案内表示を追加。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>3. 素材スタジオ実ファイル同期 ＆ ダミーデータ廃止</h3>
+        <ul>
+          <li><code>AppState.swift</code> のハードコードされたダミー素材4件を廃止し、<code>AssetStudio/Asset</code>・<code>AppsExport</code> を非同期スキャンする <code>syncMaterialsFromAssetStudio()</code> を実装。</li>
+          <li><code>AssetStudioV3View.rescanAll()</code> 実行時に他タブへ自動同期し、インポート・削除をリアルタイム反映。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>4. 全5メーカー共通パネル ＆ キャンバス／PSDTool 読み込み接続</h3>
+        <ul>
+          <li>検索・フォルダ絞り込み・更新・ページングを備えた <code>V3EmbeddedAssetStudioPanel</code> を新設し、キャラ・ムービー・サウンド・スライド＆シナリオ・ゲームの全5メーカーへ統一展開。</li>
+          <li><code>CharacterMakerV3View.loadAssetIntoCanvas(path:)</code> により、選択した <code>.png</code> をキャンバスパーツへ追加、<code>.psd</code> を PSDTool へ読み込み可能に。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="notice">
+      <strong>FAT32 / ExFAT 共有ドライブ運用ルール（重要）:</strong>
+      解凍済みの <code>Toho-Studio.app</code> フォルダを直接 <code>/Volumes/ZSSD_SHERE</code> 等の FAT32 / ExFAT ドライブへコピーしないでください（実行権限消失・AppleDouble <code>._*</code> 混入でコード署名が破損します）。保管・移行には必ず下記の読み取り専用 <code>.dmg</code> または UNIX 権限保持 <code>.zip</code> を使用し、Mac ローカルの APFS（<code>/Applications</code> 等）へ展開してから起動してください。
+    </div>
+
+    <h2>配布パッケージ・ダウンロード（GitHub Release v3.0.9）</h2>
+    <div class="dl-list">
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.0.9（Universal Binary）</div>
+          <div class="desc">Apple Silicon (M1/M2/M3/M4) および Intel Mac 両対応の標準版（macOS 13+・厳格署名＆検証ゲート通過済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.9/v3.0.9.dmg">v3.0.9.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.9/v3.0.9.zip">v3.0.9.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.0.9（Intel Mac 専用 x86_64）</div>
+          <div class="desc">Intel Mac（x86_64）向け軽量スタンドアロン版（厳格署名＆検証ゲート通過済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn orange" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.9/v3.0.9-intel.dmg">v3.0.9-intel.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.9/v3.0.9-intel.zip">v3.0.9-intel.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">最新ソースコード ＆ リソース一式（GitHub）</div>
+          <div class="desc">21 モジュール SwiftPM ソース、Python/Shell ツールチェーン、検証ゲート、統一インストーラー一式</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn green" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.0.9">GitHub Release v3.0.9</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio">リポジトリを見る</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>macOS かんたん導入 ＆ 自動検証コマンド（macOS / Linux 両対応）</h2>
+    <p style="color: var(--muted); font-size: 14px;">以下のコマンドを macOS のターミナルで実行すると、最新の v3.0.9 ソースを取得・ビルド・厳格署名・自動検証後、既存のユーザーデータを保護したまま <code>/Volumes/Data/TohoStudio</code> へ配置します。</p>
+    <pre><code>rm -rf ~/Toho-Studio-v3.0.9 \
+  &amp;&amp; git clone --depth 1 -b main https://github.com/9z2fqjckjv-bot/Toho-Studio.git ~/Toho-Studio-v3.0.9 \
+  &amp;&amp; cd ~/Toho-Studio-v3.0.9 \
+  &amp;&amp; ./scripts/build_and_install_v3.0.9.sh --skip-packages</code></pre>
+
+    <p style="color: var(--muted); font-size: 14px;">macOS / Linux のどちらでも、以下のコマンドで配布 <code>.zip</code> または <code>.app</code> のコード署名・<code>Info.plist</code> バインド・<code>CodeResources</code> ハッシュ・権限を自動検証できます。</p>
+    <pre><code># macOS / Linux 共通（Python 3 標準ライブラリのみ）
+python3 -B scripts/verify_app_bundle.py --arch universal --zip "DMG&amp;ZIP/v3.0.9.zip"
+./scripts/verify_app_bundle.sh --arch universal New/Application/Toho-Studio.app --source-root New/Application/Software</code></pre>
+
+    <h2>v3.0.9 統一ディレクトリ構成（標準: /Volumes/Data/TohoStudio）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>パス</th>
+          <th>格納内容</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>New/Application/Toho-Studio.app</code></td><td>v3.0.9 macOS ネイティブアプリ本体（Universal Binary: arm64 + x86_64）</td></tr>
+        <tr><td><code>New/Application/Toho-Studio-Intel.app</code></td><td>v3.0.9 Intel Mac 専用アプリ本体（x86_64）</td></tr>
+        <tr><td><code>New/Application/Software/</code></td><td>v3.0.9 モジュラー SwiftPM パッケージ（素材スタジオ実ファイル同期・全5メーカー共通パネル対応済み）</td></tr>
+        <tr><td><code>New/Application/Documents/</code></td><td>v3.0.9 取扱説明書・ヘルプ・Q&amp;A・MaikingBook・リリースノート（<code>Notes.md</code>）</td></tr>
+        <tr><td><code>DMG&amp;ZIP/</code></td><td>配布パッケージ（<code>v3.0.9.dmg</code> / <code>.zip</code> / <code>-intel.dmg</code> / <code>-intel.zip</code>）</td></tr>
+        <tr><td><code>Documents/v3.0.9_resource_page.html</code></td><td>Toho-Studio v3.0.9 公式リソースページ</td></tr>
+        <tr><td><code>scripts/build_and_install_v3.0.9.sh</code> / <code>install_v3.0.9.command</code></td><td>v3.0.9 厳格署名ビルド・パッケージング・統一インストーラー</td></tr>
+        <tr><td><code>scripts/verify_app_bundle.py</code> / <code>scripts/verify_app_bundle.sh</code></td><td>macOS / Linux 両対応 自動検証ゲート</td></tr>
+      </tbody>
+    </table>
+
+    <footer>
+      Toho-Studio v3.0.9 — Powered By zuyasi &amp; Nanndemoya ｜ 東方Project 二次創作ガイドライン準拠
+    </footer>
+  </div>
+</body>
+</html>

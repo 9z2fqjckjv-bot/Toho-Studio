@@ -2179,16 +2179,107 @@ public final class AppState: ObservableObject {
             GameCommand(sceneIndex: 2, commandType: "フラグ判定", promptText: "フラグ[魔理沙同行]がONの場合、戦闘イベント発生", targetScene: 3)
         ]
 
-        // Initialize Sample Materials
-        materials = [
-            MaterialItem(title: "博麗霊夢_立ち絵通常", type: "画像", category: "キャラクター", filePath: "/動画用/キャラクター/博麗霊夢.png", fileSize: 1048576, createdAt: Date()),
-            MaterialItem(title: "霧雨魔理沙_立ち絵通常", type: "画像", category: "キャラクター", filePath: "/動画用/キャラクター/霧雨魔理沙.png", fileSize: 1024000, createdAt: Date()),
-            MaterialItem(title: "博麗神社_夕景背景", type: "画像", category: "背景", filePath: "/動画用/背景/神社境内_夕景.png", fileSize: 2097152, createdAt: Date()),
-            MaterialItem(title: "東方惑情録_BGMパック", type: "音声", category: "BGM", filePath: "/動画用/音楽/bgm_pack.mp3", fileSize: 8388608, createdAt: Date())
-        ]
+        // Initialize Materials from actual AssetStudio directories (no hardcoded dummy items)
+        materials = []
+        syncMaterialsFromAssetStudio()
 
         // Initialize Character Maker preset
         currentCharacter = CharacterImageService.shared.createPresetCharacter(name: "博麗霊夢")
+    }
+
+    // MARK: - AssetStudio Real Directory Material Sync
+
+    public static func classifyMaterialType(forExtension ext: String) -> String {
+        switch ext.lowercased() {
+        case "png", "jpg", "jpeg", "gif", "webp", "bmp", "tiff", "tif", "svg", "psd", "pxd", "gdraw", "heic":
+            return "画像"
+        case "mp3", "wav", "m4a", "aac", "aif", "aiff", "ogg", "flac", "logicx", "sesx":
+            return "音声"
+        case "mp4", "mov", "m4v", "webm", "avi", "mkv", "ymmp", "gvid", "fcpbundle", "prproj":
+            return "動画"
+        case "key", "pptx", "gslides", "tsssm", "tspm":
+            return "スライド"
+        case "txt", "md", "csv", "json", "rtf":
+            return "テキスト"
+        default:
+            return "その他"
+        }
+    }
+
+    public static func scanMaterialsFromDirectories(_ directories: [String]) -> [MaterialItem] {
+        let fm = FileManager.default
+        var results: [MaterialItem] = []
+        var seenPaths = Set<String>()
+
+        for dir in directories {
+            guard fm.fileExists(atPath: dir),
+                  let enumerator = fm.enumerator(atPath: dir) else { continue }
+            for case let rel as String in enumerator {
+                let lowerRel = rel.lowercased()
+                let fileName = (rel as NSString).lastPathComponent
+                let lowerName = fileName.lowercased()
+                if fileName.hasPrefix(".") ||
+                   rel.hasPrefix(".") ||
+                   rel.contains("/.") ||
+                   lowerRel.contains("__macosx") ||
+                   lowerRel.contains("__pycache__") ||
+                   lowerName == "thumbs.db" ||
+                   lowerName == "desktop.ini" {
+                    continue
+                }
+
+                let fullPath = (dir as NSString).appendingPathComponent(rel)
+                guard !seenPaths.contains(fullPath) else { continue }
+
+                var isDir: ObjCBool = false
+                guard fm.fileExists(atPath: fullPath, isDirectory: &isDir) else { continue }
+                let ext = (fileName as NSString).pathExtension.lowercased()
+
+                if isDir.boolValue {
+                    if ext == "key" {
+                        enumerator.skipDescendants()
+                    } else {
+                        continue
+                    }
+                }
+
+                seenPaths.insert(fullPath)
+                let attrs = try? fm.attributesOfItem(atPath: fullPath)
+                let fileSize = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
+                let modDate = (attrs?[.modificationDate] as? Date) ?? Date()
+
+                let topFolder: String
+                if let slashIdx = rel.firstIndex(of: "/") {
+                    topFolder = String(rel[..<slashIdx])
+                } else {
+                    topFolder = (dir as NSString).lastPathComponent == "AppsExport" ? "書き出し作品" : "ルート"
+                }
+
+                let materialType = classifyMaterialType(forExtension: ext)
+                results.append(MaterialItem(
+                    title: fileName,
+                    type: materialType,
+                    category: topFolder,
+                    filePath: fullPath,
+                    fileSize: fileSize,
+                    createdAt: modDate
+                ))
+            }
+        }
+
+        return results.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    public func syncMaterialsFromAssetStudio(completion: (() -> Void)? = nil) {
+        let paths = TohoStudioV3Paths.shared
+        let directories = [paths.assetStudioAssetDir, paths.assetStudioAppsExportDir]
+        DispatchQueue.global(qos: .userInitiated).async {
+            let scanned = AppState.scanMaterialsFromDirectories(directories)
+            DispatchQueue.main.async {
+                self.materials = scanned
+                completion?()
+            }
+        }
     }
 
     private func initializeAchievements() {

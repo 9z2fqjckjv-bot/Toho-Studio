@@ -327,31 +327,10 @@ public struct MovieMakerV3View: View {
     }
 
     private var movieAssetStudioPanel: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("素材スタジオ (AssetStudio/Asset)").font(.headline)
-                Spacer()
-                Button("開く") { coordinator.open(.assetStudio) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
-            }
-            List(appState.materials) { mat in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(mat.title).font(.caption.bold())
-                    Text("\(mat.type) / \(mat.category) — \(mat.filePath)")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                }
-                .padding(.vertical, 2)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    selectedMaterialId = mat.id
-                }
-                .listRowBackground(selectedMaterialId == mat.id ? Color.accentColor.opacity(0.18) : Color.clear)
-            }
-        }
-        .padding(10)
+        V3EmbeddedAssetStudioPanel(
+            title: "素材スタジオ (AssetStudio/Asset)",
+            selectedMaterialId: $selectedMaterialId
+        )
     }
 
     private var movieSelectedAssetInfoPanel: some View {

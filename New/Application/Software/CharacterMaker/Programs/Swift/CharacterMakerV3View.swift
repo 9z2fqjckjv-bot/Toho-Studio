@@ -47,14 +47,10 @@ public struct CharacterMakerV3View: View {
                 V3DirectoryFilePickerView(
                     title: "キャラメーカー　Asset選択画面",
                     directoryPath: paths.assetStudioAssetDir,
-                    allowedExtensions: entitlements.activeExtensionTier.characterExtensions,
+                    allowedExtensions: entitlements.activeExtensionTier.characterImportExtensions,
                     onBackHome: { screen = .home },
                     onOpenFile: { path in
-                        let name = (path as NSString).lastPathComponent
-                        let fileSize = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int64) ?? 0
-                        appState.currentProjectName = name
-                        appState.materials.append(MaterialItem(title: name, type: "画像", category: "キャラクター", filePath: path, fileSize: fileSize))
-                        coordinator.showToast("画像素材「\(name)」をキャンバスへ読み込みました")
+                        loadAssetIntoCanvas(path: path)
                         screen = .editor
                     }
                 )
@@ -177,23 +173,38 @@ public struct CharacterMakerV3View: View {
         }
     }
 
+    private func loadAssetIntoCanvas(path: String) {
+        let url = URL(fileURLWithPath: path)
+        let name = url.deletingPathExtension().lastPathComponent
+        let ext = url.pathExtension.lowercased()
+
+        appState.currentProjectName = url.lastPathComponent
+        if ext == "psd" {
+            PSDToolService.shared.loadPSD(filePath: path)
+            coordinator.showToast("PSDファイル「\(url.lastPathComponent)」をPSDToolへ読み込みました")
+        } else {
+            let part = CharacterPart(name: name, assetPath: path, scale: 1.0)
+            appState.currentCharacter.parts.append(part)
+            if appState.currentCharacter.baseImagePath.isEmpty {
+                appState.currentCharacter.baseImagePath = path
+            }
+            coordinator.showToast("画像素材「\(url.lastPathComponent)」をキャンバスへ読み込みました")
+        }
+        appState.saveUndoSnapshot()
+    }
+
     private var characterLeftTemplatePanel: AnyView? {
         switch activeTemplate {
         case .template1AssetsDetail:
             return AnyView(
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("素材スタジオ (AssetStudio/Asset)").font(.headline)
-                        Spacer()
-                        Button("開く") { coordinator.open(.assetStudio) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
+                V3EmbeddedAssetStudioPanel(
+                    title: "素材スタジオ (AssetStudio/Asset)",
+                    allowedTypes: ["画像"],
+                    actionLabel: "追加",
+                    onSelect: { item in
+                        loadAssetIntoCanvas(path: item.filePath)
                     }
-                    List(appState.materials.filter { $0.type == "画像" || $0.category.contains("キャラ") || $0.category.contains("背景") }) { m in
-                        Text(m.title).font(.caption)
-                    }
-                }
-                .padding(10)
+                )
             )
 
         case .template2Browser:

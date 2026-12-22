@@ -717,6 +717,26 @@ public struct V3QuickToolbarBar: View {
     }
 }
 
+/// Directory scan result used by `V3DirectoryFilePickerView` (and unit tests)
+public struct V3DirectoryScanResult: Equatable, Sendable {
+    public let files: [String]
+    public let excludedByExtensionCount: Int
+    public let excludedExtensionCounts: [String: Int]
+    public let topLevelFolders: [String]
+
+    public init(
+        files: [String],
+        excludedByExtensionCount: Int,
+        excludedExtensionCounts: [String: Int],
+        topLevelFolders: [String]
+    ) {
+        self.files = files
+        self.excludedByExtensionCount = excludedByExtensionCount
+        self.excludedExtensionCounts = excludedExtensionCounts
+        self.topLevelFolders = topLevelFolders
+    }
+}
+
 /// Reusable File Picker Screen matching Keynote `s&s選択画面` / `Asset選択画面` / `Project選択画面` (3-column layout)
 public struct V3DirectoryFilePickerView: View {
     public let title: String
@@ -727,6 +747,12 @@ public struct V3DirectoryFilePickerView: View {
 
     @State private var searchQuery: String = ""
     @State private var discoveredFiles: [String] = []
+    @State private var topLevelFolders: [String] = []
+    @State private var selectedFolder: String = "すべて"
+    @State private var excludedByExtensionCount: Int = 0
+    @State private var excludedExtensionCounts: [String: Int] = [:]
+    @State private var isScanning: Bool = false
+    @State private var displayLimit: Int = 200
     @State private var selectedFile: String? = nil
 
     public init(
@@ -743,17 +769,105 @@ public struct V3DirectoryFilePickerView: View {
         self.onOpenFile = onOpenFile
     }
 
-    private var filteredFiles: [String] {
-        discoveredFiles.filter { path in
-            searchQuery.isEmpty || (path as NSString).lastPathComponent.localizedCaseInsensitiveContains(searchQuery)
+    public static func scanDirectorySync(
+        at directoryPath: String,
+        allowedExtensions: [String]
+    ) -> V3DirectoryScanResult {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: directoryPath),
+              let enumerator = fm.enumerator(atPath: directoryPath) else {
+            return V3DirectoryScanResult(files: [], excludedByExtensionCount: 0, excludedExtensionCounts: [:], topLevelFolders: [])
         }
+        let normalizedAllowed = Set(allowedExtensions.map { $0.lowercased() })
+        var found: [String] = []
+        var excludedCount = 0
+        var excludedExts: [String: Int] = [:]
+
+        for case let rel as String in enumerator {
+            let fileName = (rel as NSString).lastPathComponent
+            let lowerName = fileName.lowercased()
+            let lowerRel = rel.lowercased()
+            if fileName.hasPrefix(".") ||
+               rel.hasPrefix(".") ||
+               rel.contains("/.") ||
+               rel.contains("Old/") ||
+               lowerRel.contains("__macosx") ||
+               lowerRel.contains("__pycache__") ||
+               lowerName == "thumbs.db" ||
+               lowerName == "desktop.ini" {
+                continue
+            }
+            let full = (directoryPath as NSString).appendingPathComponent(rel)
+            var isDir: ObjCBool = false
+            if fm.fileExists(atPath: full, isDirectory: &isDir) {
+                let ext = (full as NSString).pathExtension.lowercased()
+                if isDir.boolValue {
+                    // macOS Keynote (.key) パッケージディレクトリは1つのファイルとして扱う
+                    if ext == "key" {
+                        enumerator.skipDescendants()
+                        if normalizedAllowed.isEmpty || normalizedAllowed.contains(ext) {
+                            found.append(full)
+                        } else {
+                            excludedCount += 1
+                            excludedExts[ext, default: 0] += 1
+                        }
+                    }
+                } else {
+                    if normalizedAllowed.isEmpty || normalizedAllowed.contains(ext) {
+                        found.append(full)
+                    } else {
+                        excludedCount += 1
+                        let key = ext.isEmpty ? "(拡張子なし)" : ext
+                        excludedExts[key, default: 0] += 1
+                    }
+                }
+            }
+        }
+        let folders = AssetStudioFolderImportService.listTopLevelFolders(in: directoryPath)
+        return V3DirectoryScanResult(
+            files: found.sorted(),
+            excludedByExtensionCount: excludedCount,
+            excludedExtensionCounts: excludedExts,
+            topLevelFolders: folders
+        )
+    }
+
+    private func relativePath(for fullPath: String) -> String {
+        let base = directoryPath.hasSuffix("/") ? directoryPath : directoryPath + "/"
+        if fullPath.hasPrefix(base) {
+            return String(fullPath.dropFirst(base.count))
+        }
+        return (fullPath as NSString).lastPathComponent
+    }
+
+    private var filteredFiles: [String] {
+        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        return discoveredFiles.filter { path in
+            let rel = relativePath(for: path)
+            if selectedFolder != "すべて" {
+                if !rel.hasPrefix(selectedFolder + "/") {
+                    return false
+                }
+            }
+            if query.isEmpty { return true }
+            return rel.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    private var excludedSummaryText: String {
+        let top = excludedExtensionCounts
+            .sorted { $0.value > $1.value }
+            .prefix(4)
+            .map { ".\($0.key): \($0.value)件" }
+            .joined(separator: ", ")
+        return top
     }
 
     public var body: some View {
         HStack(spacing: 0) {
             V3KeynoteAdSideColumn(headerText: "TohoStudio \(V3StudioCoordinator.displayVersion)", adType: .processing)
 
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 Text("開くファイルを選択…")
                     .font(.system(size: 24, weight: .medium))
                     .foregroundColor(.white)
@@ -763,10 +877,13 @@ public struct V3DirectoryFilePickerView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
                         .foregroundColor(Color(white: 0.35))
-                    TextField("", text: $searchQuery, prompt: Text("ファイルを検索").foregroundColor(Color(white: 0.4)))
+                    TextField("", text: $searchQuery, prompt: Text("ファイル名・フォルダ名で検索").foregroundColor(Color(white: 0.4)))
                         .textFieldStyle(.plain)
                         .foregroundColor(.black)
                     Spacer()
+                    Button("更新") { scanDirectory() }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     Button("Finderから選択…") {
                         let panel = NSOpenPanel()
                         panel.canChooseFiles = true
@@ -785,42 +902,127 @@ public struct V3DirectoryFilePickerView: View {
                 .cornerRadius(14)
                 .colorScheme(.light)
 
+                // Top-level folder filter chips
+                if !topLevelFolders.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            Button("すべて (\(discoveredFiles.count))") {
+                                selectedFolder = "すべて"
+                                displayLimit = 200
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(selectedFolder == "すべて" ? V3KeynoteTheme.cyanButton : .gray)
+                            .controlSize(.small)
+
+                            ForEach(topLevelFolders, id: \.self) { folder in
+                                Button("📁 \(folder)") {
+                                    selectedFolder = folder
+                                    displayLimit = 200
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(selectedFolder == folder ? V3KeynoteTheme.cyanButton : .gray)
+                                .controlSize(.small)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+
                 // File list panel
                 Group {
-                    if filteredFiles.isEmpty {
-                        VStack(spacing: 10) {
-                            Image(systemName: "folder.badge.questionmark")
-                                .font(.system(size: 36))
-                                .foregroundColor(.white.opacity(0.75))
-                            Text("開くファイルが見つかりませんでした")
+                    if isScanning {
+                        VStack(spacing: 12) {
+                            ProgressView()
+                                .controlSize(.large)
+                            Text("フォルダをスキャン中…")
                                 .font(.headline)
                                 .foregroundColor(.white)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.black.opacity(0.78))
+                    } else if filteredFiles.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: excludedByExtensionCount > 0 ? "lock.doc.fill" : "folder.badge.questionmark")
+                                .font(.system(size: 36))
+                                .foregroundColor(.white.opacity(0.8))
+                            if excludedByExtensionCount > 0 && discoveredFiles.isEmpty {
+                                Text("対象形式 (\(allowedExtensions.map { ".\($0)" }.joined(separator: ", "))) のファイルが見つかりませんでした")
+                                    .font(.headline)
+                                    .foregroundColor(.white)
+                                    .multilineTextAlignment(.center)
+                                Text("このフォルダ内には他の形式のファイルが \(excludedByExtensionCount) 件あります（例: \(excludedSummaryText)）")
+                                    .font(.caption)
+                                    .foregroundColor(.yellow)
+                                    .multilineTextAlignment(.center)
+                                Button("対応拡張子プランを確認・解放する") {
+                                    V3StudioCoordinator.shared.openPaidApp(category: .addSupportedExtensions)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(V3KeynoteTheme.cyanButton)
+                            } else {
+                                Text("開くファイルが見つかりませんでした")
+                                    .font(.headline)
+                                    .foregroundColor(.white)
+                            }
                             Text("参照パス: \(directoryPath)")
                                 .font(.caption2)
                                 .foregroundColor(.white.opacity(0.65))
                                 .multilineTextAlignment(.center)
                         }
+                        .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color.black.opacity(0.78))
                     } else {
-                        List(filteredFiles, id: \.self, selection: $selectedFile) { path in
+                        let visibleFiles = Array(filteredFiles.prefix(displayLimit))
+                        VStack(spacing: 0) {
                             HStack {
-                                Image(systemName: "doc.fill")
-                                    .foregroundColor(V3KeynoteTheme.cyanButton)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text((path as NSString).lastPathComponent)
-                                        .font(.body.bold())
-                                    Text(path)
-                                        .font(.caption2)
-                                        .foregroundColor(.secondary)
-                                        .lineLimit(1)
-                                }
+                                Text("\(filteredFiles.count)件中 \(visibleFiles.count)件を表示")
+                                    .font(.caption2)
+                                    .foregroundColor(.white.opacity(0.75))
                                 Spacer()
-                                Button("開く") { onOpenFile(path) }
-                                    .buttonStyle(.borderedProminent)
-                                    .controlSize(.small)
+                                if excludedByExtensionCount > 0 {
+                                    Text("他形式 \(excludedByExtensionCount)件除外")
+                                        .font(.caption2)
+                                        .foregroundColor(.white.opacity(0.6))
+                                }
                             }
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, 6)
+                            .padding(.bottom, 4)
+
+                            List(selection: $selectedFile) {
+                                ForEach(visibleFiles, id: \.self) { path in
+                                    let rel = relativePath(for: path)
+                                    HStack {
+                                        Image(systemName: "doc.fill")
+                                            .foregroundColor(V3KeynoteTheme.cyanButton)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text((path as NSString).lastPathComponent)
+                                                .font(.body.bold())
+                                            Text(rel)
+                                                .font(.caption2)
+                                                .foregroundColor(.secondary)
+                                                .lineLimit(1)
+                                        }
+                                        Spacer()
+                                        Button("開く") { onOpenFile(path) }
+                                            .buttonStyle(.borderedProminent)
+                                            .controlSize(.small)
+                                    }
+                                    .padding(.vertical, 2)
+                                    .tag(path)
+                                }
+                                if filteredFiles.count > visibleFiles.count {
+                                    HStack {
+                                        Spacer()
+                                        Button("さらに200件表示（残り \(filteredFiles.count - visibleFiles.count)件）") {
+                                            displayLimit += 200
+                                        }
+                                        .buttonStyle(.bordered)
+                                        Spacer()
+                                    }
+                                    .padding(.vertical, 6)
+                                }
+                            }
                         }
                     }
                 }
@@ -846,34 +1048,205 @@ public struct V3DirectoryFilePickerView: View {
             V3KeynoteAdSideColumn(headerText: title, adType: .processing)
         }
         .onAppear(perform: scanDirectory)
+        .onChange(of: searchQuery) { _ in
+            displayLimit = 200
+        }
     }
 
     private func scanDirectory() {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: directoryPath),
-              let enumerator = fm.enumerator(atPath: directoryPath) else {
-            discoveredFiles = []
-            return
+        let dir = directoryPath
+        let exts = allowedExtensions
+        isScanning = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Self.scanDirectorySync(at: dir, allowedExtensions: exts)
+            DispatchQueue.main.async {
+                self.discoveredFiles = result.files
+                self.excludedByExtensionCount = result.excludedByExtensionCount
+                self.excludedExtensionCounts = result.excludedExtensionCounts
+                self.topLevelFolders = result.topLevelFolders
+                if self.selectedFolder != "すべて" && !result.topLevelFolders.contains(self.selectedFolder) {
+                    self.selectedFolder = "すべて"
+                }
+                self.displayLimit = 200
+                self.isScanning = false
+            }
         }
-        var found: [String] = []
-        for case let rel as String in enumerator {
-            if rel.hasPrefix(".") || rel.contains("/.") || rel.contains("Old/") { continue }
-            let full = (directoryPath as NSString).appendingPathComponent(rel)
-            var isDir: ObjCBool = false
-            if fm.fileExists(atPath: full, isDirectory: &isDir) {
-                let ext = (full as NSString).pathExtension.lowercased()
-                if isDir.boolValue {
-                    // macOS Keynote (.key) パッケージディレクトリは1つのファイルとして扱う
-                    if ext == "key" && (allowedExtensions.isEmpty || allowedExtensions.contains(ext)) {
-                        found.append(full)
-                        enumerator.skipDescendants()
+    }
+}
+
+/// Reusable embedded AssetStudio panel for all 5 makers (search, folder chips, paging, real-file sync)
+public struct V3EmbeddedAssetStudioPanel: View {
+    public let title: String
+    public let allowedTypes: [String]?
+    public let actionLabel: String?
+    public let selectedMaterialId: Binding<UUID?>?
+    public let onSelect: ((MaterialItem) -> Void)?
+
+    @ObservedObject private var appState = AppState.shared
+    @ObservedObject private var coordinator = V3StudioCoordinator.shared
+    @State private var searchQuery: String = ""
+    @State private var selectedFolder: String = "すべて"
+    @State private var displayLimit: Int = 200
+
+    public init(
+        title: String = "素材スタジオ (AssetStudio/Asset)",
+        allowedTypes: [String]? = nil,
+        actionLabel: String? = nil,
+        selectedMaterialId: Binding<UUID?>? = nil,
+        onSelect: ((MaterialItem) -> Void)? = nil
+    ) {
+        self.title = title
+        self.allowedTypes = allowedTypes
+        self.actionLabel = actionLabel
+        self.selectedMaterialId = selectedMaterialId
+        self.onSelect = onSelect
+    }
+
+    private var baseMaterials: [MaterialItem] {
+        guard let allowedTypes, !allowedTypes.isEmpty else {
+            return appState.materials
+        }
+        return appState.materials.filter { allowedTypes.contains($0.type) }
+    }
+
+    private var availableFolders: [String] {
+        Array(Set(baseMaterials.map { $0.category })).sorted()
+    }
+
+    private var filteredMaterials: [MaterialItem] {
+        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        return baseMaterials.filter { item in
+            if selectedFolder != "すべて" && item.category != selectedFolder {
+                return false
+            }
+            if query.isEmpty { return true }
+            return item.title.localizedCaseInsensitiveContains(query) ||
+                   item.category.localizedCaseInsensitiveContains(query) ||
+                   item.filePath.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(1)
+                Spacer()
+                Button {
+                    appState.syncMaterialsFromAssetStudio()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .help("素材スタジオの実ファイルを再スキャン")
+
+                Button("開く") { coordinator.open(.assetStudio) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+            }
+
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                TextField("素材を検索…", text: $searchQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.small)
+            }
+
+            if !availableFolders.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        Button("すべて (\(baseMaterials.count))") {
+                            selectedFolder = "すべて"
+                            displayLimit = 200
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(selectedFolder == "すべて" ? .accentColor : .secondary)
+                        .controlSize(.mini)
+
+                        ForEach(availableFolders, id: \.self) { folder in
+                            Button("📁 \(folder)") {
+                                selectedFolder = folder
+                                displayLimit = 200
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(selectedFolder == folder ? .accentColor : .secondary)
+                            .controlSize(.mini)
+                        }
                     }
-                } else if allowedExtensions.isEmpty || allowedExtensions.contains(ext) {
-                    found.append(full)
+                }
+            }
+
+            if filteredMaterials.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "photo.on.rectangle.angled")
+                        .font(.title2)
+                        .foregroundColor(.secondary)
+                    Text("素材スタジオに素材がありません。「開く」からインポートしてください。")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(12)
+            } else {
+                let visibleItems = Array(filteredMaterials.prefix(displayLimit))
+                List {
+                    ForEach(visibleItems) { item in
+                        HStack(spacing: 6) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title)
+                                    .font(.caption.bold())
+                                    .lineLimit(1)
+                                Text("\(item.type) / 📁 \(item.category)")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            if let actionLabel {
+                                Button(actionLabel) {
+                                    selectedMaterialId?.wrappedValue = item.id
+                                    onSelect?(item)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.mini)
+                            }
+                        }
+                        .padding(.vertical, 1)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            selectedMaterialId?.wrappedValue = item.id
+                            onSelect?(item)
+                        }
+                        .listRowBackground(
+                            selectedMaterialId?.wrappedValue == item.id
+                                ? Color.accentColor.opacity(0.18)
+                                : Color.clear
+                        )
+                    }
+                    if filteredMaterials.count > visibleItems.count {
+                        Button("さらに200件表示（残り \(filteredMaterials.count - visibleItems.count)件）") {
+                            displayLimit += 200
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
                 }
             }
         }
-        discoveredFiles = found.sorted()
+        .padding(10)
+        .onAppear {
+            if appState.materials.isEmpty {
+                appState.syncMaterialsFromAssetStudio()
+            }
+        }
+        .onChange(of: searchQuery) { _ in
+            displayLimit = 200
+        }
     }
 }
 

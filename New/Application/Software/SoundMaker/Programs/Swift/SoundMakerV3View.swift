@@ -659,9 +659,14 @@ public struct SoundMakerV3View: View {
                 }
             }
         case .template2AssetStudio:
-            List(appState.materials.filter { $0.type == "音声" || $0.category.contains("BGM") || $0.category.contains("SE") }) { m in
-                Text(m.title).font(.caption)
-            }
+            V3EmbeddedAssetStudioPanel(
+                title: "素材スタジオ (音声)",
+                allowedTypes: ["音声"],
+                actionLabel: "選択",
+                onSelect: { item in
+                    coordinator.showToast("音声素材「\(item.title)」を選択しました")
+                }
+            )
         case .template3Browser:
             V3PaidTemplateGateView(software: .soundMaker, templateTitle: "ブラウザ") {
                 BrowserWebRepresentable(url: URL(string: "https://www.nanndemoya.net/top")!)

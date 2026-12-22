@@ -77,10 +77,20 @@ public enum ExtensionTierPlan: String, CaseIterable, Identifiable, Codable {
 
     public var characterExtensions: [String] {
         switch self {
-        case .free: return ["jpg", "gdraw"]
-        case .yen100: return ["jpg", "gdraw", "png"]
-        case .yen200: return ["jpg", "gdraw", "png", "svg"]
-        case .yen300: return ["jpg", "gdraw", "png", "svg", "pxd", "psd"]
+        case .free: return ["jpg", "jpeg", "gdraw"]
+        case .yen100: return ["jpg", "jpeg", "gdraw", "png"]
+        case .yen200: return ["jpg", "jpeg", "gdraw", "png", "svg"]
+        case .yen300: return ["jpg", "jpeg", "gdraw", "png", "svg", "pxd", "psd"]
+        }
+    }
+
+    /// キャラクターメーカーへの素材読み込み（インポート）許可拡張子。
+    /// 基本立ち絵制作（透過PNG・PSDTool連携PSD）を無料版でも成立させるため、基本画像・PSD読み込みを許可する。
+    public var characterImportExtensions: [String] {
+        switch self {
+        case .free, .yen100: return ["png", "psd", "jpg", "jpeg", "gdraw"]
+        case .yen200: return ["png", "psd", "jpg", "jpeg", "gdraw", "svg"]
+        case .yen300: return ["png", "psd", "jpg", "jpeg", "gdraw", "svg", "pxd"]
         }
     }
 

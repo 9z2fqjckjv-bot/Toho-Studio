@@ -806,6 +806,7 @@ public struct AssetStudioV3View: View {
         }
 
         systemOtherEntries = scanFiles(in: paths.commonProgramDir, sourceLabel: "Program", skipOld: false)
+        appState.syncMaterialsFromAssetStudio()
     }
 
     private func scanFiles(in dir: String, sourceLabel: String, skipOld: Bool) -> [AssetStudioFileEntry] {

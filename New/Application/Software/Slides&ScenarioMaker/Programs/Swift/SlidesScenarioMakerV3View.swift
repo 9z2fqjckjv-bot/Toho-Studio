@@ -224,10 +224,7 @@ public struct SlidesScenarioMakerV3View: View {
             List(appState.historyRecords.prefix(25), id: \.self) { h in Text(h).font(.caption2) }
 
         case .t7AssetStudio:
-            VStack {
-                Text("素材スタジオクイック参照").font(.headline).padding(.top, 8)
-                List(appState.materials) { m in Text(m.title).font(.caption) }
-            }
+            V3EmbeddedAssetStudioPanel(title: "素材スタジオクイック参照")
 
         case .t8Browser:
             V3PaidTemplateGateView(software: .slidesScenarioMaker, templateTitle: "ブラウザ") {
