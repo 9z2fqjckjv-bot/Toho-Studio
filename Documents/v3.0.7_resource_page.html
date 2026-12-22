@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toho-Studio v3.0.7 公式リソースページ</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --surface: #171d27;
+      --surface-alt: #1f2735;
+      --border: #2b3648;
+      --text: #eef2f7;
+      --muted: #9aa7bd;
+      --accent: #f59e0b;
+      --accent-2: #3b82f6;
+      --ok: #22c55e;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at top right, #1b2436 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+    header {
+      background: linear-gradient(135deg, #1d283a 0%, #151b26 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.35);
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .badge.version { background: rgba(34,197,94,0.18); color: #86efac; }
+    .badge.arch { background: rgba(59,130,246,0.18); color: #93c5fd; }
+    .badge.path { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .badge.modular { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+    .badge.ai { background: rgba(6,182,212,0.18); color: #67e8f9; }
+    h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: 0.02em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 15px; }
+    h2 {
+      font-size: 20px;
+      margin: 30px 0 14px;
+      padding-left: 12px;
+      border-left: 4px solid var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: #fff;
+    }
+    .card p, .card li {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 6px 0;
+    }
+    .card ul { padding-left: 18px; margin: 8px 0 0; }
+    .notice {
+      background: rgba(245, 158, 11, 0.10);
+      border: 1px solid rgba(245, 158, 11, 0.40);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 18px 0;
+      font-size: 14px;
+      color: #fde68a;
+    }
+    .dl-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .dl-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .dl-item .title { font-weight: 700; font-size: 15px; }
+    .dl-item .desc { font-size: 13px; color: var(--muted); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--accent-2);
+    }
+    .btn.secondary { background: #334155; }
+    .btn.orange { background: #d97706; }
+    .btn.green { background: #16a34a; }
+    pre {
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      color: #dbeafe;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(255,255,255,0.07);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+    pre code { background: none; padding: 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { background: var(--surface-alt); color: #fff; }
+    td { color: var(--muted); }
+    footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge version">Version v3.0.7（サウンドメーカー スライド＆シナリオ読み込み本実装・2026-12-22）</span>
+        <span class="badge arch">Universal Binary (Apple Silicon arm64 + Intel x86_64)</span>
+        <span class="badge modular">macOS 実機テスト T1〜T9 全件合格 ＆ 自動検証ゲート通過</span>
+        <span class="badge ai">.tsssm 直接読み込み ＆ .key パッケージ対応 ＆ 一括音声生成</span>
+        <span class="badge path">統一配置先: /Volumes/Data/TohoStudio</span>
+      </div>
+      <h1>Toho-Studio v3.0.7 公式リソースページ</h1>
+      <p class="subtitle">東方Project二次創作 統合クリエイティブスイート（macOS 13+）v3.0.7 — サウンドメーカーのスライド＆シナリオメーカー連携本実装・BatchVoiceGenerationSheet 実体化＆macOS UI／非同期 NSOpenPanel 修正版</p>
+    </header>
+
+    <h2>v3.0.7 の主な修正・改善ポイント（v3.0.6 → v3.0.7）</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. サウンドメーカー スライド＆シナリオ読み込みの本実装</h3>
+        <ul>
+          <li><code>RootViewV3</code> で <code>.batchVoiceGenerator</code> がダミーポップアップへ落ちていた不具合を解消し、実体の <code>BatchVoiceGenerationSheet</code> を直接表示。</li>
+          <li><strong>ホーム画面</strong>・<strong>セリフ参照画面</strong>・<strong>エディタ右ペイン（全機能一覧）</strong> の全 3 導線から <code>Slides&amp;ScenarioMaker/Project</code> の台本を選択して波形トラック展開＆一括音声生成を起動可能に。</li>
+          <li>スライド＆シナリオメーカーで既に開いているスライドがある場合、選択画面上部からワンクリックで取り込み可能。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>2. <code>.tsssm</code> 直接読み込み ＆ <code>.key</code> パッケージ検出対応</h3>
+        <ul>
+          <li><code>SlideRecognitionService.extractSlidesFromPath</code> の直接 JSON 読み込み対象に v3 標準拡張子 <code>.tsssm</code> を追加（<code>.tsssm</code> / <code>.tspm</code> / <code>.json</code> 対応）。</li>
+          <li><code>V3DirectoryFilePickerView</code> で macOS パッケージディレクトリ形式の <code>.key</code> ファイルを 1 件として検出し、内部ファイルが混入しないよう <code>skipDescendants()</code> を適用。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>3. <code>BatchVoiceGenerationSheet</code> macOS 実機 UI・パネル修正</h3>
+        <ul>
+          <li>左サイドバー（幅 360px）内の各種 <code>Picker</code> による横幅超過・見切れ・重なりを解消（<code>.clipped()</code> / <code>.labelsHidden()</code> / <code>.frame(maxWidth: .infinity)</code>）。</li>
+          <li>シート内からの外部ファイル選択を <code>DispatchQueue.main.async</code> + 非同期 <code>beginSheetModal(for:)</code> へ移行し、<code>NSOpenPanel</code> が開かず即キャンセルになる競合を修正。</li>
+          <li>外部ファイル選択ダイアログの初期フォルダを <code>Slides&amp;ScenarioMaker/Project</code> に統一。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>4. 厳格コード署名 ＆ macOS / Linux 自動検証ゲート継承</h3>
+        <ul>
+          <li>v3.0.6 の <code>TohoCoreResources</code> 安全バンドル解決、Python <code>-B</code> / <code>PYTHONDONTWRITEBYTECODE=1</code>、厳格署名パイプラインを完全継承。</li>
+          <li>macOS 実機テスト（T1〜T9 全件合格）および CI での Universal / Intel ビルド＋Linux クロスプラットフォーム検証ゲートを通過したパッケージを公開。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="notice">
+      <strong>FAT32 / ExFAT 共有ドライブ運用ルール（重要）:</strong>
+      解凍済みの <code>Toho-Studio.app</code> フォルダを直接 <code>/Volumes/ZSSD_SHERE</code> 等の FAT32 / ExFAT ドライブへコピーしないでください（実行権限消失・AppleDouble <code>._*</code> 混入でコード署名が破損します）。保管・移行には必ず下記の読み取り専用 <code>.dmg</code> または UNIX 権限保持 <code>.zip</code> を使用し、Mac ローカルの APFS（<code>/Applications</code> 等）へ展開してから起動してください。
+    </div>
+
+    <h2>配布パッケージ・ダウンロード（GitHub Release v3.0.7）</h2>
+    <div class="dl-list">
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.0.7（Universal Binary）</div>
+          <div class="desc">Apple Silicon (M1/M2/M3/M4) および Intel Mac 両対応の標準版（macOS 13+・厳格署名＆検証ゲート通過済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.7/v3.0.7.dmg">v3.0.7.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.7/v3.0.7.zip">v3.0.7.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.0.7（Intel Mac 専用 x86_64）</div>
+          <div class="desc">Intel Mac（x86_64）向け軽量スタンドアロン版（厳格署名＆検証ゲート通過済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn orange" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.7/v3.0.7-intel.dmg">v3.0.7-intel.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.0.7/v3.0.7-intel.zip">v3.0.7-intel.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">最新ソースコード ＆ リソース一式（GitHub）</div>
+          <div class="desc">21 モジュール SwiftPM ソース、Python/Shell ツールチェーン、検証ゲート、統一インストーラー一式</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn green" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.0.7">GitHub Release v3.0.7</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio">リポジトリを見る</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>macOS かんたん導入 ＆ 自動検証コマンド（macOS / Linux 両対応）</h2>
+    <p style="color: var(--muted); font-size: 14px;">以下のコマンドを macOS のターミナルで実行すると、最新の v3.0.7 ソースを取得・ビルド・厳格署名・自動検証後、既存のユーザーデータを保護したまま <code>/Volumes/Data/TohoStudio</code> へ配置します。</p>
+    <pre><code>rm -rf ~/Toho-Studio-v3.0.7 \
+  &amp;&amp; git clone --depth 1 -b main https://github.com/9z2fqjckjv-bot/Toho-Studio.git ~/Toho-Studio-v3.0.7 \
+  &amp;&amp; cd ~/Toho-Studio-v3.0.7 \
+  &amp;&amp; ./scripts/build_and_install_v3.0.7.sh --skip-packages</code></pre>
+
+    <p style="color: var(--muted); font-size: 14px;">macOS / Linux のどちらでも、以下のコマンドで配布 <code>.zip</code> または <code>.app</code> のコード署名・<code>Info.plist</code> バインド・<code>CodeResources</code> ハッシュ・権限を自動検証できます。</p>
+    <pre><code># macOS / Linux 共通（Python 3 標準ライブラリのみ）
+python3 -B scripts/verify_app_bundle.py --arch universal --zip "DMG&amp;ZIP/v3.0.7.zip"
+./scripts/verify_app_bundle.sh --arch universal New/Application/Toho-Studio.app --source-root New/Application/Software</code></pre>
+
+    <h2>v3.0.7 統一ディレクトリ構成（標準: /Volumes/Data/TohoStudio）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>パス</th>
+          <th>格納内容</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>New/Application/Toho-Studio.app</code></td><td>v3.0.7 macOS ネイティブアプリ本体（Universal Binary: arm64 + x86_64）</td></tr>
+        <tr><td><code>New/Application/Toho-Studio-Intel.app</code></td><td>v3.0.7 Intel Mac 専用アプリ本体（x86_64）</td></tr>
+        <tr><td><code>New/Application/Software/</code></td><td>v3.0.7 モジュラー SwiftPM パッケージ（サウンドメーカー スライド＆シナリオ読み込み本実装済み）</td></tr>
+        <tr><td><code>New/Application/Documents/</code></td><td>v3.0.7 取扱説明書・ヘルプ・Q&amp;A・MaikingBook・リリースノート（<code>Notes.md</code>）</td></tr>
+        <tr><td><code>DMG&amp;ZIP/</code></td><td>配布パッケージ（<code>v3.0.7.dmg</code> / <code>.zip</code> / <code>-intel.dmg</code> / <code>-intel.zip</code>）</td></tr>
+        <tr><td><code>Documents/v3.0.7_resource_page.html</code></td><td>Toho-Studio v3.0.7 公式リソースページ</td></tr>
+        <tr><td><code>scripts/build_and_install_v3.0.7.sh</code> / <code>install_v3.0.7.command</code></td><td>v3.0.7 厳格署名ビルド・パッケージング・統一インストーラー</td></tr>
+        <tr><td><code>scripts/verify_app_bundle.py</code> / <code>scripts/verify_app_bundle.sh</code></td><td>macOS / Linux 両対応 自動検証ゲート</td></tr>
+      </tbody>
+    </table>
+
+    <footer>
+      Toho-Studio v3.0.7 — Powered By zuyasi &amp; Nanndemoya ｜ 東方Project 二次創作ガイドライン準拠
+    </footer>
+  </div>
+</body>
+</html>

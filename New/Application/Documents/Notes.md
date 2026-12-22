@@ -1,7 +1,23 @@
-# Toho-Studio v3.0.6 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.0.7 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.0.6` (`Powered By zuyasi & Nanndemoya`)
+- **バージョン**: `v3.0.7` (`Powered By zuyasi & Nanndemoya`)
 - **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + VirtualBuddy 仮想Mac / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.0.6 → v3.0.7）
+
+1. **サウンドメーカー「スライド＆シナリオメーカーから読み込み」機能の本実装（ダミーポップアップ解消）**:
+   - `RootViewV3` のシステムモーダル処理にて `.batchVoiceGenerator` が未処理のままダミーポップアップへ落ちていた問題を修正し、実体の `BatchVoiceGenerationSheet` を直接表示するように改修。
+   - `SoundMakerV3View` にスライド＆シナリオ選択画面（`.pickSlideScenario`）および読み込み中画面（`.loadingSlideScenario`）を追加し、**ホーム画面**・**セリフ参照画面（スライド＆シナリオメーカーカード）**・**エディタ右ペイン（全機能一覧）** の全 3 導線から `Slides&ScenarioMaker/Project` の台本を読み込めるように実装。
+   - スライド＆シナリオメーカーで既に開いているデータがある場合は、選択画面上部のバーから「現在のスライドを読み込む」でワンクリック取り込みが可能。
+2. **`.tsssm` 直接読み込み・macOS `.key` パッケージ検出・初期ディレクトリ最適化**:
+   - `SlideRecognitionService.extractSlidesFromPath` の直接 JSON 読み込み対象に v3 標準拡張子 `.tsssm` を追加（`.tsssm` / `.tspm` / `.json` 対応）。
+   - `V3DirectoryFilePickerView.scanDirectory` を改修し、macOS のパッケージディレクトリ形式の `.key` ファイルを単一ファイルとして一覧表示し、内部ファイル（`Index/Document.iwa` 等）が混入しないよう `skipDescendants()` を適用。
+   - `BatchVoiceGenerationSheet` および `SoundMakerCanvasView` の外部ファイル選択パネル（`NSOpenPanel`）の初期ディレクトリを `Slides&ScenarioMaker/Project` に統一し、`.tsssm / .tspm / .key` 表記へ更新。
+3. **macOS 実機検証で見つかった `BatchVoiceGenerationSheet` 固有不具合 2 件の修正**:
+   - 左サイドバー（幅 360px）内のテンプレート／ソース `Picker` が固有幅で横幅超過して見切れ・重なりを起こすレイアウト崩れを修正（`.clipped()`・`.labelsHidden()`・`.frame(maxWidth: .infinity)`・幅明示）。
+   - `.sheet` 内の `.onChange` トランザクション中から同期 `NSOpenPanel.runModal()` を呼ぶとパネルが開かず即キャンセル扱いになる AppKit 競合を解消し、`DispatchQueue.main.async` + `beginSheetModal(for:)` / `begin(completionHandler:)` による非同期表示へ移行。
 
 ---
 
