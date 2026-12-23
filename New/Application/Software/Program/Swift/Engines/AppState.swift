@@ -81,6 +81,12 @@ public final class AppState: ObservableObject {
         didSet {
             guard isFullScreen != oldValue else { return }
             AppState.syncWindowFullScreen(isFullScreen)
+            let fs = isFullScreen
+            DispatchQueue.main.async {
+                if V3StudioCoordinator.shared.isMovieFullscreenActive != fs {
+                    V3StudioCoordinator.shared.isMovieFullscreenActive = fs
+                }
+            }
         }
     }
 
@@ -127,6 +133,7 @@ public final class AppState: ObservableObject {
     public func exitMovieFullScreenPlayback(stopPlayback: Bool = false) {
         if stopPlayback { stopMoviePlayback() }
         isFullScreen = false
+        V3StudioCoordinator.shared.isMovieFullscreenActive = false
     }
 
     public func toggleMovieFullScreenPlayback() {
@@ -276,6 +283,10 @@ public final class AppState: ObservableObject {
         }
     }
     @Published public var isLooping: Bool = false
+    @Published public var isLoopSingleScene: Bool = false
+    @Published public var isShufflePlayback: Bool = false
+    @Published public var isReversePlayback: Bool = false
+    @Published public var isPlaybackBarPinned: Bool = false
     @Published public var isDebugPlayback: Bool = false
     @Published public var showPlaybackOverlay: Bool = false
     @Published public var showRateOverlay: Bool = false
@@ -520,7 +531,7 @@ public final class AppState: ObservableObject {
 
     /// 現在のプロジェクトまたはシーンが縦長動画 (9:16) かどうかを判定
     public func isVerticalVideo(sceneIndex: Int? = nil) -> Bool {
-        if videoAspectRatioPreset == "9:16 (縦長・Shorts)" {
+        if videoAspectRatioPreset == "9:16 (縦長・Shorts)" || videoAspectRatioPreset.hasPrefix("9:16") {
             return true
         }
         if videoAspectRatioPreset == "16:9 (横長)" || videoAspectRatioPreset == "1:1 (正方形)" {
@@ -565,7 +576,7 @@ public final class AppState: ObservableObject {
 
     /// 現在のシーンまたはプロジェクトの有効なアスペクト比を取得
     public func effectiveAspectRatio(sceneIndex: Int? = nil) -> CGFloat {
-        if videoAspectRatioPreset == "9:16 (縦長・Shorts)" {
+        if videoAspectRatioPreset == "9:16 (縦長・Shorts)" || videoAspectRatioPreset.hasPrefix("9:16") {
             return 9.0 / 16.0
         }
         if videoAspectRatioPreset == "1:1 (正方形)" {
@@ -944,6 +955,9 @@ public final class AppState: ObservableObject {
         case .characterMaker:
             if let decoded = try? decoder.decode(CharacterModel.self, from: data) {
                 currentCharacter = decoded
+                if let psdPath = decoded.psdFilePath, !psdPath.isEmpty {
+                    PSDToolService.shared.loadPSD(filePath: psdPath)
+                }
             }
         case .soundMaker:
             if let doc = try? decoder.decode(SoundMakerProjectDocument.self, from: data) {
@@ -1224,11 +1238,18 @@ public final class AppState: ObservableObject {
         if !cleanBase.isEmpty {
             currentProjectName = cleanBase
         }
+        if let psdPath = model.psdFilePath, !psdPath.isEmpty {
+            PSDToolService.shared.loadPSD(filePath: psdPath)
+        }
         log("キャラクターメーカー: 編集ファイル『\(url.lastPathComponent)』を読み込みました")
         addHistory("読込: キャラクターファイル (.tscm)")
     }
 
     public func saveCharacterProject(to url: URL) {
+        if (currentCharacter.psdFilePath ?? "").isEmpty,
+           !PSDToolService.shared.currentPSDFilePath.isEmpty {
+            currentCharacter.psdFilePath = PSDToolService.shared.currentPSDFilePath
+        }
         guard let data = try? JSONEncoder().encode(currentCharacter) else {
             log("キャラクターメーカー: ファイルのシリアライズに失敗しました", level: "WARN")
             return
@@ -4244,9 +4265,14 @@ public final class AppState: ObservableObject {
             isPlaying = true
         }
 
-        // タイムライン音声の同期再生を開始 (直接割り当てボイス・SE・BGMも完全補完)
+        // タイムライン音声の同期再生を開始 (2倍速以上・逆再生時は音声処理をスキップしてミュート)
         let clipsToPlay = effectivePlaybackClips()
-        SoundMakerAudioManager.shared.startTimelinePlayback(from: currentTime, clips: clipsToPlay, scenes: movieScenes)
+        let shouldMuteAudio = isReversePlayback || playbackSpeed >= 2.0
+        if shouldMuteAudio {
+            SoundMakerAudioManager.shared.stopTimelinePlayback()
+        } else {
+            SoundMakerAudioManager.shared.startTimelinePlayback(from: currentTime, clips: clipsToPlay, scenes: movieScenes)
+        }
 
         // 高精度マスタークロック (CACurrentMediaTime) で実時間同期を開始
         playbackStartMediaTime = CACurrentMediaTime()
@@ -4257,18 +4283,76 @@ public final class AppState: ObservableObject {
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             guard let self = self, self.isPlaying else { return }
 
-            // 実時間の経過秒数に再生速度 (playbackSpeed) を掛け合わせて進める
+            // 実時間の経過秒数に再生速度 (playbackSpeed) を掛け合わせて進める（逆再生時は減算）
             let now = CACurrentMediaTime()
-            let elapsedReal = (now - self.playbackStartMediaTime) * max(0.1, self.playbackSpeed)
+            let direction: Double = self.isReversePlayback ? -1.0 : 1.0
+            let elapsedReal = (now - self.playbackStartMediaTime) * max(0.1, self.playbackSpeed) * direction
             let newTime = self.playbackStartTimeOffset + elapsedReal
             let maxDur = self.movieTotalDuration
+            let muteNow = self.isReversePlayback || self.playbackSpeed >= 2.0
 
-            if let stopAt = self.playbackStopAtTime, newTime >= stopAt {
+            if self.isReversePlayback && newTime <= 0.0 {
+                if self.isLooping {
+                    self.currentTime = maxDur
+                    self.playbackStartMediaTime = now
+                    self.playbackStartTimeOffset = maxDur
+                    self.syncSceneToCurrentTime()
+                } else {
+                    self.currentTime = 0.0
+                    self.syncSceneToCurrentTime()
+                    self.stopMoviePlayback()
+                }
+                return
+            }
+
+            if let stopAt = self.playbackStopAtTime, !self.isReversePlayback, newTime >= stopAt {
                 self.playbackStopAtTime = nil
                 self.currentTime = min(maxDur, max(0.0, stopAt - 0.001))
                 self.syncSceneToCurrentTime()
                 self.stopMoviePlayback()
                 return
+            }
+
+            // 1シーンループ再生
+            if self.isLoopSingleScene && !self.movieScenes.isEmpty {
+                let idx = max(0, min(self.selectedSceneIndex, self.movieScenes.count - 1))
+                let scStart = self.sceneStartTime(at: idx)
+                let scEnd = scStart + self.movieScenes[idx].duration
+                if !self.isReversePlayback && newTime >= scEnd {
+                    self.currentTime = scStart
+                    self.playbackStartMediaTime = now
+                    self.playbackStartTimeOffset = scStart
+                    if !muteNow {
+                        SoundMakerAudioManager.shared.startTimelinePlayback(from: scStart, clips: clipsToPlay, scenes: self.movieScenes)
+                    }
+                    return
+                } else if self.isReversePlayback && newTime <= scStart {
+                    self.currentTime = max(scStart, scEnd - 0.01)
+                    self.playbackStartMediaTime = now
+                    self.playbackStartTimeOffset = self.currentTime
+                    return
+                }
+            }
+
+            // シーンシャッフル再生（シーン境界到達時にランダムなシーンへ移動）
+            if self.isShufflePlayback && self.movieScenes.count > 1 && !self.isReversePlayback {
+                let idx = max(0, min(self.selectedSceneIndex, self.movieScenes.count - 1))
+                let scEnd = self.sceneStartTime(at: idx) + self.movieScenes[idx].duration
+                if newTime >= scEnd {
+                    var candidates = Array(0..<self.movieScenes.count)
+                    candidates.removeAll(where: { $0 == idx })
+                    if let nextIdx = candidates.randomElement() {
+                        let nextStart = self.sceneStartTime(at: nextIdx)
+                        self.selectedSceneIndex = nextIdx
+                        self.currentTime = nextStart
+                        self.playbackStartMediaTime = now
+                        self.playbackStartTimeOffset = nextStart
+                        if !muteNow {
+                            SoundMakerAudioManager.shared.startTimelinePlayback(from: nextStart, clips: clipsToPlay, scenes: self.movieScenes)
+                        }
+                        return
+                    }
+                }
             }
 
             if newTime >= maxDur {
@@ -4277,7 +4361,9 @@ public final class AppState: ObservableObject {
                     self.playbackStartMediaTime = CACurrentMediaTime()
                     self.playbackStartTimeOffset = 0.0
                     self.syncSceneToCurrentTime()
-                    SoundMakerAudioManager.shared.startTimelinePlayback(from: 0.0, clips: clipsToPlay, scenes: self.movieScenes)
+                    if !muteNow {
+                        SoundMakerAudioManager.shared.startTimelinePlayback(from: 0.0, clips: clipsToPlay, scenes: self.movieScenes)
+                    }
                 } else {
                     self.currentTime = maxDur
                     self.syncSceneToCurrentTime()
@@ -4286,9 +4372,13 @@ public final class AppState: ObservableObject {
                 return
             }
 
-            self.currentTime = newTime
+            self.currentTime = max(0.0, newTime)
             self.syncSceneToCurrentTime()
-            SoundMakerAudioManager.shared.updateTimelinePlayback(currentTime: newTime, clips: clipsToPlay, scenes: self.movieScenes)
+            if muteNow {
+                SoundMakerAudioManager.shared.stopTimelinePlayback()
+            } else {
+                SoundMakerAudioManager.shared.updateTimelinePlayback(currentTime: self.currentTime, clips: clipsToPlay, scenes: self.movieScenes)
+            }
         }
 
         // RunLoop.common に追加することで、UI操作中（マウス移動やスクロール中）でもタイマー停止を完全に防ぐ

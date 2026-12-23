@@ -45,6 +45,8 @@ public struct SlidesScenarioMakerV3View: View {
     @State private var aspectRatio: V3AspectRatio = .landscape
     @State private var activeTemplate: SlidesV3Template = .t2ListAndNotes
     @State private var isShowingOptions: Bool = false
+    @State private var addSlideTrigger: Int = 0
+    @State private var historyFilterCategory: String = "すべて"
 
     // Slide Extractor Filter State (Template 11 / guide.md cmd+t)
     @State private var extractorMode: String = "立ち絵抽出"
@@ -80,6 +82,20 @@ public struct SlidesScenarioMakerV3View: View {
             }
         }
         .sheet(isPresented: $isShowingOptions) { slidesOptionsSheet }
+        .onChange(of: appState.activeModal) { newModal in
+            if newModal == .trimmingPopup {
+                if screen != .editor { screen = .editor }
+                activeTemplate = .t11SlideExtractor
+                appState.activeModal = nil
+            }
+        }
+        .onAppear {
+            if appState.activeModal == .trimmingPopup {
+                if screen != .editor { screen = .editor }
+                activeTemplate = .t11SlideExtractor
+                appState.activeModal = nil
+            }
+        }
     }
 
     // MARK: - Slide 5: スライド＆シナリオメーカーホーム画面 (3カラム Keynote 準拠)
@@ -118,16 +134,8 @@ public struct SlidesScenarioMakerV3View: View {
                 onHome: { screen = .home },
                 onSearch: { coordinator.showToast("スライド＆ノート検索を開きました") },
                 onAdd: {
-                    let nextIdx = appState.slides.count + 1
-                    appState.slides.append(SlideItem(
-                        slideIndex: nextIdx,
-                        title: "新規スライド #\(nextIdx)",
-                        telop: "",
-                        presenterNote: "",
-                        backgroundName: "標準背景",
-                        characterName: "博麗霊夢",
-                        duration: 5.0
-                    ))
+                    addSlideTrigger += 1
+                    coordinator.showToast("新規スライドを追加しました")
                 },
                 onUndo: { appState.performUndo() },
                 onRedo: { appState.performRedo() },
@@ -179,12 +187,14 @@ public struct SlidesScenarioMakerV3View: View {
             Divider()
 
             // Keynote Slides&ScenarioMaker.key 準拠:
-            // テンプレート1はスライドのみ、テンプレート2はスライド一覧+スライド+下部ノート、
-            // テンプレート3〜11は下部ノートへ統合した上で右スロットに単一表示（二重右ペインを解消）
+            // 横長: 1=スライドのみ / 2=一覧+スライド+下部ノート / 3〜11=一覧+スライド+下部ノート+右テンプレート
+            // 縦長・正方形: 1不可 / 2=一覧+スライド+右ノート(下部ノートなし) / 3〜11=一覧+スライド+右テンプレート+下部ノート
             SlideScenarioMakerView(
                 useEmbeddedTemplateLayout: true,
                 slideOnlyMode: activeTemplate == .t1SlideOnly,
-                fullWidthBottomNotes: aspectRatio != .landscape,
+                aspectRatio: aspectRatio,
+                activeV3Template: activeTemplate,
+                addSlideTrigger: addSlideTrigger,
                 embeddedRightPanel: (activeTemplate == .t1SlideOnly || activeTemplate == .t2ListAndNotes)
                     ? nil
                     : AnyView(slidesAuxPanel)
@@ -204,24 +214,80 @@ public struct SlidesScenarioMakerV3View: View {
             }.padding(12)
 
         case .t4UsedAssets:
-            List(appState.materials) { m in
-                Text("\(m.title) (\(m.category))").font(.caption)
+            let usedMaterials = appState.materials.filter { m in
+                appState.slides.contains { sl in
+                    sl.characterName.contains(m.title) ||
+                    sl.backgroundName.contains(m.title) ||
+                    (sl.characterImagePath == m.filePath && !m.filePath.isEmpty) ||
+                    (sl.backgroundImagePath == m.filePath && !m.filePath.isEmpty)
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("使用素材一覧 (\(usedMaterials.count)件)")
+                    .font(.headline)
+                    .padding([.top, .horizontal], 10)
+                if usedMaterials.isEmpty {
+                    Text("現在のスライドで使用されている素材はありません。")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .padding(10)
+                    Spacer()
+                } else {
+                    List(usedMaterials) { m in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.title).font(.caption.bold())
+                            Text("\(m.type) / \(m.category)").font(.caption2).foregroundColor(.secondary)
+                        }
+                    }
+                }
             }
 
         case .t5SlideInfo:
-            VStack(alignment: .leading, spacing: 8) {
-                Text("スライド情報").font(.headline)
-                let current = appState.slides.indices.contains(appState.selectedSceneIndex) ? appState.slides[appState.selectedSceneIndex] : appState.slides.first
-                if let slide = current {
-                    Text("スライド #\(slide.slideIndex): \(slide.title)\nキャラクター: \(slide.characterName)\nアニメーション: \(slide.animationTag)\nトランジション: \(slide.transitionEffect)\n編集ファイル: \(appState.currentProjectName)").font(.caption)
-                } else {
-                    Text("スライド未読込").font(.caption).foregroundColor(.secondary)
-                }
-                Spacer()
-            }.padding(12)
+            // Rendered natively via SlideScenarioMakerView.slideDetailedInspectorView
+            EmptyView()
 
         case .t6EditHistory:
-            List(appState.historyRecords.prefix(25), id: \.self) { h in Text(h).font(.caption2) }
+            let categories = ["すべて", "追加履歴", "変更履歴", "削除履歴", "保存履歴"]
+            let filtered = appState.historyRecords.reversed().filter { record in
+                switch historyFilterCategory {
+                case "追加履歴": return record.contains("追加") || record.contains("新規") || record.contains("作成") || record.contains("読込") || record.contains("読み込み")
+                case "変更履歴": return record.contains("変更") || record.contains("更新") || record.contains("編集") || record.contains("置換") || record.contains("設定")
+                case "削除履歴": return record.contains("削除") || record.contains("消去")
+                case "保存履歴": return record.contains("保存") || record.contains("書き出し") || record.contains("バックアップ")
+                default: return true
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("編集履歴 (\(filtered.count)件)")
+                    .font(.headline)
+                    .padding([.top, .horizontal], 10)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(categories, id: \.self) { cat in
+                            Button(cat) { historyFilterCategory = cat }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 10, weight: historyFilterCategory == cat ? .bold : .regular))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(historyFilterCategory == cat ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.12))
+                                .foregroundColor(historyFilterCategory == cat ? .accentColor : .primary)
+                                .cornerRadius(4)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                }
+                if filtered.isEmpty {
+                    Text("「\(historyFilterCategory)」に該当する履歴はありません。")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .padding(10)
+                    Spacer()
+                } else {
+                    List(Array(filtered.prefix(50).enumerated()), id: \.offset) { _, h in
+                        Text(h).font(.caption2)
+                    }
+                }
+            }
 
         case .t7AssetStudio:
             V3EmbeddedAssetStudioPanel(title: "素材スタジオクイック参照")

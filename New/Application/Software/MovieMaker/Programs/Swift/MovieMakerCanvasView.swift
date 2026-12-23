@@ -133,105 +133,71 @@ public struct MovieMakerView: View {
 
     private var editorContentView: some View {
         VStack(spacing: 0) {
-            // Top Toolbar & Actions (V3組み込み時は冗長なタイトル/拡張バッジを省き、Keynote Slide 9の簡素バーに統合)
-            if useEmbeddedTemplateLayout {
-                compactEmbeddedActionBar
-            } else {
+            // Standalone legacy mode only: V3 embedded mode moves actions to MovieMakerV3View edit bar (no 4-bar stack)
+            if !useEmbeddedTemplateLayout {
                 movieMakerTopBar
+                Divider()
             }
 
-            Divider()
-
-            // Main Editor Area (Preview + Timeline) - Keynote UI テンプレート統合レイアウト
-            if useEmbeddedTemplateLayout && useSlide9SplitLayout {
-                // Keynote MovieMaker.key Slide 9 (テンプレート1):
-                // 左上: 動画プレビュー / 左下: マルチトラックタイムライン / 右上: 素材スタジオ / 右下: 選択中の素材情報
-                HSplitView {
-                    VSplitView {
-                        VStack(spacing: 10) {
-                            previewCanvas
-                        }
-                        .frame(minHeight: 240, maxHeight: .infinity)
-                        .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 10)
-
-                        timelineTrackView
-                            .frame(minHeight: 160, idealHeight: timelineHeightForLayout)
-                            .background(Color(NSColor.windowBackgroundColor))
-                    }
-                    .frame(minWidth: 520, maxWidth: .infinity)
-
-                    VSplitView {
-                        if let topRight = embeddedLeftPanel {
-                            topRight
-                                .frame(minHeight: 180, maxHeight: .infinity)
+            // Main Editor Area (Preview + Panels + Resizable Timeline via VSplitView)
+            if useEmbeddedTemplateLayout {
+                VSplitView {
+                    HSplitView {
+                        // Left: Template Slot (freely resizable, non-hideable)
+                        if let leftPanel = embeddedLeftPanel {
+                            leftPanel
+                                .frame(minWidth: 200, idealWidth: 280, maxWidth: .infinity)
                                 .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
                         }
-                        if let bottomRight = embeddedRightPanel {
-                            bottomRight
-                                .frame(minHeight: 160, maxHeight: .infinity)
-                                .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
+
+                        // Center (or Right in 2-col mode): Preview Canvas
+                        VStack(spacing: 8) {
+                            previewCanvas
+                        }
+                        .frame(minWidth: 320, maxWidth: .infinity, minHeight: 180, maxHeight: .infinity)
+                        .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 10)
+
+                        // Right: Optional Right Template Slot or Scene Inspector (freely resizable, non-hideable)
+                        if showNativeInspectorInRightSlot {
+                            sceneInspectorView
+                                .frame(minWidth: 220, idealWidth: inspectorWidthForLayout, maxWidth: .infinity)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                        } else if let rightPanel = embeddedRightPanel {
+                            rightPanel
+                                .frame(minWidth: 200, idealWidth: 280, maxWidth: .infinity)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
                         }
                     }
-                    .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
+                    .frame(minHeight: 200, maxHeight: .infinity)
+
+                    // Bottom Timeline Tracks (freely resizable, non-hideable)
+                    timelineTrackView
+                        .frame(minHeight: 120, idealHeight: timelineHeightForLayout, maxHeight: .infinity)
+                        .background(Color(NSColor.windowBackgroundColor))
                 }
-            } else if useEmbeddedTemplateLayout {
-                HSplitView {
-                    // Left: Keynote Template Slot (always left for 2-col & 3-col templates)
-                    if let leftPanel = embeddedLeftPanel {
-                        leftPanel
-                            .frame(minWidth: 230, idealWidth: 290, maxWidth: 420)
-                            .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
-                    }
-
-                    // Center (or Right in 2-col mode): Preview Canvas (Playback Bar is unified in MovieMakerV3View)
-                    VStack(spacing: 12) {
-                        previewCanvas
-                    }
-                    .frame(minWidth: 420, maxWidth: .infinity)
-                    .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 12)
-
-                    // Right: Optional Right Template Slot (3-col templates only) or integrated Scene Inspector
-                    if showNativeInspectorInRightSlot {
-                        sceneInspectorView
-                            .frame(minWidth: 260, idealWidth: inspectorWidthForLayout, maxWidth: 420)
-                            .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                    } else if let rightPanel = embeddedRightPanel {
-                        rightPanel
-                            .frame(minWidth: 230, idealWidth: 290, maxWidth: 420)
-                            .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
-                    }
-                }
-
-                Divider()
-
-                // Bottom Timeline Tracks
-                timelineTrackView
-                    .frame(height: timelineHeightForLayout)
-                    .background(Color(NSColor.windowBackgroundColor))
             } else {
-                HSplitView {
-                    // Left: Preview & Scene Info
-                    VStack(spacing: 12) {
-                        previewCanvas
-                        playbackControlBar
-                    }
-                    .frame(minWidth: 420, maxWidth: .infinity)
-                    .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 12)
+                VSplitView {
+                    HSplitView {
+                        // Left: Preview & Scene Info
+                        VStack(spacing: 12) {
+                            previewCanvas
+                            playbackControlBar
+                        }
+                        .frame(minWidth: 360, maxWidth: .infinity)
+                        .padding(appState.layoutMode == "プレビュー最大化" ? 6 : 12)
 
-                    // Right: Inspector / Scene Properties
-                    if appState.layoutMode != "プレビュー最大化" {
+                        // Right: Inspector / Scene Properties (non-hideable, freely resizable)
                         sceneInspectorView
-                            .frame(minWidth: 260, idealWidth: inspectorWidthForLayout, maxWidth: 420)
+                            .frame(minWidth: 220, idealWidth: inspectorWidthForLayout, maxWidth: .infinity)
                             .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
                     }
+                    .frame(minHeight: 200, maxHeight: .infinity)
+
+                    // Bottom Timeline Tracks
+                    timelineTrackView
+                        .frame(minHeight: 120, idealHeight: timelineHeightForLayout, maxHeight: .infinity)
+                        .background(Color(NSColor.windowBackgroundColor))
                 }
-
-                Divider()
-
-                // Bottom Timeline Tracks
-                timelineTrackView
-                    .frame(height: timelineHeightForLayout)
-                    .background(Color(NSColor.windowBackgroundColor))
             }
         }
         .sheet(isPresented: $showExportSheet) {
@@ -857,12 +823,35 @@ public struct MovieMakerView: View {
     private var sceneInspectorView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("シーン設定インスペクター")
+                Text("選択されているシーン情報")
                     .font(.headline)
 
                 if appState.selectedSceneIndex < appState.movieScenes.count {
                     let scene = appState.movieScenes[appState.selectedSceneIndex]
+                    let thumbMedia = MovieSceneMediaResolver.resolve(scene: scene, index: appState.selectedSceneIndex, appState: appState)
                     VStack(alignment: .leading, spacing: 8) {
+                        // シーンサムネイル
+                        GroupBox("シーンサムネイル (#\(appState.selectedSceneIndex + 1))") {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(Color.black.opacity(0.85))
+                                if let img = thumbMedia.slideImage ?? thumbMedia.bgImage ?? thumbMedia.charImage {
+                                    Image(nsImage: img)
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fit)
+                                        .cornerRadius(5)
+                                } else {
+                                    VStack(spacing: 4) {
+                                        Image(systemName: "film").foregroundColor(.secondary)
+                                        Text(scene.displayCleanTitle).font(.caption2).foregroundColor(.white).lineLimit(1)
+                                    }
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 110)
+                            .clipped()
+                        }
+
                         Text("シーンタイトル:").font(.caption).foregroundColor(.secondary)
                         TextField("タイトル", text: Binding(
                             get: { scene.title },
@@ -1256,6 +1245,29 @@ public struct MovieMakerView: View {
                             .background(Color.orange.opacity(0.05))
                             .cornerRadius(6)
                             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.orange.opacity(0.2), lineWidth: 0.8))
+                        }
+
+                        Divider()
+
+                        // シーン更新履歴
+                        GroupBox("更新履歴") {
+                            let recent = Array(appState.historyRecords.prefix(8))
+                            if recent.isEmpty {
+                                Text("このシーンの更新履歴はまだありません。")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            } else {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    ForEach(Array(recent.enumerated()), id: \.offset) { _, entry in
+                                        Text("• \(entry)")
+                                            .font(.caption2)
+                                            .foregroundColor(.secondary)
+                                            .lineLimit(2)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
                     }
                 }

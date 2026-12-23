@@ -498,7 +498,7 @@ public final class V3StudioCoordinator: ObservableObject {
            !shortVer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return shortVer
         }
-        return "3.0.9"
+        return "3.2.0"
     }
     public static var versionString: String { appVersion }
     public static var displayVersion: String { "v\(appVersion)" }
@@ -516,6 +516,7 @@ public final class V3StudioCoordinator: ObservableObject {
     @Published public var previousDestination: V3AppDestination = .assetStudio
     @Published public var openPanelTabs: [V3AppDestination] = []
     @Published public var isPanelTabMode: Bool = true
+    @Published public var isMovieFullscreenActive: Bool = false
 
     // PaidApp deep-link category
     @Published public var paidAppInitialCategory: V3PaidCategory = .adsFree

@@ -14,21 +14,10 @@ public struct CharacterMakerView: View {
     @State private var isAIGeneratingPart: Bool = false
 
     @State private var showHomeScreen: Bool = false
-    @State private var canvasViewMode: CanvasViewMode = .composite
-    @State private var isHeaderBarsPinned: Bool = false
-    @State private var isHoveringTop: Bool = false
-    @State private var mouseMonitor: Any? = nil
-    @State private var keyMonitor: Any? = nil
-    @State private var showNativeInspector: Bool = false
-
-    private var shouldShowHeaderBars: Bool {
-        isHeaderBarsPinned || isHoveringTop
-    }
     @State private var selectedPartIndex: Int = 0
     @State private var showExportDialog: Bool = false
     @State private var showLoadDialog: Bool = false
     @State private var showAddPartDialog: Bool = false
-    @State private var showBottomTray: Bool = false
     @State private var exportImageFormat: String = "PNG (透過立ち絵)"
 
     // ツールモード
@@ -40,32 +29,32 @@ public struct CharacterMakerView: View {
     @State private var cropRectNorm: CGRect = CGRect(x: 0.2, y: 0.3, width: 0.6, height: 0.5)
     @State private var cropZoomFactor: Double = 1.5
 
-    // インスペクタータブ (5タブ式)
-    @State private var inspectorTab: InspectorTab = .layers
+    // 統合ネイティブSwiftUI基本機能セクション (Template 5)
+    @State private var inspectorTab: InspectorTab = .psd
+    @State private var usePSDStudioCanvas: Bool = false
 
     private let embeddedLeftPanel: AnyView?
     private let embeddedRightPanel: AnyView?
     private let useEmbeddedTemplateLayout: Bool
-    private let showLetterboxBars: Bool
-    private let useSlide7RightStackLayout: Bool
+    private let aspectRatio: V3AspectRatio
+    private let landscapeFramingMode: String
+    private let activeV3Template: CharacterMakerV3Template
 
     public init(
         embeddedLeftPanel: AnyView? = nil,
         embeddedRightPanel: AnyView? = nil,
         useEmbeddedTemplateLayout: Bool = false,
-        showLetterboxBars: Bool = false,
-        useSlide7RightStackLayout: Bool = false
+        aspectRatio: V3AspectRatio = .portrait,
+        landscapeFramingMode: String = "16:9",
+        activeV3Template: CharacterMakerV3Template = .template1AssetsDetail
     ) {
         self.embeddedLeftPanel = embeddedLeftPanel
         self.embeddedRightPanel = embeddedRightPanel
         self.useEmbeddedTemplateLayout = useEmbeddedTemplateLayout
-        self.showLetterboxBars = showLetterboxBars
-        self.useSlide7RightStackLayout = useSlide7RightStackLayout
-    }
-
-    public enum CanvasViewMode: String, CaseIterable {
-        case studio = "立絵スタジオ (一本化)"
-        case composite = "静止画キャンバス"
+        self.aspectRatio = aspectRatio
+        self.landscapeFramingMode = landscapeFramingMode
+        self.activeV3Template = activeV3Template
+        self._usePSDStudioCanvas = State(initialValue: PSDToolService.shared.isStudioModeRequested || PSDToolService.shared.pendingPSDFilePath != nil || !PSDToolService.shared.currentPSDFilePath.isEmpty)
     }
 
     enum CharacterMakerTool: String, CaseIterable {
@@ -128,123 +117,53 @@ public struct CharacterMakerView: View {
     }
 
     private var editorView: some View {
-        ZStack(alignment: .top) {
-            // メインエディタ領域 (Keynote CharacterMaker.key テンプレート統合レイアウト)
-            VStack(spacing: 0) {
-                if useEmbeddedTemplateLayout && useSlide7RightStackLayout {
-                    // Keynote CharacterMaker.key Slide 7: 左=画像プレビュー / 右上=素材スタジオ / 右下=詳細情報
-                    HSplitView {
-                        VStack(spacing: 0) {
-                            if showLetterboxBars {
-                                Rectangle().fill(Color.black).frame(height: 16)
-                            }
-                            integratedWorkspaceArea
-                                .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
-                            if showLetterboxBars {
-                                Rectangle().fill(Color.black).frame(height: 16)
-                            }
-                        }
+        Group {
+            if useEmbeddedTemplateLayout && activeV3Template == .template1AssetsDetail {
+                // Template 1 (素材スタジオ＆詳細情報):
+                // Left = Image Preview, Top-Right = Asset Studio, Bottom-Right = Detailed Info
+                // Freely resizable (NO maxWidth: 440 cap), non-hideable, NO bottom horizontal panel
+                HSplitView {
+                    framedPreviewViewport
+                        .frame(minWidth: 320, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
 
-                        VSplitView {
-                            if let topRight = embeddedLeftPanel {
-                                topRight
-                                    .frame(minHeight: 180, maxHeight: .infinity)
-                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
-                            }
-                            if let bottomRight = embeddedRightPanel {
-                                VStack(spacing: 0) {
-                                    bottomRight
-                                    if showNativeInspector || appState.layoutMode == "インスペクター重視" {
-                                        Divider()
-                                        inspectorSidebar
-                                    }
-                                }
+                    VSplitView {
+                        if let topRight = embeddedLeftPanel {
+                            topRight
                                 .frame(minHeight: 160, maxHeight: .infinity)
-                                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                            }
-                        }
-                        .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
-                    }
-                } else if useEmbeddedTemplateLayout {
-                    HSplitView {
-                        if let leftPanel = embeddedLeftPanel {
-                            leftPanel
-                                .frame(minWidth: 240, idealWidth: 300, maxWidth: 440)
                                 .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
                         }
-
-                        VStack(spacing: 0) {
-                            if showLetterboxBars {
-                                Rectangle().fill(Color.black).frame(height: 16)
-                            }
-                            integratedWorkspaceArea
-                                .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
-                            if showLetterboxBars {
-                                Rectangle().fill(Color.black).frame(height: 16)
-                            }
-                        }
-
-                        if let rightPanel = embeddedRightPanel {
-                            VStack(spacing: 0) {
-                                rightPanel
-                                if showNativeInspector || appState.layoutMode == "インスペクター重視" {
-                                    Divider()
-                                    inspectorSidebar
-                                }
-                            }
-                            .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
-                            .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                        } else if showNativeInspector || appState.layoutMode == "インスペクター重視" {
-                            inspectorSidebar
-                                .frame(minWidth: 320, idealWidth: inspectorWidthForLayout, maxWidth: 440)
+                        if let bottomRight = embeddedRightPanel {
+                            bottomRight
+                                .frame(minHeight: 140, maxHeight: .infinity)
                                 .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
                         }
                     }
-                } else {
-                    HSplitView {
-                        integratedWorkspaceArea
-                            .frame(minWidth: 460, maxWidth: .infinity)
-
-                        if showNativeInspector || appState.layoutMode == "インスペクター重視" {
-                            inspectorSidebar
-                                .frame(minWidth: 320, idealWidth: inspectorWidthForLayout, maxWidth: 440)
-                                .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-                        }
-                    }
+                    .frame(minWidth: 240, idealWidth: 320, maxWidth: .infinity)
                 }
+            } else if useEmbeddedTemplateLayout {
+                // Templates 2-7:
+                // Left = Unified Native Template Panel, Right = Image Preview ONLY (no right-side inspectorSidebar)
+                // Freely resizable (NO maxWidth: 440 cap), non-hideable, NO bottom horizontal panel
+                HSplitView {
+                    unifiedLeftTemplatePanel
+                        .frame(minWidth: 240, idealWidth: 340, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
+                        .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
 
-                // ボトムトレイ
-                if showBottomTray {
-                    Divider()
-                    bottomPartTray
-                        .frame(height: bottomTrayHeightForLayout)
-                        .background(Color(NSColor.windowBackgroundColor))
+                    framedPreviewViewport
+                        .frame(minWidth: 320, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
                 }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HSplitView {
+                    unifiedBasicFeaturesPanel
+                        .frame(minWidth: 240, idealWidth: 340, maxWidth: .infinity)
+                        .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
 
-            // 上部の白いバー群 (画面上部にカーソルを近付けた際に自動展開 / ピン留め固定時)
-            if shouldShowHeaderBars {
-                VStack(spacing: 0) {
-                    // 1. 仕様書スライド準拠の統一コントロールバー
-                    specControlBar
-
-                    Divider()
-
-                    // 2. Google図形描画 & PSDTool 統一ツールバー
-                    characterToolbar
-
-                    Divider()
+                    framedPreviewViewport
+                        .frame(minWidth: 320, maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
-                .background(Color(NSColor.windowBackgroundColor))
-                .shadow(color: Color.black.opacity(0.35), radius: 8, x: 0, y: 4)
-                .transition(.asymmetric(
-                    insertion: .move(edge: .top).combined(with: .opacity),
-                    removal: .move(edge: .top).combined(with: .opacity)
-                ))
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $showExportDialog) {
             exportDialogView
         }
@@ -255,528 +174,185 @@ public struct CharacterMakerView: View {
             addPartDialogView
         }
         .onAppear {
-            setupEventMonitors()
+            if psdService.isStudioModeRequested || psdService.pendingPSDFilePath != nil || !psdService.currentPSDFilePath.isEmpty {
+                usePSDStudioCanvas = true
+            }
             if appState.currentCharacter.parts.isEmpty || appState.currentCharacter.baseImagePath.isEmpty {
                 appState.loadCharacterPreset(name: appState.currentCharacter.name)
             }
         }
-        .onDisappear {
-            removeEventMonitors()
+        .onChange(of: psdService.isStudioModeRequested) { requested in
+            usePSDStudioCanvas = requested
+        }
+        .onChange(of: psdService.pendingPSDFilePath) { pending in
+            if pending != nil {
+                usePSDStudioCanvas = true
+            }
+        }
+        .onChange(of: psdService.currentPSDFilePath) { path in
+            if !path.isEmpty {
+                usePSDStudioCanvas = true
+            }
         }
     }
 
-    // MARK: - 上部白いバーのトグル (ショートカット / ボタン共通)
-    private func toggleHeaderBars() {
-        withAnimation(.easeInOut(duration: 0.2)) {
-            if isHeaderBarsPinned {
-                isHeaderBarsPinned = false
-                isHoveringTop = false
+    /// Landscape 6:4 viewport with exact proportional 16:9 black letterbox bars; Portrait 9:16; Square 1:1
+    private var framedPreviewViewport: some View {
+        ZStack {
+            Color(white: 0.12)
+            Group {
+                switch aspectRatio {
+                case .landscape:
+                    ZStack {
+                        Color.black
+                        if landscapeFramingMode.contains("16:9") {
+                            integratedWorkspaceArea
+                                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                        } else {
+                            integratedWorkspaceArea
+                        }
+                    }
+                    .aspectRatio(6.0 / 4.0, contentMode: .fit)
+                    .clipped()
+                case .portrait:
+                    integratedWorkspaceArea
+                        .aspectRatio(9.0 / 16.0, contentMode: .fit)
+                        .clipped()
+                case .square:
+                    integratedWorkspaceArea
+                        .aspectRatio(1.0, contentMode: .fit)
+                        .clipped()
+                }
+            }
+            .padding(8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private var unifiedLeftTemplatePanel: some View {
+        switch activeV3Template {
+        case .template5BasicFeatures:
+            unifiedBasicFeaturesPanel
+        case .template6PaidFeatures:
+            V3PaidTemplateGateView(software: .characterMaker, templateTitle: "有料機能一覧 (AI生成・拡張機能)") {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack {
+                            Text("有料機能一覧").font(.headline)
+                            Spacer()
+                            Button("TohoAIStudio↗️") {
+                                V3StudioCoordinator.shared.open(.tohoAIStudio)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                        aiCharacterGeneratorCard
+                        Divider()
+                        extensionsTabContent
+                    }
+                    .padding(12)
+                }
+            }
+        default:
+            if let leftPanel = embeddedLeftPanel {
+                leftPanel
             } else {
-                isHeaderBarsPinned = true
+                unifiedBasicFeaturesPanel
             }
         }
     }
 
-    // MARK: - マウスカーソル上部ホバー & キーボードショートカット検知
-    private func setupEventMonitors() {
-        // 1. マウスホバー監視 (画面最上部への接近を検知)
-        if mouseMonitor == nil {
-            mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved]) { event in
-                guard let window = NSApp.keyWindow else { return event }
-                let loc = event.locationInWindow
-                let winHeight = window.frame.height
-                let distFromTop = winHeight - loc.y
-
-                if isHeaderBarsPinned {
-                    return event
-                }
-
-                // 画面上部 28px 以内にカーソルが入ったら上部バーを展開
-                if distFromTop <= 28 {
-                    if !isHoveringTop {
-                        DispatchQueue.main.async {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                isHoveringTop = true
-                            }
-                        }
-                    }
-                } else if distFromTop > 88 {
-                    // 上部バー領域（約80px）より下に離れたら自動で隠す
-                    if isHoveringTop {
-                        DispatchQueue.main.async {
-                            withAnimation(.easeInOut(duration: 0.25)) {
-                                isHoveringTop = false
-                            }
-                        }
-                    }
-                }
-                return event
-            }
-        }
-
-        // 2. キーボードショートカット監視 (Esc, ⌘+\ で上部バーを即座に呼び出し/折りたたみ — ⌘+Tは横取りしない)
-        if keyMonitor == nil {
-            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { event in
-                let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-                let keyCode = event.keyCode
-
-                // keyCode 53: Esc
-                // keyCode 42: '\' (バックスラッシュ / 円マーク)
-                let isEsc = (keyCode == 53 && flags.isEmpty)
-                let isCmdBackslash = (flags.contains(.command) && (keyCode == 42 || keyCode == 24))
-
-                if isEsc || isCmdBackslash {
-                    DispatchQueue.main.async {
-                        toggleHeaderBars()
-                    }
-                    return nil // イベントを消費
-                }
-
-                return event
-            }
-        }
-    }
-
-    private func removeEventMonitors() {
-        if let monitor = mouseMonitor {
-            NSEvent.removeMonitor(monitor)
-            mouseMonitor = nil
-        }
-        if let monitor = keyMonitor {
-            NSEvent.removeMonitor(monitor)
-            keyMonitor = nil
-        }
-    }
-
-    private var bottomTrayHeightForLayout: CGFloat {
-        switch appState.layoutMode {
-        case "タイムライン重視": return 190
-        case "キャンバス最大化": return 110
-        case "インスペクター重視": return 120
-        default: return 140
-        }
-    }
-
-    private var inspectorWidthForLayout: CGFloat {
-        switch appState.layoutMode {
-        case "インスペクター重視": return 400
-        case "タイムライン重視": return 330
-        case "PSDTool重視": return 380
-        default: return 360
-        }
-    }
-
-
-    // MARK: - 1. コントロールバー (仕様書 Slide-3467568 準拠)
-    private var specControlBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    Image(systemName: "person.crop.artframe")
-                        .foregroundColor(.accentColor)
-                    Text("キャラクターメーカー")
-                        .font(.caption)
-                        .bold()
-                    Text("(Google図形描画 × PSDTool)")
-                        .font(.system(size: 9))
-                        .foregroundColor(.secondary)
-                }
-
-                Button(action: { showHomeScreen = true }) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "house.fill")
-                        Text("ホーム")
-                    }
-                    .font(.caption2)
+    /// Template 5 (基本機能一覧): Unifies ALL 東方キャラ立ち絵スタジオ & native SwiftUI editing controls
+    private var unifiedBasicFeaturesPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Text("基本機能一覧").font(.headline)
+                Spacer()
+                Button(action: { psdService.openLocalPSDFileDialog() }) {
+                    Label("PSD読込", systemImage: "doc.badge.plus").font(.caption2)
                 }
                 .buttonStyle(.bordered)
-                .help("仕様書スライド193のホーム画面を表示します")
-
-                // レイアウトモード切り替え
-                HStack(spacing: 3) {
-                    Text("レイアウト:").font(.system(size: 10)).foregroundColor(.secondary)
-                    Picker("", selection: $appState.layoutMode) {
-                        Text("標準").tag("標準")
-                        Text("キャンバス最大化").tag("キャンバス最大化")
-                        Text("インスペクター重視").tag("インスペクター重視")
-                        Text("タイムライン重視").tag("タイムライン重視")
-                    }
-                    .pickerStyle(.menu)
-                    .frame(width: 105)
+                .controlSize(.small)
+                Button(action: { showExportDialog = true }) {
+                    Label("書き出し", systemImage: "square.and.arrow.up").font(.caption2)
                 }
-
-                // パーツトレイ表示トグル
-                Button(action: { showBottomTray.toggle() }) {
-                    HStack(spacing: 3) {
-                        Image(systemName: showBottomTray ? "rectangle.bottomthird.inset.filled" : "rectangle")
-                        Text("トレイ")
-                    }
-                    .font(.caption2)
-                }
-                .buttonStyle(.bordered)
-
-                Spacer(minLength: 8)
-
-                // 日時 & アカウント & メモリ情報（動的取得）
-                let totalGB = Int(ProcessInfo.processInfo.physicalMemory / 1_073_741_824)
-                let userLabel = NanndemoyaWebKitBridge.shared.receivedProfile?.name ?? NSUserName()
-                Text("\(controlBarTimestamp) (\(userLabel))  物理メモリ: \(totalGB)GB")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundColor(.secondary)
-
-                Divider().frame(height: 12)
-
-                // アプリ拡張バッジ
-                HStack(spacing: 4) {
-                    extensionBadge(title: "PSDTool", isUnlocked: true)
-                    extensionBadge(title: "Photoshop", isUnlocked: appState.unlockedExtensions.contains("Photoshop非搭載機能"))
-                    extensionBadge(title: "Pixelmator", isUnlocked: appState.unlockedExtensions.contains("PixelmatorPro非搭載機能"))
-                    extensionBadge(title: "独自機能", isUnlocked: appState.unlockedExtensions.contains("リモートサポート＆独自機能"))
-                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 3)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .controlSize(.small)
-        .background(Color(NSColor.windowBackgroundColor))
-    }
+            .padding(.top, 8)
+            .padding(.bottom, 6)
 
-    private func extensionBadge(title: String, isUnlocked: Bool) -> some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(isUnlocked ? Color.green : Color.secondary.opacity(0.5))
-                .frame(width: 6, height: 6)
-            Text(title).font(.system(size: 10))
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(Color.secondary.opacity(0.12))
-        .cornerRadius(4)
-    }
+            Picker("", selection: $inspectorTab) {
+                Text("キャラ/PSD").tag(InspectorTab.psd)
+                Text("レイヤー").tag(InspectorTab.layers)
+                Text("変形").tag(InspectorTab.transform)
+                Text("色彩").tag(InspectorTab.color)
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 8)
 
-    private var controlBarTimestamp: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy/MM/dd HH:mm"
-        return formatter.string(from: Date())
-    }
+            Divider()
 
-    // MARK: - 2. ツールバー (Google図形描画 & PSDTool 統一スタイル)
-    private var characterToolbar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                // キャラクター選択・プリセット
-                Menu {
-                    Button("博麗霊夢 (主人公)") { appState.loadCharacterPreset(name: "博麗霊夢") }
-                    Button("霧雨魔理沙 (箒・帽子パーツ付)") { appState.loadCharacterPreset(name: "霧雨魔理沙") }
-                    Button("古明地こいし (第3の目パーツ付)") { appState.loadCharacterPreset(name: "古明地こいし") }
-                    Button("十六夜咲夜 (紅魔館メイド)") { appState.loadCharacterPreset(name: "十六夜咲夜") }
-                    Button("魂魄妖夢 (半人半霊)") { appState.loadCharacterPreset(name: "魂魄妖夢") }
-                } label: {
-                    HStack(spacing: 2) {
-                        Text(appState.currentCharacter.name)
-                            .font(.caption)
-                            .bold()
-                            .lineLimit(1)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 8))
-                    }
-                }
-                .menuStyle(.borderlessButton)
-                .frame(maxWidth: 95)
-
-                Divider().frame(height: 14)
-
-                // 表情差分ピッカー (リポジトリ実画像と連動)
-                HStack(spacing: 2) {
-                    Text("表情:").font(.system(size: 10)).foregroundColor(.secondary)
-                    Picker("", selection: Binding(
-                        get: { appState.currentCharacter.expression },
-                        set: { newExp in
-                            appState.saveUndoSnapshot()
-                            appState.currentCharacter.expression = newExp
-                            let expressions = imageService.findCharacterExpressions(characterName: appState.currentCharacter.name)
-                            if let path = expressions[newExp] {
-                                appState.currentCharacter.baseImagePath = path
-                                if let idx = appState.currentCharacter.parts.firstIndex(where: { $0.name.contains("本体") || $0.name.contains("ベース") }) {
-                                    appState.currentCharacter.parts[idx].assetPath = path
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    switch inspectorTab {
+                    case .psd:
+                        psdTabContent
+                        Divider()
+                        GroupBox("立ち絵スタジオ キャンバス操作＆書き出し") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(spacing: 6) {
+                                    Text("背景:").font(.caption2).foregroundColor(.secondary)
+                                    ForEach([("透過", "checker"), ("暗", "dark"), ("白", "white"), ("GB", "green"), ("BB", "blue")], id: \.1) { label, key in
+                                        Button(label) { psdService.setCanvasBackground(key) }
+                                            .buttonStyle(.bordered)
+                                            .controlSize(.mini)
+                                    }
                                 }
-                                appState.log("表情を『\(newExp)』に変更しました: \(path)")
+                                HStack(spacing: 6) {
+                                    Button("左右反転") { psdService.toggleFlipX() }
+                                    Button("自動トリミング") { psdService.toggleAutoTrim() }
+                                    Button("ズームリセット") { psdService.triggerStudioButton(id: "btnZoomFit") }
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                HStack(spacing: 6) {
+                                    Button("PNG/JPG/PXD/PSD書き出し…") { showExportDialog = true }
+                                        .buttonStyle(.borderedProminent)
+                                        .controlSize(.small)
+                                    Button("素材スタジオ登録") { psdService.requestExport(target: "materialStudio") }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                }
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                    )) {
-                        Text("通常").tag("通常")
-                        Text("微笑").tag("微笑")
-                        Text("笑顔").tag("笑顔")
-                        Text("怒り").tag("怒り")
-                        Text("驚き").tag("驚き")
-                        Text("泣く").tag("泣く")
-                        Text("困惑").tag("困惑")
-                        Text("不満").tag("不満")
-                        Text("余裕").tag("余裕")
-                    }
-                    .pickerStyle(.menu)
-                    .frame(width: 65)
-                }
-
-                Divider().frame(height: 14)
-
-                // 前後反転ボタン（前面 ↔ 背面/背中側）
-                Button(action: {
-                    appState.toggleCharacterFacingDirection()
-                }) {
-                    HStack(spacing: 2) {
-                        Image(systemName: appState.currentCharacter.isBackView ? "figure.walk.arrival" : "figure.stand")
-                        Text(appState.currentCharacter.isBackView ? "🔙 背面" : "👤 正面")
-                    }
-                    .font(.system(size: 10))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 3)
-                    .background(appState.currentCharacter.isBackView ? Color.purple.opacity(0.85) : Color.accentColor.opacity(0.12))
-                    .foregroundColor(appState.currentCharacter.isBackView ? .white : .primary)
-                    .cornerRadius(4)
-                }
-                .buttonStyle(.plain)
-                .help("キャラクターを前後反転（背中側と正面の表示切り替え）")
-
-                Divider().frame(height: 14)
-
-                // ツール切り替えボタングループ
-                HStack(spacing: 2) {
-                    toolButton(tool: .select, icon: "arrow.up.left", label: "選択")
-                    toolButton(tool: .move, icon: "hand.raised", label: "移動")
-
-                    Button(action: {
-                        activeTool = .eyedropper
-                        inspectorTab = .color
-                        startEyedropperSampling()
-                    }) {
-                        HStack(spacing: 2) {
-                            Image(systemName: "eyedropper.halffull")
-                            Text("スポイト")
-                        }
-                        .font(.system(size: 10))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 3)
-                        .background(activeTool == .eyedropper ? Color.accentColor : Color.clear)
-                        .foregroundColor(activeTool == .eyedropper ? .white : .primary)
-                        .cornerRadius(4)
-                    }
-                    .buttonStyle(.plain)
-                    .help("立ち絵や画面から色をスポイトで読み取り、ピンポイント色変えを行います")
-
-                    Button(action: {
-                        isTrimmingMode.toggle()
-                        if isTrimmingMode {
-                            appState.log("キャラクターメーカー: トリミングモードを開始しました。キャンバス上で切り取り枠を調整してください")
-                        }
-                    }) {
-                        HStack(spacing: 2) {
-                            Image(systemName: "crop")
-                            Text("トリム")
-                        }
-                        .font(.system(size: 10))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 3)
-                        .background(isTrimmingMode ? Color.accentColor : Color.clear)
-                        .foregroundColor(isTrimmingMode ? .white : .primary)
-                        .cornerRadius(4)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button(action: {
-                        appState.performCharacterSplit()
-                    }) {
-                        HStack(spacing: 2) {
-                            Image(systemName: "scissors")
-                            Text("分割")
-                        }
-                        .font(.system(size: 10))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 3)
-                        .background(Color.secondary.opacity(0.12))
-                        .cornerRadius(4)
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Divider().frame(height: 14)
-
-                // 一本化立絵スタジオ / 静止画キャンバス 切替
-                Picker("", selection: $canvasViewMode) {
-                    Label("立絵スタジオ", systemImage: "sparkles").tag(CanvasViewMode.studio)
-                    Label("キャンバス", systemImage: "paintbrush").tag(CanvasViewMode.composite)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 175)
-
-                Divider().frame(height: 14)
-
-                // 東方PSDクイックメニュー
-                Menu {
-                    ForEach(psdService.availablePresets) { preset in
-                        Button("\(preset.name) (\(preset.detail))") {
-                            psdService.loadPSD(filePath: preset.path)
-                        }
-                    }
-                    Divider()
-                    Button("外部PSD/ZIPファイルを開く...") {
-                        psdService.openLocalPSDFileDialog()
-                    }
-                } label: {
-                    HStack(spacing: 2) {
-                        Image(systemName: "folder.badge.gearshape")
-                        Text(psdService.currentPsdName.isEmpty ? "東方PSD" : psdService.currentPsdName)
-                            .font(.system(size: 10))
-                            .lineLimit(1)
-                        Image(systemName: "chevron.down").font(.system(size: 7))
+                    case .layers:
+                        layersTabContent
+                    case .transform:
+                        transformTabContent
+                    case .color:
+                        colorTabContent
+                    case .extensions:
+                        extensionsTabContent
                     }
                 }
-                .menuStyle(.borderlessButton)
-                .frame(maxWidth: 105)
-
-                // インスペクター表示トグル
-                Button(action: { showNativeInspector.toggle() }) {
-                    HStack(spacing: 2) {
-                        Image(systemName: showNativeInspector ? "sidebar.right" : "sidebar.trailing")
-                        Text("詳細")
-                    }
-                    .font(.system(size: 10))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 3)
-                    .background(showNativeInspector ? Color.accentColor.opacity(0.15) : Color.clear)
-                    .cornerRadius(4)
-                }
-                .buttonStyle(.plain)
-                .help("AI差分生成やパーツ詳細設定サイドバーを表示/非表示にします")
-
-                // ズーム
-                HStack(spacing: 2) {
-                    Button(action: { canvasZoom = max(0.5, canvasZoom - 0.25) }) {
-                        Image(systemName: "minus.magnifyingglass")
-                            .font(.system(size: 10))
-                    }
-                    .buttonStyle(.plain)
-
-                    Text("\(Int(canvasZoom * 100))%")
-                        .font(.system(size: 9, design: .monospaced))
-                        .frame(width: 30)
-
-                    Button(action: { canvasZoom = min(2.5, canvasZoom + 0.25) }) {
-                        Image(systemName: "plus.magnifyingglass")
-                            .font(.system(size: 10))
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Spacer(minLength: 6)
-
-                // バー固定 / 自動で隠す (ホバー表示) 切り替えボタン (ショートカット: ⌘\ または Esc)
-                Button(action: {
-                    toggleHeaderBars()
-                }) {
-                    HStack(spacing: 3) {
-                        Image(systemName: isHeaderBarsPinned ? "pin.fill" : "pin")
-                            .font(.system(size: 9))
-                        Text(isHeaderBarsPinned ? "固定中 (⌘\\)" : "自動隠蔽")
-                            .font(.system(size: 10))
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(isHeaderBarsPinned ? Color.accentColor : Color.secondary.opacity(0.15))
-                    .foregroundColor(isHeaderBarsPinned ? .white : .primary)
-                    .cornerRadius(4)
-                }
-                .buttonStyle(.plain)
-                .help("上の白いバーの固定/自動隠蔽を切り替えます。ショートカットキー: ⌘+\\ (または Esc)")
-
-                // アクションボタングループ
-                HStack(spacing: 4) {
-                    // ✨ AI立ち絵生成ショートカット
-                    Button(action: {
-                        inspectorTab = .extensions
-                    }) {
-                        HStack(spacing: 2) {
-                            Image(systemName: "sparkles")
-                            Text("AI生成")
-                        }
-                        .font(.system(size: 10))
-                    }
-                    .buttonStyle(.bordered)
-                    .help("登録済みの外部AI画像生成APIを使って立ち絵パーツや背景を即座に生成します")
-
-                    // PSDToolで選んだ差分をキャンバスへ瞬時に取り込むボタン
-                    Button(action: {
-                        psdService.requestExport(target: "characterMaker")
-                    }) {
-                        Label("差分反映", systemImage: "arrow.down.doc.fill")
-                            .font(.system(size: 10))
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .help("PSDToolの現在の差分合成画像をキャラクターメーカーに取り込みます")
-
-                    Button(action: { showLoadDialog = true }) {
-                        Label("読込", systemImage: "folder")
-                            .font(.system(size: 10))
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button(action: {
-                        appState.performRegenerate()
-                    }) {
-                        Label("再生成", systemImage: "arrow.counterclockwise")
-                            .font(.system(size: 10))
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button(action: {
-                        appState.performCreateMaterialFromCurrent()
-                    }) {
-                        Label("素材保存", systemImage: "tray.and.arrow.down")
-                            .font(.system(size: 10))
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button(action: { showExportDialog = true }) {
-                        Label("書出", systemImage: "square.and.arrow.up")
-                            .font(.system(size: 10))
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
+                .padding(12)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .controlSize(.small)
-        .background(Color(NSColor.controlBackgroundColor).opacity(0.4))
     }
 
-    private func toolButton(tool: CharacterMakerTool, icon: String, label: String) -> some View {
-        Button(action: { activeTool = tool }) {
-            HStack(spacing: 2) {
-                Image(systemName: icon)
-                Text(label)
-            }
-            .font(.system(size: 10))
-            .padding(.horizontal, 5)
-            .padding(.vertical, 3)
-            .background(activeTool == tool ? Color.accentColor : Color.clear)
-            .foregroundColor(activeTool == tool ? .white : .primary)
-            .cornerRadius(4)
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - 3. 統合ワークスペース領域 (一本化立絵スタジオ / 静止画キャンバス)
+    // MARK: - 3. 統合ワークスペース領域 (一本化プレビュー)
     private var integratedWorkspaceArea: some View {
         VStack(spacing: 0) {
-            switch canvasViewMode {
-            case .studio:
+            if usePSDStudioCanvas {
                 psdToolHostArea
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            case .composite:
+            } else {
                 mainCanvasArea
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -1087,40 +663,6 @@ public struct CharacterMakerView: View {
                     .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
             )
             .offset(x: cropX, y: cropY)
-        }
-    }
-
-    // MARK: - 4. インスペクターサイドバー (右側)
-    private var inspectorSidebar: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // タブピッカー
-            Picker("", selection: $inspectorTab) {
-                ForEach(InspectorTab.allCases, id: \.self) { tab in
-                    Text(tab.rawValue).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .padding(10)
-
-            Divider()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    switch inspectorTab {
-                    case .layers:
-                        layersTabContent
-                    case .transform:
-                        transformTabContent
-                    case .color:
-                        colorTabContent
-                    case .psd:
-                        psdTabContent
-                    case .extensions:
-                        extensionsTabContent
-                    }
-                }
-                .padding(12)
-            }
         }
     }
 
@@ -2083,13 +1625,13 @@ public struct CharacterMakerView: View {
                         .foregroundColor(.secondary)
 
                     HStack(spacing: 8) {
-                        Button(action: { canvasViewMode = .studio }) {
+                        Button(action: { usePSDStudioCanvas = true }) {
                             Label("🌸 立絵スタジオを開く", systemImage: "arrow.up.forward.app")
                         }
                         .buttonStyle(.borderedProminent)
 
                         Button("外部PSDを開く...") {
-                            canvasViewMode = .studio
+                            usePSDStudioCanvas = true
                             psdService.openLocalPSDFileDialog()
                         }
                         .buttonStyle(.bordered)
@@ -2102,7 +1644,7 @@ public struct CharacterMakerView: View {
                         HStack(spacing: 6) {
                             ForEach(psdService.availablePresets.prefix(8)) { preset in
                                 Button(preset.characterName) {
-                                    canvasViewMode = .studio
+                                    usePSDStudioCanvas = true
                                     psdService.loadPSD(filePath: preset.path)
                                 }
                                 .buttonStyle(.bordered)
@@ -2442,7 +1984,7 @@ public struct CharacterMakerView: View {
 
                     HStack(spacing: 8) {
                         Button(action: {
-                            canvasViewMode = .studio
+                            usePSDStudioCanvas = true
                             psdService.loadPSDToolPage()
                         }) {
                             Label("立絵スタジオ表示", systemImage: "sparkles")
@@ -2451,7 +1993,7 @@ public struct CharacterMakerView: View {
                         .font(.caption)
 
                         Button(action: {
-                            canvasViewMode = .composite
+                            usePSDStudioCanvas = false
                         }) {
                             Label("静止画キャンバス", systemImage: "paintbrush")
                         }
@@ -2557,7 +2099,7 @@ public struct CharacterMakerView: View {
                     ForEach(psdService.availablePresets) { preset in
                         Button(action: {
                             psdService.loadPSD(filePath: preset.path)
-                            canvasViewMode = .studio
+                            usePSDStudioCanvas = true
                         }) {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -2581,146 +2123,6 @@ public struct CharacterMakerView: View {
                 }
                 .padding(6)
             }
-        }
-    }
-
-    // MARK: - 5. ボトムトレイ: 表情差分 & パーツ構成ストリップ (MovieMaker等の下部UIと統一)
-    private var bottomPartTray: some View {
-        VStack(spacing: 0) {
-            // トレイヘッダーバー
-            HStack(spacing: 8) {
-                Image(systemName: "square.grid.3x1.below.line.grid.1x2")
-                    .foregroundColor(.accentColor)
-                    .font(.caption)
-                Text("表情差分 & パーツ構成ストリップ")
-                    .font(.caption)
-                    .bold()
-
-                Spacer()
-
-                // ステータス表示
-                Text(psdService.statusMessage)
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-
-                Divider().frame(height: 12)
-
-                Button(action: { showAddPartDialog = true }) {
-                    Label("パーツ追加", systemImage: "plus")
-                        .font(.caption2)
-                }
-                .buttonStyle(.bordered)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(Color(NSColor.controlBackgroundColor).opacity(0.8))
-
-            Divider()
-
-            // トレイコンテンツ (表情差分 + パーツ一覧)
-            HStack(spacing: 12) {
-                // 左: 表情差分クイックカード一覧
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("表情プリセット")
-                        .font(.system(size: 10))
-                        .foregroundColor(.secondary)
-
-                    let expressions = ["通常", "微笑", "笑顔", "怒り", "驚き", "泣く", "困惑", "不満", "余裕"]
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(expressions, id: \.self) { exp in
-                                let isSelected = (appState.currentCharacter.expression == exp)
-                                Button(action: {
-                                    appState.saveUndoSnapshot()
-                                    appState.currentCharacter.expression = exp
-                                    let dict = imageService.findCharacterExpressions(characterName: appState.currentCharacter.name)
-                                    if let path = dict[exp] {
-                                        appState.currentCharacter.baseImagePath = path
-                                        if let idx = appState.currentCharacter.parts.firstIndex(where: { $0.name.contains("本体") || $0.name.contains("ベース") }) {
-                                            appState.currentCharacter.parts[idx].assetPath = path
-                                        }
-                                        appState.log("表情を『\(exp)』に変更しました: \(path)")
-                                    }
-                                }) {
-                                    VStack(spacing: 2) {
-                                        RoundedRectangle(cornerRadius: 4)
-                                            .fill(isSelected ? Color.accentColor.opacity(0.3) : Color.secondary.opacity(0.12))
-                                            .frame(width: 46, height: 46)
-                                            .overlay(
-                                                Text(expressionEmoji(for: exp))
-                                                    .font(.title3)
-                                            )
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 4)
-                                                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
-                                            )
-                                        Text(exp)
-                                            .font(.system(size: 9))
-                                            .foregroundColor(isSelected ? .accentColor : .primary)
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                }
-                .frame(width: 320)
-
-                Divider()
-
-                // 右: パーツ構成ストリップ
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("構成パーツ・レイヤー (\(appState.currentCharacter.parts.count)個)")
-                        .font(.system(size: 10))
-                        .foregroundColor(.secondary)
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(0..<appState.currentCharacter.parts.count, id: \.self) { idx in
-                                let part = appState.currentCharacter.parts[idx]
-                                let isSelected = (selectedPartIndex == idx)
-
-                                HStack(spacing: 6) {
-                                    // 目のアイコン (可視性)
-                                    Button(action: {
-                                        appState.saveUndoSnapshot()
-                                        appState.currentCharacter.parts[idx].isVisible.toggle()
-                                    }) {
-                                        Image(systemName: part.isVisible ? "eye.fill" : "eye.slash")
-                                            .foregroundColor(part.isVisible ? .primary : .secondary)
-                                            .font(.caption2)
-                                    }
-                                    .buttonStyle(.plain)
-
-                                    // パーツサムネイル & 名前
-                                    Button(action: { selectedPartIndex = idx }) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(part.name)
-                                                .font(.caption2)
-                                                .bold()
-                                                .lineLimit(1)
-                                            Text("\(Int(part.opacity * 100))% | \(part.blendMode)")
-                                                .font(.system(size: 9))
-                                                .foregroundColor(.secondary)
-                                        }
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 6)
-                                .background(isSelected ? Color.accentColor.opacity(0.2) : Color.secondary.opacity(0.1))
-                                .cornerRadius(6)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
         }
     }
 

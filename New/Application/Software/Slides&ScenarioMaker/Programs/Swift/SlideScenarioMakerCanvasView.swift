@@ -32,18 +32,24 @@ public struct SlideScenarioMakerView: View {
 
     private let useEmbeddedTemplateLayout: Bool
     private let slideOnlyMode: Bool
-    private let fullWidthBottomNotes: Bool
+    private let aspectRatio: V3AspectRatio
+    private let activeV3Template: SlidesV3Template
+    private let addSlideTrigger: Int
     private let embeddedRightPanel: AnyView?
 
     public init(
         useEmbeddedTemplateLayout: Bool = false,
         slideOnlyMode: Bool = false,
-        fullWidthBottomNotes: Bool = false,
+        aspectRatio: V3AspectRatio = .landscape,
+        activeV3Template: SlidesV3Template = .t2ListAndNotes,
+        addSlideTrigger: Int = 0,
         embeddedRightPanel: AnyView? = nil
     ) {
         self.useEmbeddedTemplateLayout = useEmbeddedTemplateLayout
         self.slideOnlyMode = slideOnlyMode
-        self.fullWidthBottomNotes = fullWidthBottomNotes
+        self.aspectRatio = aspectRatio
+        self.activeV3Template = activeV3Template
+        self.addSlideTrigger = addSlideTrigger
         self.embeddedRightPanel = embeddedRightPanel
     }
 
@@ -179,36 +185,50 @@ public struct SlideScenarioMakerView: View {
 
             Divider()
 
-            // Main Split Editor - Keynote Slides&ScenarioMaker.key 準拠の統合レイアウト
+            // Main Split Editor - Keynote Slides&ScenarioMaker.key 準拠の統合レイアウト（全パネル自由リサイズ・非表示不可）
             if useEmbeddedTemplateLayout {
                 if slideOnlyMode {
-                    // テンプレート1: スライドのみ (横長専用)
+                    // テンプレート1: スライドのみ (横長専用・キャンバス周辺ツールバー非表示)
                     slideCanvasView
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(8)
                         .id(appState.slideAssetsVersion)
-                } else if fullWidthBottomNotes {
-                    // 縦長・正方形スライド: 上段=[スライド一覧 | スライド | (任意)右テンプレート] / 下段全幅=[ノート]
+                } else if aspectRatio != .landscape && activeV3Template == .t2ListAndNotes {
+                    // 縦長・正方形 テンプレート2: 左=スライド一覧 / 中央=スライド / 右=ノート (画面下部ノートは非表示)
+                    HSplitView {
+                        slideThumbnailListView
+                            .frame(minWidth: 190, idealWidth: 230, maxWidth: .infinity)
+                            .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
+
+                        slideCanvasView
+                            .frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(8)
+
+                        scenarioNotesView
+                            .frame(minWidth: 240, idealWidth: 320, maxWidth: .infinity)
+                            .background(Color(NSColor.controlBackgroundColor).opacity(0.3))
+                    }
+                    .id(appState.slideAssetsVersion)
+                } else if aspectRatio != .landscape {
+                    // 縦長・正方形 テンプレート3〜11: 上段=[スライド一覧 | スライド | 右テンプレート] / 下段全幅=[ノート]
                     VSplitView {
                         HSplitView {
                             slideThumbnailListView
-                                .frame(minWidth: 190, idealWidth: 230, maxWidth: 300)
+                                .frame(minWidth: 190, idealWidth: 230, maxWidth: .infinity)
                                 .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
 
                             slideCanvasView
-                                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+                                .frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity)
                                 .padding(8)
 
-                            if let rightPanel = embeddedRightPanel {
-                                rightPanel
-                                    .frame(minWidth: 240, idealWidth: 300, maxWidth: 420)
-                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
-                            }
+                            resolvedEmbeddedRightPanel
+                                .frame(minWidth: 240, idealWidth: 320, maxWidth: .infinity)
+                                .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
                         }
-                        .frame(minHeight: 340, maxHeight: .infinity)
+                        .frame(minHeight: 240, maxHeight: .infinity)
 
                         scenarioNotesView
-                            .frame(minHeight: 150, idealHeight: 200, maxHeight: 320)
+                            .frame(minHeight: 130, idealHeight: 200, maxHeight: .infinity)
                             .background(Color(NSColor.controlBackgroundColor).opacity(0.3))
                     }
                     .id(appState.slideAssetsVersion)
@@ -216,23 +236,23 @@ public struct SlideScenarioMakerView: View {
                     // 横長スライド: [スライド一覧 | 上:スライド + 下:ノート | (任意)右テンプレート]
                     HSplitView {
                         slideThumbnailListView
-                            .frame(minWidth: 190, idealWidth: 230, maxWidth: 300)
+                            .frame(minWidth: 190, idealWidth: 230, maxWidth: .infinity)
                             .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
 
                         VSplitView {
                             slideCanvasView
-                                .frame(minWidth: 380, maxWidth: .infinity, minHeight: 300, maxHeight: .infinity)
+                                .frame(minWidth: 320, maxWidth: .infinity, minHeight: 220, maxHeight: .infinity)
                                 .padding(8)
 
                             scenarioNotesView
-                                .frame(minHeight: 140, idealHeight: 190, maxHeight: 300)
+                                .frame(minHeight: 130, idealHeight: 190, maxHeight: .infinity)
                                 .background(Color(NSColor.controlBackgroundColor).opacity(0.3))
                         }
-                        .frame(minWidth: 380, maxWidth: .infinity)
+                        .frame(minWidth: 320, maxWidth: .infinity)
 
-                        if let rightPanel = embeddedRightPanel {
-                            rightPanel
-                                .frame(minWidth: 240, idealWidth: 300, maxWidth: 420)
+                        if activeV3Template != .t2ListAndNotes {
+                            resolvedEmbeddedRightPanel
+                                .frame(minWidth: 240, idealWidth: 320, maxWidth: .infinity)
                                 .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
                         }
                     }
@@ -241,19 +261,16 @@ public struct SlideScenarioMakerView: View {
             } else {
                 // Main Split Editor (Slides List + Slide Editor + Scenario Notebook)
                 HSplitView {
-                    // Left: Slide Thumbnails
                     slideThumbnailListView
-                        .frame(minWidth: 200, idealWidth: 240, maxWidth: 300)
+                        .frame(minWidth: 190, idealWidth: 240, maxWidth: .infinity)
                         .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
 
-                    // Center: Slide Visual Canvas
                     slideCanvasView
-                        .frame(minWidth: 380, maxWidth: .infinity)
+                        .frame(minWidth: 320, maxWidth: .infinity)
                         .padding(8)
 
-                    // Right: Scenario & Presenter Notes
                     scenarioNotesView
-                        .frame(minWidth: 260, idealWidth: 300, maxWidth: 400)
+                        .frame(minWidth: 240, idealWidth: 300, maxWidth: .infinity)
                         .background(Color(NSColor.controlBackgroundColor).opacity(0.3))
                 }
                 .id(appState.slideAssetsVersion)
@@ -263,9 +280,27 @@ public struct SlideScenarioMakerView: View {
             unifiedSlideModalView
         }
         .onAppear {
+            if appState.slides.indices.contains(appState.selectedSceneIndex) {
+                selectedSlideIdx = appState.selectedSceneIndex
+            }
             if appState.activeModal == .slideLoader || appState.activeModal == .slideRecognitionPopup {
                 showUnifiedModal = true
                 appState.activeModal = nil
+            }
+        }
+        .onChange(of: selectedSlideIdx) { newIdx in
+            if appState.selectedSceneIndex != newIdx {
+                appState.selectedSceneIndex = newIdx
+            }
+        }
+        .onChange(of: appState.selectedSceneIndex) { newIdx in
+            if appState.slides.indices.contains(newIdx), selectedSlideIdx != newIdx {
+                selectedSlideIdx = newIdx
+            }
+        }
+        .onChange(of: addSlideTrigger) { _ in
+            if addSlideTrigger > 0 {
+                addNewSlide()
             }
         }
         .onChange(of: appState.activeModal) { newModal in
@@ -273,6 +308,17 @@ public struct SlideScenarioMakerView: View {
                 showUnifiedModal = true
                 appState.activeModal = nil
             }
+        }
+    }
+
+    @ViewBuilder
+    private var resolvedEmbeddedRightPanel: some View {
+        if activeV3Template == .t5SlideInfo {
+            slideDetailedInspectorView
+        } else if let rightPanel = embeddedRightPanel {
+            rightPanel
+        } else {
+            EmptyView()
         }
     }
 
@@ -320,26 +366,33 @@ public struct SlideScenarioMakerView: View {
             List(0..<appState.slides.count, id: \.self) { idx in
                 let slide = appState.slides[idx]
                 HStack(alignment: .top, spacing: 8) {
-                    // スライド画面サムネイル (16:9)
+                    // スライド画面サムネイル (選択中の形式 16:9 / 9:16 / 1:1 に動的連動)
+                    let thumbSize: CGSize = {
+                        switch aspectRatio {
+                        case .landscape: return CGSize(width: 58, height: 33)
+                        case .portrait: return CGSize(width: 28, height: 50)
+                        case .square: return CGSize(width: 42, height: 42)
+                        }
+                    }()
                     let resolvedPath = currentSlideImagePath(for: slide)
                     if let imgPath = resolvedPath, let thumbImg = resolveImage(path: imgPath, name: nil, subfolder: nil) {
                         Image(nsImage: thumbImg)
                             .resizable()
-                            .aspectRatio(16/9, contentMode: .fit)
-                            .frame(width: 58, height: 33)
+                            .aspectRatio(aspectRatio.ratioValue, contentMode: .fit)
+                            .frame(width: thumbSize.width, height: thumbSize.height)
                             .cornerRadius(3)
                             .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.secondary.opacity(0.3), lineWidth: 0.5))
                     } else if let bgImg = resolveImage(path: slide.backgroundImagePath, name: slide.backgroundName, subfolder: "背景") {
                         Image(nsImage: bgImg)
                             .resizable()
-                            .aspectRatio(16/9, contentMode: .fit)
-                            .frame(width: 58, height: 33)
+                            .aspectRatio(aspectRatio.ratioValue, contentMode: .fit)
+                            .frame(width: thumbSize.width, height: thumbSize.height)
                             .cornerRadius(3)
                             .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.secondary.opacity(0.3), lineWidth: 0.5))
                     } else {
                         RoundedRectangle(cornerRadius: 3)
                             .fill(slide.slideType == "sectionHeader" ? Color.purple.opacity(0.3) : (slide.slideType == "title" ? Color.blue.opacity(0.3) : Color.black.opacity(0.3)))
-                            .frame(width: 58, height: 33)
+                            .frame(width: thumbSize.width, height: thumbSize.height)
                             .overlay(
                                 Text("#\(slide.slideIndex)")
                                     .font(.system(size: 9, weight: .bold))
@@ -457,16 +510,20 @@ public struct SlideScenarioMakerView: View {
             if selectedSlideIdx < appState.slides.count {
                 let slide = appState.slides[selectedSlideIdx]
 
-                canvasHeaderBar(for: slide)
+                if !slideOnlyMode {
+                    canvasHeaderBar(for: slide)
+                }
 
                 VStack(spacing: 6) {
                     slideCanvasGeometryView(for: slide)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    canvasBottomInspectorBar(for: slide)
+                    if !slideOnlyMode {
+                        canvasBottomInspectorBar(for: slide)
 
-                    if !slide.animations.isEmpty {
-                        animationPillsBar(for: slide)
+                        if !slide.animations.isEmpty {
+                            animationPillsBar(for: slide)
+                        }
                     }
                 }
             } else {
@@ -615,7 +672,7 @@ public struct SlideScenarioMakerView: View {
             let availH = geo.size.height
             let origW = CGFloat(max(slide.slideWidth, 1.0))
             let origH = CGFloat(max(slide.slideHeight, 1.0))
-            let targetRatio = origW / origH
+            let targetRatio = useEmbeddedTemplateLayout ? aspectRatio.ratioValue : (origW / origH)
             let (canvasW, canvasH): (CGFloat, CGFloat) = {
                 if availW / max(availH, 1.0) > targetRatio {
                     let h = max(availH, 40.0)
@@ -647,7 +704,7 @@ public struct SlideScenarioMakerView: View {
                             scaleY: scaleY
                         )
 
-                        if showCanvasOverlay || canvasViewMode == .elementLayers {
+                        if !slideOnlyMode && (showCanvasOverlay || canvasViewMode == .elementLayers) {
                             slideCanvasTopOverlay(slide: slide, canvasW: canvasW)
                         }
                     }
@@ -1356,6 +1413,36 @@ public struct SlideScenarioMakerView: View {
 
                     Divider()
 
+                    Text("シナリオ分割:").font(.caption).bold()
+                    Button("段落・文・単語ごとに分割保存") {
+                        appState.log("シナリオを文節・単語ごとに分解し素材スタジオに保存しました")
+                    }
+                    .font(.caption)
+                }
+            }
+            Spacer()
+        }
+        .padding()
+        }
+    }
+
+    // MARK: - Template 5 (スライド情報): Transition, Animation, Background & Character File Inspector
+    private var slideDetailedInspectorView: some View {
+        ScrollView(.vertical, showsIndicators: true) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("スライド情報").font(.headline)
+                if selectedSlideIdx < appState.slides.count {
+                    let slide = appState.slides[selectedSlideIdx]
+                    GroupBox("基本情報") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("スライド #\(slide.slideIndex): \(slide.title)")
+                            Text("編集ファイル: \(appState.currentProjectName)")
+                            Text("形式: \(aspectRatio.rawValue)")
+                        }
+                        .font(.caption)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
                     // トランジション設定インスペクター
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
@@ -1585,19 +1672,12 @@ public struct SlideScenarioMakerView: View {
                         .cornerRadius(6)
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.orange.opacity(0.2), lineWidth: 0.8))
                     }
-
-                    Divider()
-
-                    Text("シナリオ分割:").font(.caption).bold()
-                    Button("段落・文・単語ごとに分割保存") {
-                        appState.log("シナリオを文節・単語ごとに分解し素材スタジオに保存しました")
-                    }
-                    .font(.caption)
+                } else {
+                    Text("スライド未読込").font(.caption).foregroundColor(.secondary)
                 }
+                Spacer()
             }
-            Spacer()
-        }
-        .padding()
+            .padding()
         }
     }
 

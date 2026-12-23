@@ -42,6 +42,7 @@ public struct RootViewV3: View {
     }
 
     private var shouldShowTabBar: Bool {
+        if appState.isFullScreen || coordinator.isMovieFullscreenActive { return false }
         guard coordinator.isPanelTabMode else { return false }
         return session.tabs.count > 1 || !session.isShowingAppTop
     }

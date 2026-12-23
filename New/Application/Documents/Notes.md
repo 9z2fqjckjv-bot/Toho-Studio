@@ -1,7 +1,47 @@
-# Toho-Studio v3.0.9 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.2.0 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.0.9` (`Powered By zuyasi & Nanndemoya`)
+- **バージョン**: `v3.2.0` (`Powered By zuyasi & Nanndemoya`)
 - **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + VirtualBuddy 仮想Mac / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.1.0 → v3.2.0）
+
+1. **グローバル パネルカスタマイズ統一（全5メーカー自由リサイズ・非表示不可）**:
+   - ムービーメーカー・サウンドメーカー・キャラクターメーカー・ゲームメーカー・スライド＆シナリオメーカーの全5メーカーへ `HSplitView` / `VSplitView` による自由リサイズ構成を統一展開し、パネル非表示トグルや固定上限幅キャップを廃止。
+2. **ムービーメーカー (MovieMaker) UI仕様準拠 ＆ 再生体験強化 (`MovieMakerV3View.swift` / `MovieMakerCanvasView.swift` / `MoviePlaybackComponents.swift`)**:
+   - テンプレート3の全画面プレビュー構成（横長・縦長・正方形で左＝任意広告・右＝動画プレビュー）を統一し、右クリックコンテキストメニュー・残り時間切替・カーソル自動非表示を実装。
+   - 逆再生・倍速再生（2.0x以上ミュート表示）、選択中の素材情報・シーン情報・使用素材一覧・編集履歴／バックアップ一覧の詳細表示を拡充。
+3. **サウンドメーカー (SoundMaker) 統合レイアウト ＆ 常時表示「全機能一覧」パネル (`SoundMakerV3View.swift` / `SoundMakerCanvasView.swift`)**:
+   - 左ペインのテンプレート（全ライン見出し／素材スタジオ音声ワンクリック追加＆試聴／選択音声ファイル詳細）と右タイムラインのコンパクトトランスポートバーを整理。
+   - 下部常時表示の「全機能一覧」パネルへ基本機能・DAW連携・AI生成・AquesTalk・楽譜採譜・書き出しを集約。
+4. **キャラクターメーカー (CharacterMaker) 一本化プレビュー ＆ 比率切替 (`CharacterMakerV3View.swift` / `CharacterMakerCanvasView.swift`)**:
+   - 分割キャンバス切替および下部横パネルを整理し、内蔵「東方キャラ立絵スタジオ」と静止画パーツ合成を一本化プレビュー領域へ統合。
+   - 横長プレビュー比率（`6:4` そのまま / `16:9` 上下黒帯）切替、統合左テンプレートパネル（有料機能一覧・基本機能一覧・キャラ/PSD・レイヤー・変形・色彩）を実装。
+5. **ゲームメーカー (GameMaker) 画面形式切替 ＆ 4分割サブパネル (`GameMakerV3View.swift`)**:
+   - 画面形式（横長 `1-4` / 縦長・正方形 `a1-d4`）切替とリアルタイム比率連動プレビュー（`gamePreviewViewport`）を実装。
+   - 右下に「選択中のシーン情報」「シーン一覧」「カテゴリ絞り込み付きオブジェクト一覧」「選択中のオブジェクト情報」の自由リサイズ可能な4サブパネルを統合。
+6. **スライド＆シナリオメーカー (Slides&ScenarioMaker) 統合レイアウト ＆ スライド情報強化 (`SlidesScenarioMakerV3View.swift` / `SlideScenarioMakerCanvasView.swift`)**:
+   - Keynote UI 仕様準拠の統合スプリットレイアウトへ刷新し、シナリオ分割・テンプレート5「スライド情報」インスペクター・使用素材一覧・カテゴリ別編集履歴パネルを追加。
+7. **v3.2.0 リリースリソース ＆ ビルドパイプライン整備 (`.github/workflows/build-macos-v3.2.0.yml` / `scripts/build_and_install_v3.2.0.sh` / `install_v3.2.0.command` / `Documents/v3.2.0_resource_page.html`)**:
+   - `V3StudioCoordinator.displayVersion` を `v3.2.0` へ更新し、Universal / Intel x86_64 厳格署名ビルド・検証ゲート・公式リソースページを整備（`swift test` 15/15 ＆ `test_v3_python_suite.py` 13/13 通過済み）。
+
+---
+
+## 主な変更点（v3.0.9 → v3.1.0）
+
+1. **キャラクターメーカー「東方キャラ立絵スタジオ」ベース完全統合 (`PSDToolIntegration.swift` / `CharacterMakerCanvasView.swift` / `CharacterMakerV3View.swift`)**:
+   - 外部 PSDTool 埋め込み前提の構成・文言を整理し、内蔵「東方キャラ立絵スタジオ（`web_psd` + `ag-psd` + `psd_studio_server.py`）」をキャラクターメーカーの標準・中核編集エンジンとして正式統合。
+   - ローカル HTTP サーバー（`http://127.0.0.1:8088`）接続失敗時、v3 パス・バンドル内のオフライン版 `web_psd/index.html` へ自動フォールバックする経路を強化。
+2. **PSD 選択時の自動モード切替 ＆ 読み込み待機キュー実装**:
+   - `PSDToolService` に `@Published pendingPSDFilePath` / `currentPSDFilePath` / `isStudioModeRequested` を整備し、WebKit 未マウント時の PSD 読み込み要求が破棄される不具合を解消（`didFinish` 後に自動実行）。
+   - `CharacterMakerView` / `CharacterMakerV3View` にモード自動切替と明示的な切替バー（`立絵スタジオ (PSD編集)` / `静止画キャンバス (パーツ合成)`）、および詳細情報パネルの PSD ステータス・キャンバス反映ボタンを追加。
+3. **立絵スタジオサーバー v3 統一パス対応 ＆ `.tscm` プロジェクト保存・復元 (`CharacterStudioServerManager.swift` / `psd_studio_server.py` / `ProjectData.swift` / `AppState.swift`)**:
+   - `resolveScriptPath()` が v3 の実パスおよび `.app/Contents/Resources/psd_studio_server.py` を優先解決し、環境変数 `TOHO_ASSET_DIR` / `TOHO_EXPORT_DIR` を受け渡すよう修正。
+   - `psd_studio_server.py` から旧 `/Volumes/ZSSD/...` 固定パスを廃止し、v3 統一パスおよびバンドル内 `web_psd` フォールバック・安全な日本語パス配信に対応。
+   - `CharacterModel` に後方互換の `psdFilePath: String?` を追加し、`pickProject` からの `.psd` 直接読込と `.tscm` 復元時の立絵スタジオ自動表示を実装。
+4. **Swift 6.4 ビルドパイプライン ＆ v3.1.0 リソース整備 (`scripts/build_and_install_v3.1.0.sh` / `install_v3.1.0.command` / `Documents/v3.1.0_resource_page.html`)**:
+   - `swift build -c release --arch ... --show-bin-path` によるバイナリ出力パス自動解決と `psd_studio_server.py` の `.app/Contents/Resources/` 自動同梱に対応。
 
 ---
 

@@ -5,6 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>東方Project キャラクタースタジオ (Toho Character PSD Studio)</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* SwiftUI Native Embed Mode (?embed=canvas): hide duplicate web chrome/sidebars so SwiftUI drives all panels natively */
+    html.embed-canvas-mode .app-header,
+    html.embed-canvas-mode .left-sidebar,
+    html.embed-canvas-mode .right-sidebar,
+    html.embed-canvas-mode .viewport-bottom-bar,
+    body.embed-canvas-mode .app-header,
+    body.embed-canvas-mode .left-sidebar,
+    body.embed-canvas-mode .right-sidebar,
+    body.embed-canvas-mode .viewport-bottom-bar {
+      display: none !important;
+    }
+    html.embed-canvas-mode .app-main,
+    body.embed-canvas-mode .app-main {
+      display: flex !important;
+      height: 100vh !important;
+    }
+    html.embed-canvas-mode .canvas-viewport,
+    html.embed-canvas-mode .canvas-container,
+    body.embed-canvas-mode .canvas-viewport,
+    body.embed-canvas-mode .canvas-container {
+      width: 100% !important;
+      height: 100% !important;
+      flex: 1 1 auto !important;
+    }
+  </style>
+  <script>
+    (function() {
+      try {
+        var isEmbed = window.location.search.includes('embed=canvas') ||
+          (document.body && document.body.classList.contains('embed-canvas-mode'));
+        if (isEmbed) {
+          document.documentElement.classList.add('embed-canvas-mode');
+          if (document.body) {
+            document.body.classList.add('embed-canvas-mode');
+          } else {
+            document.addEventListener('DOMContentLoaded', function() {
+              if (document.body) document.body.classList.add('embed-canvas-mode');
+            });
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="dark-theme">
   <!-- アプリケーションヘッダー -->

@@ -25,10 +25,13 @@ public class PSDToolService: NSObject, ObservableObject {
 
     @Published public var availablePresets: [PSDToolPreset] = []
     @Published public var currentPsdName: String = ""
+    @Published public var currentPSDFilePath: String = ""
+    @Published public var pendingPSDFilePath: String? = nil
+    @Published public var isStudioModeRequested: Bool = false
     @Published public var isLoadingPSD: Bool = false
     @Published public var isHTMLReady: Bool = false
     @Published public var htmlLoadError: String? = nil
-    @Published public var statusMessage: String = "東方キャラ立絵スタジオ 準備完了"
+    @Published public var statusMessage: String = "東方キャラ立絵スタジオ (内蔵エンジン) 準備完了"
     @Published public var isAutoTrimEnabled: Bool = true
     @Published public var isFlippedX: Bool = false
     @Published public var isFlippedY: Bool = false
@@ -239,8 +242,12 @@ public class PSDToolService: NSObject, ObservableObject {
     // MARK: - 内蔵の東方キャラ立絵スタジオ (web_psd) のステージングURL取得
     public static func getWebPSDHTMLURL() -> URL? {
         let repo = resolveRepoRoot()
+        let swDir = TohoStudioV3Paths.shared.softwareDir
         let candidates = [
             TohoCoreResources.path(forResource: "index", ofType: "html", inDirectory: "Resources/web_psd"),
+            "\(swDir)/CharacterMaker/Programs/Python/web_psd/index.html",
+            "\(repo)/New/Application/Software/CharacterMaker/Programs/Python/web_psd/index.html",
+            "\(repo)/New/Application/Software/Program/Swift/Resources/web_psd/index.html",
             "\(repo)/Application/Resource/CharacterStudio/web_psd/index.html",
             "\(repo)/Resource/CharacterStudio/web_psd/index.html",
             "\(repo)/Application/TohoStudio/Sources/TohoStudio/Resources/web_psd/index.html",
@@ -299,10 +306,10 @@ public class PSDToolService: NSObject, ObservableObject {
         case .tohoStudio:
             self.statusMessage = "🌸 東方キャラ立絵スタジオ 接続中..."
             CharacterStudioServerManager.shared.startServerIfNeeded()
-            let serverURL = URL(string: "http://127.0.0.1:8088")!
+            let serverURL = URL(string: "http://127.0.0.1:8088/?embed=canvas")!
             self.currentURLString = serverURL.absoluteString
             
-            // ローカルサーバーへ接続を試みる
+            // ローカルサーバーへ接続を試みる（SwiftUIネイティブパネル統合のため canvas-only モード）
             let req = URLRequest(url: serverURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3.0)
             webView.load(req)
 
@@ -373,9 +380,7 @@ public class PSDToolService: NSObject, ObservableObject {
         }
     }
 
-    // MARK: - 指定した PSD ファイルを PSDTool に読み込ませる
-    public var pendingPSDFilePath: String? = nil
-
+    // MARK: - 指定した PSD ファイルを東方キャラ立絵スタジオに読み込ませる
     public func loadPSD(filePath: String) {
         let trimmed = filePath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -389,14 +394,21 @@ public class PSDToolService: NSObject, ObservableObject {
             url = URL(fileURLWithPath: trimmed)
         }
 
+        let resolvedPath = url.path
         let filename = url.lastPathComponent
+        self.sourceMode = .tohoStudio
+        self.currentPSDFilePath = resolvedPath
         self.currentPsdName = filename
+        self.isStudioModeRequested = true
+        DispatchQueue.main.async {
+            AppState.shared.currentCharacter.psdFilePath = resolvedPath
+        }
 
         // WebView 未初期化または HTML 読み込み前の場合は保留キューへ保持し、didFinish 後に自動読み込みする
         if self.webView == nil || !self.isHTMLReady {
-            self.pendingPSDFilePath = url.path
+            self.pendingPSDFilePath = resolvedPath
             self.isLoadingPSD = false
-            self.statusMessage = "PSD待機中（立絵スタジオ切替時に自動読込）: \(filename)"
+            self.statusMessage = "立絵スタジオ起動待機中: \(filename)..."
             return
         }
 
@@ -429,23 +441,36 @@ public class PSDToolService: NSObject, ObservableObject {
             return
         }
 
-        let escapedFilename = filename.replacingOccurrences(of: "\"", with: "\\\"")
+        let escapedFilename = filename
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
         let js = """
         (function() {
             if (typeof window.tohoStudioLoadPSDFromNative === 'function') {
                 window.tohoStudioLoadPSDFromNative("\(base64)", "\(escapedFilename)");
+                return "native";
             } else if (typeof window.tohoStudioLoadPSD === 'function') {
                 window.tohoStudioLoadPSD("\(base64)", "\(escapedFilename)");
+                return "legacy";
             }
+            return "missing";
         })();
         """
 
-        webView.evaluateJavaScript(js) { [weak self] _, error in
+        webView.evaluateJavaScript(js) { [weak self] result, error in
             guard let self = self else { return }
             self.isLoadingPSD = false
             if let error = error {
                 self.statusMessage = "PSD展開エラー: \(error.localizedDescription)"
+            } else if let mode = result as? String, mode == "missing" {
+                self.statusMessage = "立絵スタジオ API 未準備のため再読込待機中: \(filename)"
+                self.pendingPSDFilePath = self.currentPSDFilePath
             } else {
+                let baseName = URL(fileURLWithPath: filename).deletingPathExtension().lastPathComponent
+                if !baseName.isEmpty {
+                    AppState.shared.currentCharacter.name = baseName
+                }
+                AppState.shared.currentProjectName = filename
                 self.statusMessage = "PSD展開完了: \(filename)"
             }
         }
@@ -488,6 +513,29 @@ public class PSDToolService: NSObject, ObservableObject {
         """
         webView.evaluateJavaScript(js, completionHandler: nil)
         isFlippedX.toggle()
+    }
+
+    // MARK: - キャンバス背景・アクションの SwiftUI → WebKit ブリッジ
+    public func setCanvasBackground(_ bg: String) {
+        guard let webView = self.webView else { return }
+        let js = """
+        (function() {
+            var btn = document.querySelector('.bg-btn[data-bg="\(bg)"]');
+            if (btn) btn.click();
+        })();
+        """
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    public func triggerStudioButton(id: String) {
+        guard let webView = self.webView else { return }
+        let js = """
+        (function() {
+            var el = document.getElementById('\(id)');
+            if (el) el.click();
+        })();
+        """
+        webView.evaluateJavaScript(js, completionHandler: nil)
     }
 
     // MARK: - WebKit メッセージ受信ハンドラー
@@ -786,6 +834,22 @@ public struct PSDToolWebView: NSViewRepresentable {
 
         let bridgeScript = WKUserScript(source: bridgeScriptSource, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
         config.userContentController.addUserScript(bridgeScript)
+
+        // Ensure embed-canvas-mode is applied on local file:// fallback as well as http://...?embed=canvas
+        let embedCanvasScriptSource = """
+        (function() {
+            try {
+                if (document.querySelector('.canvas-viewport')) {
+                    document.documentElement.classList.add('embed-canvas-mode');
+                    if (document.body) {
+                        document.body.classList.add('embed-canvas-mode');
+                    }
+                }
+            } catch (e) {}
+        })();
+        """
+        let embedCanvasScript = WKUserScript(source: embedCanvasScriptSource, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        config.userContentController.addUserScript(embedCanvasScript)
         config.userContentController.add(context.coordinator, name: "tohoStudio")
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -836,11 +900,17 @@ public struct PSDToolWebView: NSViewRepresentable {
         }
 
         public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if self.parent.service.sourceMode == .tohoStudio {
+                webView.evaluateJavaScript(
+                    "document.documentElement.classList.add('embed-canvas-mode'); if (document.body) { document.body.classList.add('embed-canvas-mode'); }",
+                    completionHandler: nil
+                )
+            }
             DispatchQueue.main.async {
                 self.parent.service.isHTMLReady = true
                 self.parent.service.htmlLoadError = nil
-                self.parent.service.statusMessage = "PSDTool 起動完了"
-                if let pending = self.parent.service.pendingPSDFilePath {
+                self.parent.service.statusMessage = "🌸 東方キャラ立絵スタジオ (内蔵エンジン) 起動完了"
+                if let pending = self.parent.service.pendingPSDFilePath, !pending.isEmpty {
                     self.parent.service.pendingPSDFilePath = nil
                     self.parent.service.loadPSD(filePath: pending)
                 }
@@ -851,7 +921,7 @@ public struct PSDToolWebView: NSViewRepresentable {
             DispatchQueue.main.async {
                 self.parent.service.isHTMLReady = false
                 self.parent.service.htmlLoadError = error.localizedDescription
-                self.parent.service.statusMessage = "PSDTool ロードエラー: \(error.localizedDescription)"
+                self.parent.service.statusMessage = "立絵スタジオ ロードエラー: \(error.localizedDescription)"
             }
         }
 

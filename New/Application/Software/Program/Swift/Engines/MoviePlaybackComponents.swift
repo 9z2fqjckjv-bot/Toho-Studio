@@ -681,6 +681,8 @@ public struct MovieFullScreenPlayerView: View {
     @State private var keyMonitor: Any? = nil
     @State private var hideTimer: Timer? = nil
     @State private var showSubtitles: Bool = true
+    @State private var showRemainingTime: Bool = false
+    @State private var isCursorHidden: Bool = false
 
     public init() {}
 
@@ -708,7 +710,7 @@ public struct MovieFullScreenPlayerView: View {
                     .frame(maxWidth: geo.size.width, maxHeight: geo.size.height)
                 }
 
-                if showHUD {
+                if showHUD || appState.isPlaybackBarPinned {
                     hudOverlay
                         .transition(.opacity)
                 }
@@ -716,7 +718,14 @@ public struct MovieFullScreenPlayerView: View {
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { appState.exitMovieFullScreenPlayback() }
             .onTapGesture { appState.toggleMoviePlayback(); registerInteraction() }
-            .onContinuousHover { _ in registerInteraction() }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active:
+                    registerInteraction()
+                case .ended:
+                    break
+                }
+            }
         }
         .onAppear {
             showSubtitles = true
@@ -727,6 +736,7 @@ public struct MovieFullScreenPlayerView: View {
             removeKeyMonitor()
             hideTimer?.invalidate()
             hideTimer = nil
+            unhideCursorIfNeeded()
         }
     }
 
@@ -765,49 +775,14 @@ public struct MovieFullScreenPlayerView: View {
         }
     }
 
+    /// 全画面表示（横長仕様準拠）: 上部HUDヘッダーを廃止し、動画プレビュー＋下部再生バー1本のみを表示
     private var hudOverlay: some View {
         VStack {
-            // 上部: タイトル・シーン情報・終了ボタン
-            HStack(spacing: 12) {
-                let idx = currentIndex
-                if idx < appState.movieScenes.count {
-                    let sc = appState.movieScenes[idx]
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(appState.currentProjectName).font(.headline).foregroundColor(.white)
-                        HStack(spacing: 8) {
-                            Text("SCENE \(idx + 1) / \(appState.movieScenes.count)")
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                .foregroundColor(.cyan)
-                            if sc.hasSlideAnimation {
-                                Label(sc.videoPath?.isEmpty == false ? "アニメーション動画" : (sc.animationName ?? "アニメーション"), systemImage: "sparkles")
-                                    .font(.system(size: 10, weight: .semibold)).foregroundColor(.yellow)
-                            }
-                            if sc.hasTransitionEffect, let tn = sc.transitionName {
-                                Label(tn, systemImage: "rectangle.2.swap")
-                                    .font(.system(size: 10, weight: .semibold)).foregroundColor(.mint)
-                            }
-                        }
-                    }
-                }
-                Spacer()
-                Button(action: { appState.exitMovieFullScreenPlayback() }) {
-                    Label("全画面を終了 (Esc)", systemImage: "arrow.down.right.and.arrow.up.left")
-                        .font(.system(size: 12, weight: .semibold))
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(Color.white.opacity(0.15)).cornerRadius(6)
-                        .foregroundColor(.white)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(16)
-            .background(LinearGradient(colors: [Color.black.opacity(0.75), .clear], startPoint: .top, endPoint: .bottom))
-
             Spacer()
 
-            // 下部: 再生コントロール
-            VStack(spacing: 10) {
+            // 下部: 1本の統合再生バー（エディタ再生バーと完全同等の右クリックメニュー搭載）
+            VStack(spacing: 8) {
                 HStack(spacing: 10) {
-                    Text(Self.format(appState.currentTime)).font(.system(size: 12, design: .monospaced)).foregroundColor(.white)
                     Slider(
                         value: Binding(
                             get: { min(appState.currentTime, appState.movieTotalDuration) },
@@ -815,68 +790,222 @@ public struct MovieFullScreenPlayerView: View {
                         ),
                         in: 0...max(appState.movieTotalDuration, 0.1)
                     )
-                    Text(Self.format(appState.movieTotalDuration)).font(.system(size: 12, design: .monospaced)).foregroundColor(.white)
                 }
-                HStack(spacing: 22) {
-                    hudButton("backward.end.fill", help: "前のシーン") { appState.jumpToScene(offset: -1) }
-                    hudButton("gobackward.5", help: "5秒戻る (←)") { appState.seekMoviePlayback(to: max(0, appState.currentTime - 5)) }
-                    Button(action: { appState.toggleMoviePlayback(); registerInteraction() }) {
-                        Image(systemName: appState.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                            .font(.system(size: 46)).foregroundColor(.white)
+
+                HStack(spacing: 16) {
+                    Button(action: { appState.jumpToScene(offset: -1); registerInteraction() }) {
+                        Image(systemName: "backward.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.white)
                     }
                     .buttonStyle(.plain)
-                    .help("再生 / 一時停止 (Space)")
-                    hudButton("goforward.5", help: "5秒進む (→)") { appState.seekMoviePlayback(to: min(appState.movieTotalDuration, appState.currentTime + 5)) }
-                    hudButton("forward.end.fill", help: "次のシーン") { appState.jumpToScene(offset: 1) }
+                    .help("前のシーンへ（右クリックで巻き戻し・スキップメニュー）")
+                    .contextMenu {
+                        ForEach([1.5, 2.0, 3.0, 5.0, 10.0], id: \.self) { spd in
+                            Button("\(spd, specifier: "%.1f")倍速戻し (ミュート)") {
+                                appState.isReversePlayback = true
+                                appState.playbackSpeed = spd
+                                if !appState.isPlaying { appState.startMoviePlayback() }
+                                V3StudioCoordinator.shared.showToast("\(spd)倍速戻し (逆再生は音声ミュート)")
+                            }
+                        }
+                        Divider()
+                        Button("10秒戻し") { appState.seekMoviePlayback(to: max(0, appState.currentTime - 10)) }
+                        Button("1シーン戻し") { appState.jumpToScene(offset: -1) }
+                        Button("5シーン戻し") { appState.jumpToScene(offset: -5) }
+                        Button("10シーン戻し") { appState.jumpToScene(offset: -10) }
+                        Button("最初から再生") {
+                            appState.isReversePlayback = false
+                            appState.playbackSpeed = 1.0
+                            appState.seekMoviePlayback(to: 0)
+                            appState.startMoviePlayback()
+                        }
+                    }
+
+                    Button(action: { appState.toggleMoviePlayback(); registerInteraction() }) {
+                        Image(systemName: appState.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                            .font(.system(size: 36)).foregroundColor(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .help("再生 / 一時停止 (Space・右クリックで詳細メニュー)")
+                    .contextMenu { fullscreenPlaybackContextMenu }
+
+                    Button(action: { appState.jumpToScene(offset: 1); registerInteraction() }) {
+                        Image(systemName: "forward.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .help("次のシーンへ（右クリックで早送り・スキップメニュー）")
+                    .contextMenu {
+                        ForEach([1.5, 2.0, 3.0, 5.0, 10.0], id: \.self) { spd in
+                            Button("\(spd, specifier: "%.1f")倍速送り\(spd >= 2.0 ? " (音声ミュート)" : "")") {
+                                appState.isReversePlayback = false
+                                appState.playbackSpeed = spd
+                                if !appState.isPlaying { appState.startMoviePlayback() }
+                                V3StudioCoordinator.shared.showToast("\(spd)倍速再生を設定しました\(spd >= 2.0 ? "（2倍速以上は音声処理スキップ）" : "")")
+                            }
+                        }
+                        Divider()
+                        Button("10秒送り") { appState.seekMoviePlayback(to: min(appState.movieTotalDuration, appState.currentTime + 10)) }
+                        Button("1シーン送り") { appState.jumpToScene(offset: 1) }
+                        Button("5シーン送り") { appState.jumpToScene(offset: 5) }
+                        Button("10シーン送り") { appState.jumpToScene(offset: 10) }
+                    }
+
+                    // 下線付き時間表示（クリックで残り時間 / 全体時間を切替）
+                    Button(action: { showRemainingTime.toggle(); registerInteraction() }) {
+                        let rem = max(0, appState.movieTotalDuration - appState.currentTime)
+                        Text(showRemainingTime
+                             ? "残り \(Self.format(rem))"
+                             : "\(Self.format(appState.currentTime)) / \(Self.format(appState.movieTotalDuration))")
+                            .underline()
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundColor(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .help("クリックで残り時間と全体時間を切り替え")
+
+                    if appState.playbackSpeed != 1.0 || appState.isReversePlayback {
+                        Text("\(appState.isReversePlayback ? "◀" : "▶") \(appState.playbackSpeed, specifier: "%.1f")x\(appState.playbackSpeed >= 2.0 || appState.isReversePlayback ? " (Mute)" : "")")
+                            .font(.caption2.bold())
+                            .foregroundColor(.orange)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.black.opacity(0.6)).cornerRadius(4)
+                    }
 
                     Spacer()
 
-                    hudButton(appState.isLooping ? "repeat.1" : "repeat", help: "ループ再生", active: appState.isLooping) { appState.isLooping.toggle() }
-                    hudButton(showSubtitles ? "captions.bubble.fill" : "captions.bubble", help: "字幕表示", active: showSubtitles) { showSubtitles.toggle() }
-
-                    Menu {
-                        ForEach([0.5, 1.0, 1.5, 2.0], id: \.self) { r in
-                            Button(String(format: "%.1fx", r)) { appState.playbackSpeed = r }
-                        }
-                    } label: {
-                        Text(String(format: "%.1fx", appState.playbackSpeed))
-                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    hudButton(appState.isPlaybackBarPinned ? "pin.fill" : "pin", help: "再生バー固定表示", active: appState.isPlaybackBarPinned) {
+                        appState.isPlaybackBarPinned.toggle()
                     }
-                    .menuStyle(.borderlessButton)
-                    .frame(width: 60)
+                    hudButton(showSubtitles ? "captions.bubble.fill" : "captions.bubble", help: "字幕表示", active: showSubtitles) {
+                        showSubtitles.toggle()
+                    }
 
                     HStack(spacing: 6) {
                         Image(systemName: appState.playbackVolume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill").foregroundColor(.white)
-                        Slider(value: $appState.playbackVolume, in: 0...1.0).frame(width: 110)
+                        Slider(value: $appState.playbackVolume, in: 0...1.0).frame(width: 96)
                     }
+
+                    Button(action: { appState.exitMovieFullScreenPlayback() }) {
+                        Image(systemName: "arrow.down.right.and.arrow.up.left")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .help("全画面を終了 (Esc)")
                 }
             }
             .padding(.horizontal, 24)
-            .padding(.vertical, 16)
-            .background(LinearGradient(colors: [.clear, Color.black.opacity(0.8)], startPoint: .top, endPoint: .bottom))
+            .padding(.vertical, 14)
+            .background(LinearGradient(colors: [.clear, Color.black.opacity(0.84)], startPoint: .top, endPoint: .bottom))
+            .contextMenu { fullscreenPlaybackContextMenu }
         }
+    }
+
+    @ViewBuilder
+    private var fullscreenPlaybackContextMenu: some View {
+        Button("再生") { appState.startMoviePlayback() }
+        Button("一時停止") { appState.stopMoviePlayback() }
+        Button("停止 (先頭へ戻す)") { appState.stopMoviePlayback(); appState.seekMoviePlayback(to: 0) }
+        Button("最初から再生") {
+            appState.isReversePlayback = false
+            appState.playbackSpeed = 1.0
+            appState.seekMoviePlayback(to: 0)
+            appState.startMoviePlayback()
+        }
+        Divider()
+        Menu("早送り (倍速再生)") {
+            ForEach([1.0, 1.5, 2.0, 3.0, 5.0, 10.0], id: \.self) { spd in
+                Button("\(spd, specifier: "%.1f")倍速\(spd >= 2.0 ? " (音声ミュート)" : "")") {
+                    appState.isReversePlayback = false
+                    appState.playbackSpeed = spd
+                }
+            }
+        }
+        Menu("巻き戻し (逆再生)") {
+            ForEach([1.5, 2.0, 3.0, 5.0, 10.0], id: \.self) { spd in
+                Button("\(spd, specifier: "%.1f")倍速戻し (ミュート)") {
+                    appState.isReversePlayback = true
+                    appState.playbackSpeed = spd
+                    if !appState.isPlaying { appState.startMoviePlayback() }
+                }
+            }
+        }
+        Menu("スキップ / 戻し") {
+            Button("10秒戻し") { appState.seekMoviePlayback(to: max(0, appState.currentTime - 10)) }
+            Button("10秒送り") { appState.seekMoviePlayback(to: min(appState.movieTotalDuration, appState.currentTime + 10)) }
+            Divider()
+            Button("1シーン戻し") { appState.jumpToScene(offset: -1) }
+            Button("5シーン戻し") { appState.jumpToScene(offset: -5) }
+            Button("10シーン戻し") { appState.jumpToScene(offset: -10) }
+            Divider()
+            Button("1シーン送り") { appState.jumpToScene(offset: 1) }
+            Button("5シーン送り") { appState.jumpToScene(offset: 5) }
+            Button("10シーン送り") { appState.jumpToScene(offset: 10) }
+        }
+        Divider()
+        Button(appState.isLoopSingleScene ? "✓ 1シーンループ再生" : "1シーンループ再生") {
+            appState.isLoopSingleScene.toggle()
+        }
+        Button(appState.isLooping ? "✓ 全シーンループ再生" : "全シーンループ再生") {
+            appState.isLooping.toggle()
+        }
+        Button(appState.isDebugPlayback ? "✓ デバック再生" : "デバック再生") {
+            appState.isDebugPlayback.toggle()
+        }
+        Button(appState.isShufflePlayback ? "✓ シーンシャッフル再生" : "シーンシャッフル再生") {
+            appState.isShufflePlayback.toggle()
+        }
+        Divider()
+        Button(showRemainingTime ? "✓ 残り時間表示" : "残り時間 / 全体時間を切替") {
+            showRemainingTime.toggle()
+        }
+        Button(appState.isPlaybackBarPinned ? "✓ 再生バー固定表示" : "再生バー固定表示") {
+            appState.isPlaybackBarPinned.toggle()
+            if appState.isPlaybackBarPinned {
+                showHUD = true
+                unhideCursorIfNeeded()
+            }
+        }
+        Divider()
+        Button("全画面再生の開始") { appState.enterMovieFullScreenPlayback(startPlaying: true) }
+        Button("全画面を終了 (Esc)") { appState.exitMovieFullScreenPlayback() }
     }
 
     private func hudButton(_ icon: String, help: String, active: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: { action(); registerInteraction() }) {
             Image(systemName: icon)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundColor(active ? .cyan : .white)
         }
         .buttonStyle(.plain)
         .help(help)
     }
 
+    private func hideCursorIfNeeded() {
+        guard !isCursorHidden else { return }
+        NSCursor.hide()
+        isCursorHidden = true
+    }
+
+    private func unhideCursorIfNeeded() {
+        guard isCursorHidden else { return }
+        NSCursor.unhide()
+        isCursorHidden = false
+    }
+
     private func registerInteraction() {
         lastInteraction = Date()
         if !showHUD { withAnimation(.easeInOut(duration: 0.2)) { showHUD = true } }
-        NSCursor.unhide()
+        unhideCursorIfNeeded()
         hideTimer?.invalidate()
         hideTimer = Timer.scheduledTimer(withTimeInterval: 2.8, repeats: false) { _ in
-            DispatchQueue.main.async {
-                if appState.isPlaying && Date().timeIntervalSince(lastInteraction) >= 2.7 {
-                    withAnimation(.easeInOut(duration: 0.3)) { showHUD = false }
-                }
+            guard appState.isFullScreen || V3StudioCoordinator.shared.isMovieFullscreenActive else { return }
+            if !appState.isPlaybackBarPinned && Date().timeIntervalSince(lastInteraction) >= 2.7 {
+                withAnimation(.easeInOut(duration: 0.3)) { showHUD = false }
+                hideCursorIfNeeded()
             }
         }
     }
@@ -884,7 +1013,7 @@ public struct MovieFullScreenPlayerView: View {
     private func installKeyMonitor() {
         removeKeyMonitor()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard appState.isFullScreen else { return event }
+            guard appState.isFullScreen || V3StudioCoordinator.shared.isMovieFullscreenActive else { return event }
             // テキスト入力中（モーダル等）は奪わない
             if let responder = NSApp.keyWindow?.firstResponder, responder is NSTextView { return event }
             switch event.keyCode {

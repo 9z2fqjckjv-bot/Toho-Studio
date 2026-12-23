@@ -66,6 +66,7 @@ public struct SoundMakerV3View: View {
     @State private var isPickingTextForDialogue: Bool = false
     @State private var charEditBackup: (name: String, source: String, kind: String, pitch: Double, speed: Double, volume: Double, hex: String)? = nil
     @State private var activeTemplate: SoundMakerV3Template = .template1TrackHeaders
+    @State private var selectedClipId: UUID? = nil
     @State private var isShowingOptions: Bool = false
     @State private var isShowingLinuxAuthForLock: Bool = false
     @State private var isShowingSEBasicModal: Bool = false
@@ -563,87 +564,25 @@ public struct SoundMakerV3View: View {
 
             Divider()
 
-            // Keynote SoundMaker.key Slides 33-42 準拠: 左にテンプレートパネル、中央にタイムライン、右に全機能一覧ペインを配置
+            // 3-Zone Layout: Left = ALL Template Content (1-9), Right = Timeline ONLY, Bottom = 「全機能一覧」(fixed, always visible)
             SoundMakerView(
                 embeddedLeftPanel: AnyView(soundLeftTemplatePanel),
-                embeddedRightPanel: AnyView(soundAllFeaturesRightPane),
-                embeddedBottomBar: nil,
-                useEmbeddedTemplateLayout: true
+                embeddedBottomBar: AnyView(EmptyView()),
+                useEmbeddedTemplateLayout: true,
+                activeV3Template: activeTemplate,
+                onSelectTemplate: { tpl in activeTemplate = tpl },
+                onOpenDialogueGenerator: { screen = .dialogueSourcePicker },
+                onOpenSlidePicker: {
+                    slidePickerReturnScreen = .editor
+                    screen = .pickSlideScenario
+                },
+                onOpenSESettings: { isShowingSEBasicModal = true },
+                onOpenInstrumentSheet: { isShowingInstrumentSheet = true },
+                onOpenOptions: { isShowingOptions = true },
+                onSelectedClipChanged: { newId in selectedClipId = newId }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-    }
-
-    private var soundAllFeaturesRightPane: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("全機能一覧")
-                    .font(.headline)
-                    .foregroundColor(.white)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("基本機能")
-                        .font(.caption.bold())
-                        .foregroundColor(.white.opacity(0.75))
-                    allFeaturePaneButton("セリフ音声生成", icon: "waveform.badge.mic") { screen = .dialogueSourcePicker }
-                    allFeaturePaneButton("スライド＆シナリオから読み込み", icon: "doc.richtext") {
-                        slidePickerReturnScreen = .editor
-                        screen = .pickSlideScenario
-                    }
-                    allFeaturePaneButton("スライドから一括音声生成", icon: "sparkles.rectangle.stack") { appState.activeModal = .batchVoiceGenerator }
-                    allFeaturePaneButton("SE詳細設定 (時間式/単語式)", icon: "slider.horizontal.3") { isShowingSEBasicModal = true }
-                    allFeaturePaneButton("肉声・内蔵楽器収録", icon: "pianokeys") { isShowingInstrumentSheet = true }
-                    allFeaturePaneButton("サウンドメーカー設定", icon: "gearshape") { isShowingOptions = true }
-                }
-
-                Divider().background(Color.white.opacity(0.2))
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("アプリ拡張")
-                        .font(.caption.bold())
-                        .foregroundColor(.white.opacity(0.75))
-                    allFeaturePaneButton("AI楽譜生成＆タイムライン反映", icon: "music.note.list") { activeTemplate = .template8ScoreInfo }
-                    allFeaturePaneButton("LogicPro / Audition 拡張管理", icon: "puzzlepiece.extension") { coordinator.openPaidApp(category: .appExtension) }
-                }
-
-                Divider().background(Color.white.opacity(0.2))
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("ストア追加機能")
-                        .font(.caption.bold())
-                        .foregroundColor(.white.opacity(0.75))
-                    allFeaturePaneButton("BGM・SE・ボイスパックを探す", icon: "bag.fill") { coordinator.open(.store) }
-                    allFeaturePaneButton("AquesTalk ライセンス管理", icon: "key.fill") { coordinator.open(.aquesTalk) }
-                }
-
-                Spacer(minLength: 8)
-            }
-            .padding(12)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.14, green: 0.15, blue: 0.17))
-    }
-
-    private func allFeaturePaneButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.caption)
-                    .foregroundColor(V3KeynoteTheme.cyanButton)
-                    .frame(width: 18)
-                Text(title)
-                    .font(.caption.bold())
-                    .foregroundColor(.white)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                Spacer()
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(Color.white.opacity(0.08))
-            .cornerRadius(6)
-        }
-        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -692,8 +631,8 @@ public struct SoundMakerV3View: View {
         case .template7AudioDetail:
             VStack(alignment: .leading, spacing: 8) {
                 Text("選択中の音声ファイル詳細").font(.headline)
-                if let first = appState.soundClips.first {
-                    Text("名称: \(first.name)\n種別: \(first.type)\n話者: \(first.character ?? "-")\n長さ: \(String(format: "%.2fs", first.duration))").font(.caption)
+                if let activeClip = appState.soundClips.first(where: { $0.id == selectedClipId }) ?? appState.soundClips.first {
+                    Text("名称: \(activeClip.name)\n種別: \(activeClip.type)\n話者: \(activeClip.character ?? "-")\n長さ: \(String(format: "%.2fs", activeClip.duration))").font(.caption)
                 } else {
                     Text("クリップ未選択").font(.caption).foregroundColor(.secondary)
                 }

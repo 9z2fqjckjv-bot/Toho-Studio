@@ -62,11 +62,15 @@ public class CharacterStudioServerManager: ObservableObject {
     /// psd_studio_server.py のスクリプトパスを探索
     public func resolveScriptPath() -> String? {
         let repoRoot = PSDToolService.resolveRepoRoot()
+        let swDir = TohoStudioV3Paths.shared.softwareDir
         let candidates = [
+            "\(swDir)/CharacterMaker/Programs/Python/psd_studio_server.py",
+            "\(repoRoot)/New/Application/Software/CharacterMaker/Programs/Python/psd_studio_server.py",
+            Bundle.main.resourcePath.map { "\($0)/psd_studio_server.py" },
+            Bundle.main.resourcePath.map { "\($0)/CharacterMaker/psd_studio_server.py" },
             "\(repoRoot)/Application/Resource/CharacterStudio/psd_studio_server.py",
             "\(repoRoot)/Resource/CharacterStudio/psd_studio_server.py",
-            Bundle.main.resourcePath.map { "\($0)/Resource/CharacterStudio/psd_studio_server.py" },
-            Bundle.main.resourcePath.map { "\($0)/psd_studio_server.py" }
+            Bundle.main.resourcePath.map { "\($0)/Resource/CharacterStudio/psd_studio_server.py" }
         ].compactMap { $0 }
 
         for path in candidates {
@@ -92,6 +96,8 @@ public class CharacterStudioServerManager: ObservableObject {
         proc.arguments = ["-B", scriptPath, String(serverPort)]
         var env = ProcessInfo.processInfo.environment
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["TOHO_ASSET_DIR"] = TohoStudioV3Paths.shared.assetStudioAssetDir
+        env["TOHO_EXPORT_DIR"] = TohoStudioV3Paths.shared.assetStudioAppsExportDir
         proc.environment = env
         proc.currentDirectoryURL = URL(fileURLWithPath: (scriptPath as NSString).deletingLastPathComponent)
 

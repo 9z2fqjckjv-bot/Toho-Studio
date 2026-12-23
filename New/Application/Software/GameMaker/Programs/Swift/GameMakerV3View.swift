@@ -13,6 +13,22 @@ public enum GameMakerV3Screen: Equatable {
     case editor
 }
 
+public enum GameMakerOrientation: String, CaseIterable, Identifiable {
+    case landscape = "横長 (16:9)"
+    case portrait = "縦長 (9:16)"
+    case square = "正方形 (1:1)"
+
+    public var id: String { rawValue }
+
+    public var aspectRatioValue: CGFloat {
+        switch self {
+        case .landscape: return 16.0 / 9.0
+        case .portrait: return 9.0 / 16.0
+        case .square: return 1.0
+        }
+    }
+}
+
 public enum GameMakerWorkspaceTab: String, CaseIterable, Identifiable {
     case blockly = "ブロックとプログラム"
     case assetStudio = "素材スタジオ"
@@ -20,6 +36,24 @@ public enum GameMakerWorkspaceTab: String, CaseIterable, Identifiable {
     case manual = "取扱説明書"
 
     public var id: String { rawValue }
+
+    public var landscapeCode: String {
+        switch self {
+        case .blockly: return "1"
+        case .assetStudio: return "2"
+        case .optionalAd: return "3"
+        case .manual: return "4"
+        }
+    }
+
+    public var portraitSquareCode: String {
+        switch self {
+        case .blockly: return "a"
+        case .assetStudio: return "b"
+        case .optionalAd: return "c"
+        case .manual: return "d"
+        }
+    }
 }
 
 public enum GameMakerInspectorTab: String, CaseIterable, Identifiable {
@@ -29,6 +63,15 @@ public enum GameMakerInspectorTab: String, CaseIterable, Identifiable {
     case sceneList = "シーン一覧"
 
     public var id: String { rawValue }
+
+    public var codeNumber: String {
+        switch self {
+        case .selectedObject: return "1"
+        case .selectedScene: return "2"
+        case .objectList: return "3"
+        case .sceneList: return "4"
+        }
+    }
 }
 
 public struct GameBlockItem: Identifiable, Codable, Equatable {
@@ -75,7 +118,8 @@ public struct GameMakerV3View: View {
     @ObservedObject private var paths = TohoStudioV3Paths.shared
 
     @State private var screen: GameMakerV3Screen = .home
-    @State private var isVerticalOrientation: Bool = false // 横長 (4 templates) vs 縦長 (4×4 = 16 combinations)
+    @State private var orientation: GameMakerOrientation = .landscape // 横長 (1-4) / 縦長・正方形 (a1-d4)
+    @State private var objectCategoryFilter: String = "すべて"
     @State private var advancedDevModeEnabled: Bool = false // 高度な開発機能：オフ / オン
     @State private var workspaceTab: GameMakerWorkspaceTab = .blockly
     @State private var inspectorTab: GameMakerInspectorTab = .selectedObject
@@ -217,6 +261,14 @@ public struct GameMakerV3View: View {
 
     // MARK: - Horizontal (4 templates) & Vertical (4×4 = 16 combinations) Editor Chrome
 
+    private var activeTemplateCode: String {
+        if orientation == .landscape {
+            return "テンプレート\(workspaceTab.landscapeCode)"
+        } else {
+            return "テンプレート\(workspaceTab.portraitSquareCode)\(inspectorTab.codeNumber)"
+        }
+    }
+
     private var gameEditorScreen: some View {
         VStack(spacing: 0) {
             V3QuickToolbarBar(
@@ -236,17 +288,27 @@ public struct GameMakerV3View: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     HStack(spacing: 6) {
-                        Text("画面向き:")
+                        Text("画面形式:")
                             .font(.caption.bold())
                             .fixedSize(horizontal: true, vertical: false)
-                        Picker("", selection: $isVerticalOrientation) {
-                            Text("横長シーン (4テンプレート)").tag(false)
-                            Text("縦長シーン (4×4タブ組合せ)").tag(true)
+                        Picker("", selection: $orientation) {
+                            ForEach(GameMakerOrientation.allCases) { mode in
+                                Text(mode.rawValue).tag(mode)
+                            }
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
-                        .frame(width: 320)
+                        .frame(width: 310)
                     }
+
+                    Text(activeTemplateCode)
+                        .font(.caption.bold().monospaced())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.accentColor.opacity(0.18))
+                        .foregroundColor(.accentColor)
+                        .cornerRadius(5)
+                        .fixedSize(horizontal: true, vertical: false)
 
                     HStack(spacing: 6) {
                         Text("コードモード:")
@@ -298,15 +360,54 @@ public struct GameMakerV3View: View {
 
             Divider()
 
-            if isVerticalOrientation {
-                // Vertical Scene: Keynote GameMaker.key Slides 12-19 準拠
-                // [左: テンプレート(下部4タブ)] | [中央: 実際のゲーム画面] | [右: インスペクタ(下部4タブ)]
+            if orientation == .landscape {
+                // Landscape (横長):
+                // Left = Template Panel (1: Blockly / 2: Asset Studio / 3: Optional Ad / 4: Manual)
+                // Right (VSplitView) = Top-Right: Game Preview (16:9), Bottom-Right: 4 Resizable Sub-Panels
                 HSplitView {
                     workspaceTabPane
-                        .frame(minWidth: 300, idealWidth: 360, maxWidth: .infinity)
+                        .frame(minWidth: 260, idealWidth: 440, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
 
-                    gamePreviewViewport(vertical: true)
-                        .frame(minWidth: 260, idealWidth: 320)
+                    VSplitView {
+                        gamePreviewViewport(orientation: .landscape)
+                            .frame(minHeight: 180, idealHeight: 300, maxHeight: .infinity)
+
+                        VSplitView {
+                            HSplitView {
+                                selectedObjectDetailPane
+                                    .frame(minWidth: 180, maxWidth: .infinity, minHeight: 110, maxHeight: .infinity)
+                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
+
+                                objectListPane
+                                    .frame(minWidth: 180, maxWidth: .infinity, minHeight: 110, maxHeight: .infinity)
+                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.35))
+                            }
+                            .frame(minHeight: 115, maxHeight: .infinity)
+
+                            HSplitView {
+                                selectedSceneDetailPane
+                                    .frame(minWidth: 180, maxWidth: .infinity, minHeight: 110, maxHeight: .infinity)
+                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
+
+                                sceneListPane
+                                    .frame(minWidth: 180, maxWidth: .infinity, minHeight: 110, maxHeight: .infinity)
+                                    .background(Color(NSColor.controlBackgroundColor).opacity(0.35))
+                            }
+                            .frame(minHeight: 115, maxHeight: .infinity)
+                        }
+                        .frame(minHeight: 240, maxHeight: .infinity)
+                    }
+                    .frame(minWidth: 420, idealWidth: 560, maxWidth: .infinity)
+                }
+            } else {
+                // Portrait (縦長 9:16) & Square (正方形 1:1) — 16 Combinations (a1-d4):
+                // [Left (a-d): Workspace Template] | [Center: Game Preview (9:16 or 1:1)] | [Right (1-4): Inspector]
+                HSplitView {
+                    workspaceTabPane
+                        .frame(minWidth: 240, idealWidth: 340, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
+
+                    gamePreviewViewport(orientation: orientation)
+                        .frame(minWidth: 240, idealWidth: 340, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
 
                     VStack(spacing: 0) {
                         inspectorTabContent
@@ -314,85 +415,16 @@ public struct GameMakerV3View: View {
                         Divider()
                         keynoteInspectorBottomTabBar
                     }
-                    .frame(minWidth: 260, idealWidth: 320, maxWidth: 440)
-                }
-            } else {
-                // Horizontal Scene: Keynote GameMaker.key Slides 6, 9, 11 準拠
-                // [左: 上=実際のゲーム画面 / 下=4ペイン同時表示(シーン一覧/選択中シーン情報/選択中オブジェクト情報/オブジェクト一覧)] | [右: テンプレート]
-                HSplitView {
-                    VStack(spacing: 0) {
-                        gamePreviewViewport(vertical: false)
-                            .frame(minHeight: 220, maxHeight: 340)
-                        Divider()
-                        VStack(spacing: 0) {
-                            HStack(spacing: 0) {
-                                // 左上: シーン一覧
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("シーン一覧 (\(sceneNames.count))").font(.caption.bold()).padding(.horizontal, 8).padding(.top, 6)
-                                    List(Array(sceneNames.enumerated()), id: \.offset) { idx, name in
-                                        Text(name).font(.caption2)
-                                            .fontWeight(selectedSceneIdx == idx ? .bold : .regular)
-                                            .onTapGesture { selectedSceneIdx = idx }
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                Divider()
-                                // 右上: 選択中シーン情報
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("選択中シーン情報").font(.caption.bold())
-                                    if sceneNames.indices.contains(selectedSceneIdx) {
-                                        Text("名称: \(sceneNames[selectedSceneIdx])").font(.caption2)
-                                        Text("オブジェクト数: \(objects.count)").font(.caption2).foregroundColor(.secondary)
-                                        Text("ブロック数: \(assembledBlocks.count)").font(.caption2).foregroundColor(.secondary)
-                                    }
-                                    Spacer()
-                                }
-                                .padding(8)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            }
-                            Divider()
-                            HStack(spacing: 0) {
-                                // 左下: オブジェクト一覧
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("オブジェクト一覧 (\(objects.count))").font(.caption.bold()).padding(.horizontal, 8).padding(.top, 6)
-                                    List(Array(objects.enumerated()), id: \.offset) { idx, obj in
-                                        Text("\(obj.name) [\(obj.kind)]").font(.caption2)
-                                            .fontWeight(selectedObjectIdx == idx ? .bold : .regular)
-                                            .onTapGesture { selectedObjectIdx = idx }
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                Divider()
-                                // 右下: 選択中オブジェクト情報
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("選択中オブジェクト情報").font(.caption.bold())
-                                    if objects.indices.contains(selectedObjectIdx) {
-                                        let obj = objects[selectedObjectIdx]
-                                        Text("名前: \(obj.name)").font(.caption2)
-                                        Text("種別: \(obj.kind)").font(.caption2).foregroundColor(.secondary)
-                                        Text(String(format: "座標: (%.2f, %.2f) / 倍率: %.1fx", obj.x, obj.y, obj.scale)).font(.caption2).foregroundColor(.secondary)
-                                    }
-                                    Spacer()
-                                }
-                                .padding(8)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            }
-                        }
-                        .frame(minHeight: 220, maxHeight: .infinity)
-                    }
-                    .frame(minWidth: 440, idealWidth: 520, maxWidth: .infinity)
-
-                    workspaceTabPane
-                        .frame(minWidth: 380, idealWidth: 480, maxWidth: .infinity)
+                    .frame(minWidth: 240, idealWidth: 320, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
                 }
             }
         }
     }
 
-    private func gamePreviewViewport(vertical: Bool) -> some View {
+    private func gamePreviewViewport(orientation: GameMakerOrientation) -> some View {
         VStack(spacing: 8) {
             HStack {
-                Text("実際のゲーム画面 — \(sceneNames[min(selectedSceneIdx, max(0, sceneNames.count - 1))])")
+                Text("実際のゲーム画面 (\(orientation.rawValue)) — \(sceneNames[min(selectedSceneIdx, max(0, sceneNames.count - 1))])")
                     .font(.caption.bold())
                 Spacer()
                 Button("音声編集へ") { coordinator.open(.soundMaker) }.buttonStyle(.link).font(.caption2)
@@ -409,6 +441,7 @@ public struct GameMakerV3View: View {
                                 Image(systemName: "person.fill").font(.system(size: 40)).foregroundColor(.white)
                                 Text(obj.name).font(.caption.bold()).foregroundColor(.white)
                             }
+                            .scaleEffect(CGFloat(obj.scale))
                             .padding(10)
                             .background(Color.white.opacity(0.12))
                             .cornerRadius(8)
@@ -426,7 +459,8 @@ public struct GameMakerV3View: View {
                     .padding(10)
                 }
             }
-            .aspectRatio(vertical ? 9.0 / 16.0 : 16.0 / 9.0, contentMode: .fit)
+            .aspectRatio(orientation.aspectRatioValue, contentMode: .fit)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(10)
     }
@@ -601,58 +635,99 @@ public struct GameMakerV3View: View {
     private var inspectorTabContent: some View {
         switch inspectorTab {
         case .selectedObject: selectedObjectDetailPane
-        case .selectedScene:
-            VStack(alignment: .leading, spacing: 6) {
-                Text("選択中のシーン情報").font(.headline)
-                Text("シーン名: \(sceneNames[min(selectedSceneIdx, max(0, sceneNames.count - 1))])").font(.caption)
-                Text("配置オブジェクト数: \(objects.count)").font(.caption)
-                Text("割当ブロック数: \(assembledBlocks.count)").font(.caption)
-                Spacer()
-            }.padding(10)
+        case .selectedScene: selectedSceneDetailPane
         case .objectList: objectListPane
         case .sceneList: sceneListPane
         }
     }
 
+    private var selectedSceneDetailPane: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("選択されているシーン情報（スライド情報）").font(.caption.bold())
+                if sceneNames.indices.contains(selectedSceneIdx) {
+                    Text("シーン名: \(sceneNames[selectedSceneIdx])").font(.caption)
+                    Text("画面形式: \(orientation.rawValue)").font(.caption2).foregroundColor(.secondary)
+                    Text("配置オブジェクト数: \(objects.count)").font(.caption2).foregroundColor(.secondary)
+                    Text("割当ブロック数: \(assembledBlocks.count)").font(.caption2).foregroundColor(.secondary)
+                }
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(8)
+        }
+    }
+
     private var sceneListPane: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("シーン一覧").font(.caption.bold()).padding([.top, .horizontal], 8)
+            Text("シーン一覧（スライド一覧） (\(sceneNames.count))").font(.caption.bold()).padding([.top, .horizontal], 8)
             List(Array(sceneNames.enumerated()), id: \.offset) { idx, name in
                 Text(name)
                     .font(.caption)
                     .fontWeight(idx == selectedSceneIdx ? .bold : .regular)
+                    .contentShape(Rectangle())
                     .onTapGesture { selectedSceneIdx = idx }
             }
         }
     }
 
     private var objectListPane: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("オブジェクト一覧").font(.caption.bold()).padding([.top, .horizontal], 8)
-            List(Array(objects.enumerated()), id: \.element.id) { idx, obj in
+        let categories = ["すべて", "キャラクター", "背景", "オブジェクト", "テロップ"]
+        let indexedFiltered = objects.enumerated().filter { _, obj in
+            objectCategoryFilter == "すべて" || obj.kind == objectCategoryFilter
+        }
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("オブジェクト一覧 (\(indexedFiltered.count)/\(objects.count))")
+                .font(.caption.bold())
+                .padding([.top, .horizontal], 8)
+
+            // Tab-switching UI when many objects exist
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(categories, id: \.self) { cat in
+                        Button(cat) { objectCategoryFilter = cat }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 10, weight: objectCategoryFilter == cat ? .bold : .regular))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(objectCategoryFilter == cat ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.12))
+                            .foregroundColor(objectCategoryFilter == cat ? .accentColor : .primary)
+                            .cornerRadius(4)
+                    }
+                }
+                .padding(.horizontal, 8)
+            }
+
+            List(indexedFiltered, id: \.element.id) { idx, obj in
                 HStack {
                     Text(obj.name).font(.caption)
                     Spacer()
                     Text(obj.kind).font(.caption2).foregroundColor(.secondary)
                 }
                 .fontWeight(idx == selectedObjectIdx ? .bold : .regular)
+                .contentShape(Rectangle())
                 .onTapGesture { selectedObjectIdx = idx }
             }
         }
     }
 
     private var selectedObjectDetailPane: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("選択中のオブジェクト情報").font(.caption.bold())
-            if objects.indices.contains(selectedObjectIdx) {
-                Text("名称: \(objects[selectedObjectIdx].name)").font(.caption)
-                Text("種別: \(objects[selectedObjectIdx].kind)").font(.caption)
-                Toggle("表示", isOn: $objects[selectedObjectIdx].visible).font(.caption)
-                Slider(value: $objects[selectedObjectIdx].scale, in: 0.2...2.5) { Text("拡大率").font(.caption2) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("選択中のオブジェクト情報").font(.caption.bold())
+                if objects.indices.contains(selectedObjectIdx) {
+                    Text("名称: \(objects[selectedObjectIdx].name)").font(.caption)
+                    Text("種別: \(objects[selectedObjectIdx].kind)").font(.caption2).foregroundColor(.secondary)
+                    Text(String(format: "座標: (%.2f, %.2f) / 倍率: %.1fx", objects[selectedObjectIdx].x, objects[selectedObjectIdx].y, objects[selectedObjectIdx].scale))
+                        .font(.caption2).foregroundColor(.secondary)
+                    Toggle("表示", isOn: $objects[selectedObjectIdx].visible).font(.caption)
+                    Slider(value: $objects[selectedObjectIdx].scale, in: 0.2...2.5) { Text("拡大率").font(.caption2) }
+                }
+                Spacer()
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(8)
         }
-        .padding(8)
     }
 
     private var fullscreenPlaytestOverlay: some View {
@@ -666,7 +741,7 @@ public struct GameMakerV3View: View {
                     Button("プレイテスト終了 (Esc)") { isPlaytestingFullscreen = false }
                         .buttonStyle(.borderedProminent)
                 }.padding()
-                gamePreviewViewport(vertical: isVerticalOrientation)
+                gamePreviewViewport(orientation: orientation)
                 Spacer()
             }
         }

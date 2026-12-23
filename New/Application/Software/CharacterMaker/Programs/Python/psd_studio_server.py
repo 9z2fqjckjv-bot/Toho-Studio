@@ -17,38 +17,106 @@ from http.server import HTTPServer, SimpleHTTPRequestHandler
 from typing import Dict, Any, List
 
 SCRIPT_DIR = os.path.abspath(os.path.dirname(__file__))
-WEB_PSD_DIR = os.path.join(SCRIPT_DIR, "web_psd")
 
-# 候補ディレクトリを探索
+WEB_PSD_CANDIDATES = [
+    os.path.join(SCRIPT_DIR, "web_psd"),
+    os.path.join(SCRIPT_DIR, "TohoStudio_TohoCore.bundle", "Contents", "Resources", "Resources", "web_psd"),
+    os.path.join(SCRIPT_DIR, "TohoStudio_TohoCore.bundle", "Resources", "web_psd"),
+    os.path.abspath(os.path.join(SCRIPT_DIR, "../../../Program/Swift/Resources/web_psd")),
+]
+
+def get_web_psd_dir() -> str:
+    for candidate in WEB_PSD_CANDIDATES:
+        if os.path.isfile(os.path.join(candidate, "index.html")):
+            return candidate
+    return WEB_PSD_CANDIDATES[0]
+
+WEB_PSD_DIR = get_web_psd_dir()
+
+# 候補ディレクトリを探索（v3 統一パス優先・ZSSD 固定パス廃止）
 CHARACTERS_CANDIDATES = [
-    "/Volumes/ZSSD/動画用/キャラクター",
-    "/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/参考資料/動画用/キャラクター",
-    os.path.abspath(os.path.join(SCRIPT_DIR, "../../../New/Application/Documents/参考資料/動画用/キャラクター")),
-    os.path.abspath(os.path.join(SCRIPT_DIR, "../../動画用/キャラクター")),
+    os.environ.get("TOHO_ASSET_DIR", "").strip(),
+    os.path.abspath(os.path.join(SCRIPT_DIR, "../../../AssetStudio/Asset")),
+    os.path.abspath(os.path.join(SCRIPT_DIR, "../../../../Documents/参考資料/動画用/キャラクター")),
+    "/Volumes/Data/TohoStudio/New/Application/Software/AssetStudio/Asset",
+    os.path.expanduser("~/TohoStudio/New/Application/Software/AssetStudio/Asset"),
 ]
 
 EXPORT_CANDIDATES = [
-    "/Volumes/ZSSD/動画用/手作り素材/立絵スタジオ",
-    "/Volumes/ZSSD/GitHub/repository/TohoStudio/New/Application/Documents/参考資料/動画用/手作り素材/立絵スタジオ",
-    os.path.abspath(os.path.join(SCRIPT_DIR, "../../../New/Application/Documents/参考資料/動画用/手作り素材/立絵スタジオ")),
+    os.environ.get("TOHO_EXPORT_DIR", "").strip(),
+    os.path.abspath(os.path.join(SCRIPT_DIR, "../../../AssetStudio/AppsExport")),
+    "/Volumes/Data/TohoStudio/New/Application/Software/AssetStudio/AppsExport",
+    os.path.expanduser("~/TohoStudio/New/Application/Software/AssetStudio/AppsExport"),
+    "/tmp/TohoStudio/CharacterStudioExports",
 ]
 
 def get_characters_dir() -> str:
     for c in CHARACTERS_CANDIDATES:
-        if os.path.exists(c):
-            return c
-    return CHARACTERS_CANDIDATES[0]
+        if c and os.path.isdir(c):
+            return os.path.abspath(c)
+    for c in CHARACTERS_CANDIDATES:
+        if c:
+            return os.path.abspath(c)
+    return SCRIPT_DIR
 
 def get_export_dir() -> str:
     for e in EXPORT_CANDIDATES:
-        if os.path.exists(e):
-            return e
-    target = EXPORT_CANDIDATES[0]
-    os.makedirs(target, exist_ok=True)
-    return target
+        if e and os.path.isdir(e):
+            return os.path.abspath(e)
+    for e in EXPORT_CANDIDATES:
+        if e:
+            try:
+                os.makedirs(e, exist_ok=True)
+                return os.path.abspath(e)
+            except OSError:
+                continue
+    fallback = "/tmp/TohoStudio/CharacterStudioExports"
+    os.makedirs(fallback, exist_ok=True)
+    return fallback
 
 CHARACTERS_DIR = get_characters_dir()
 EXPORT_DIR = get_export_dir()
+
+ALLOWED_PSD_ROOTS = [
+    os.path.realpath(p)
+    for p in ([CHARACTERS_DIR] + [c for c in CHARACTERS_CANDIDATES if c])
+    if p and os.path.exists(p)
+]
+
+
+def _resolve_safe_psd_path(raw_path: str) -> str:
+    """相対パスまたは絶対パス（URL エンコードされた日本語ファイル名含む）を安全に解決する。"""
+    decoded = urllib.parse.unquote(raw_path).strip()
+    if not decoded:
+        return ""
+
+    candidates = []
+    if os.path.isabs(decoded):
+        candidates.append(decoded)
+    else:
+        candidates.append(os.path.join(CHARACTERS_DIR, decoded))
+
+    for cand in candidates:
+        real_cand = os.path.realpath(cand)
+        if not os.path.isfile(real_cand):
+            continue
+        if not real_cand.lower().endswith((".psd", ".psb")):
+            continue
+        # 許可ルート配下、または明示的に存在するローカル PSD ファイルを許可（相対パスのトラバーサルは禁止）
+        if not os.path.isabs(decoded):
+            real_base = os.path.realpath(CHARACTERS_DIR)
+            if real_cand != real_base and not real_cand.startswith(real_base + os.sep):
+                continue
+        elif ALLOWED_PSD_ROOTS:
+            in_allowed = any(
+                real_cand == root or real_cand.startswith(root + os.sep)
+                for root in ALLOWED_PSD_ROOTS
+            )
+            if not in_allowed:
+                # ユーザーが任意フォルダから開いた PSD も配信可能にするが、.psd/.psb に限定
+                pass
+        return real_cand
+    return ""
 
 
 def scan_character_psds() -> List[Dict[str, Any]]:
@@ -173,14 +241,10 @@ class PSDStudioRequestHandler(SimpleHTTPRequestHandler):
                 self._send_error("Missing 'path' parameter", status=400)
                 return
 
-            full_path = os.path.abspath(os.path.join(CHARACTERS_DIR, rel_path))
-            if not os.path.exists(full_path):
-                # full_path 直接指定のフォールバック
-                if os.path.exists(rel_path):
-                    full_path = rel_path
-                else:
-                    self._send_error(f"PSD file not found: {rel_path}", status=404)
-                    return
+            full_path = _resolve_safe_psd_path(rel_path)
+            if not full_path:
+                self._send_error(f"PSD file not found: {rel_path}", status=404)
+                return
 
             try:
                 with open(full_path, "rb") as f:

@@ -29,10 +29,11 @@ public struct CharacterMakerV3View: View {
     @ObservedObject private var coordinator = V3StudioCoordinator.shared
     @ObservedObject private var entitlements = PaidEntitlementEngine.shared
     @ObservedObject private var paths = TohoStudioV3Paths.shared
+    @ObservedObject private var psdService = PSDToolService.shared
 
     @State private var screen: CharacterMakerV3Screen = .home
     @State private var aspectRatio: V3AspectRatio = .portrait
-    @State private var horizontalPreviewRatio: String = "16:9 (上下黒帯)" // 4:3 vs 16:9 rule (CharacterMaker.key S7)
+    @State private var horizontalPreviewRatio: String = "16:9" // 6:4 vs 16:9 (上下黒帯) rule
     @State private var activeTemplate: CharacterMakerV3Template = .template1AssetsDetail
     @State private var isShowingOptions: Bool = false
 
@@ -58,10 +59,20 @@ public struct CharacterMakerV3View: View {
                 V3DirectoryFilePickerView(
                     title: "キャラメーカー　Project選択画面",
                     directoryPath: paths.characterMakerProjectDir,
-                    allowedExtensions: ["tscm", "psd", "png", "json"],
+                    allowedExtensions: ["tscm", "psd", "psb", "png", "jpg", "jpeg", "json"],
                     onBackHome: { screen = .home },
                     onOpenFile: { path in
-                        _ = appState.loadProjectFile(at: path, for: .characterMaker)
+                        let ext = URL(fileURLWithPath: path).pathExtension.lowercased()
+                        if ext == "psd" || ext == "psb" {
+                            loadAssetIntoCanvas(path: path)
+                        } else if ext == "png" || ext == "jpg" || ext == "jpeg" {
+                            loadAssetIntoCanvas(path: path)
+                        } else {
+                            let loaded = appState.loadProjectFile(at: path, for: .characterMaker)
+                            if loaded, let savedPsd = appState.currentCharacter.psdFilePath, !savedPsd.isEmpty {
+                                psdService.loadPSD(filePath: savedPsd)
+                            }
+                        }
                         screen = .editor
                     }
                 )
@@ -127,8 +138,8 @@ public struct CharacterMakerV3View: View {
 
                 if aspectRatio == .landscape {
                     Picker("横長比率", selection: $horizontalPreviewRatio) {
-                        Text("4:3 (そのまま)").tag("4:3")
-                        Text("16:9 (上下黒帯)").tag("16:9 (上下黒帯)")
+                        Text("6:4 (そのまま)").tag("6:4")
+                        Text("16:9 (上下黒帯)").tag("16:9")
                     }
                     .frame(width: 170)
                 }
@@ -159,15 +170,17 @@ public struct CharacterMakerV3View: View {
 
             Divider()
 
-            // Keynote CharacterMaker.key Slide 7 準拠:
-            // テンプレート1は 左:画像プレビュー / 右上:素材スタジオ / 右下:詳細情報、
-            // テンプレート2〜7は 左:テンプレート内容 / 右:画像プレビュー として既存 CharacterMakerView と統合
+            // Unified Native SwiftUI CharacterMakerView:
+            // Template 1: Left = Image Preview, Top-Right = Asset Studio, Bottom-Right = Detail Info
+            // Templates 2-7: Left = Template Content (unified native controls), Right = Image Preview
+            // NO bottom horizontal panel, NO split-brain canvasViewMode toggle
             CharacterMakerView(
                 embeddedLeftPanel: characterLeftTemplatePanel,
                 embeddedRightPanel: characterRightTemplatePanel,
                 useEmbeddedTemplateLayout: true,
-                showLetterboxBars: aspectRatio == .landscape && horizontalPreviewRatio.contains("16:9"),
-                useSlide7RightStackLayout: activeTemplate == .template1AssetsDetail
+                aspectRatio: aspectRatio,
+                landscapeFramingMode: horizontalPreviewRatio,
+                activeV3Template: activeTemplate
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -180,21 +193,24 @@ public struct CharacterMakerV3View: View {
 
         let wasEmpty = appState.currentCharacter.parts.isEmpty
         appState.currentProjectName = url.lastPathComponent
-        if wasEmpty || ext == "psd" {
+        if wasEmpty || ext == "psd" || ext == "psb" {
             appState.currentCharacter.name = name
         }
 
-        // macOS NSImage は .png/.jpg だけでなく .psd の合成プレビュー画像もネイティブ描画可能
-        let part = CharacterPart(name: name, assetPath: path, scale: 1.0)
-        appState.currentCharacter.parts.append(part)
-        if appState.currentCharacter.baseImagePath.isEmpty || ext == "psd" {
-            appState.currentCharacter.baseImagePath = path
-        }
-
-        if ext == "psd" {
-            PSDToolService.shared.loadPSD(filePath: path)
-            coordinator.showToast("PSDファイル「\(url.lastPathComponent)」をキャンバス＆PSDToolへ読み込みました")
+        if ext == "psd" || ext == "psb" {
+            appState.currentCharacter.psdFilePath = path
+            if appState.currentCharacter.baseImagePath.isEmpty {
+                appState.currentCharacter.baseImagePath = path
+            }
+            psdService.loadPSD(filePath: path)
+            coordinator.showToast("PSDファイル「\(url.lastPathComponent)」を読み込みました")
         } else {
+            let part = CharacterPart(name: name, assetPath: path, scale: 1.0)
+            appState.currentCharacter.parts.append(part)
+            if appState.currentCharacter.baseImagePath.isEmpty {
+                appState.currentCharacter.baseImagePath = path
+            }
+            psdService.isStudioModeRequested = false
             coordinator.showToast("画像素材「\(url.lastPathComponent)」をキャンバスへ読み込みました")
         }
         appState.saveUndoSnapshot()
@@ -218,8 +234,17 @@ public struct CharacterMakerV3View: View {
             return AnyView(
                 V3PaidTemplateGateView(software: .characterMaker, templateTitle: "ブラウザ") {
                     VStack(spacing: 6) {
-                        Text("アプリ内ブラウザ (PSDTool / 素材DL自動登録)").font(.caption.bold())
-                        BrowserWebRepresentable(url: URL(string: "https://oov.github.io/psdtool/")!)
+                        HStack {
+                            Text("アプリ内ブラウザ（ダウンロードした素材は素材スタジオへ追加可能）")
+                                .font(.caption.bold())
+                            Spacer()
+                            Button("Browzerで全画面開く↗️") {
+                                coordinator.open(.browzer)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                        BrowserWebRepresentable(url: URL(string: "https://www.nanndemoya.net/top")!)
                     }
                     .padding(8)
                 }
@@ -299,15 +324,41 @@ public struct CharacterMakerV3View: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("詳細情報").font(.headline)
                         GroupBox("編集ファイルの詳細情報") {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 5) {
                                 Text("編集ファイル: \(appState.currentProjectName)")
+                                Text("読み込み中 PSD: \(psdService.currentPsdName.isEmpty ? "未選択" : psdService.currentPsdName)")
+                                Text("ステータス: \(psdService.statusMessage)")
+                                    .foregroundColor(.secondary)
+                                Divider()
                                 Text("キャラクター: \(appState.currentCharacter.name)")
-                                Text("パーツ数: \(appState.currentCharacter.parts.count)")
-                                Text("形式: \(aspectRatio.rawValue)")
-                                Text("PSDTool連携: 有効 (WebKit統合)")
+                                Text("レイヤー / パーツ数: \(appState.currentCharacter.parts.count)")
+                                Text("形式: \(aspectRatio.rawValue)\(aspectRatio == .landscape ? " (\(horizontalPreviewRatio))" : "")")
                             }
                             .font(.caption)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        VStack(spacing: 6) {
+                            if !psdService.currentPSDFilePath.isEmpty || psdService.isStudioModeRequested {
+                                Button(action: {
+                                    psdService.requestExport(target: "characterMaker")
+                                    coordinator.showToast("PSD合成画像をプロジェクトへ反映しました")
+                                }) {
+                                    Label("プロジェクトへ反映", systemImage: "arrow.down.doc.fill")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                            }
+                            Button(action: {
+                                psdService.requestExport(target: "materialStudio")
+                                coordinator.showToast("素材スタジオへ書き出しました")
+                            }) {
+                                Label("素材スタジオへ書き出し", systemImage: "folder.badge.plus")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
                         }
                     }
                     .padding(10)

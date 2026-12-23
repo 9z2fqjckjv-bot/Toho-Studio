@@ -507,6 +507,7 @@ public struct CharacterModel: Identifiable, Codable, Equatable {
     public var initialSnapshotData: Data? = nil // 再生成(cmd+e+p)用の初期状態スナップショット
     public var isBackView: Bool = false // 前後反転フラグ (false: 前面/正面, true: 背面/背中側)
     public var backImagePath: String = "" // 背中側専用画像パス
+    public var psdFilePath: String? = nil // 東方キャラ立絵スタジオ用 PSD ファイルパス (v3.1.0+)
 
     public init(
         id: UUID = UUID(),
@@ -519,7 +520,8 @@ public struct CharacterModel: Identifiable, Codable, Equatable {
         backgroundColor: String = "透過市松模様",
         initialSnapshotData: Data? = nil,
         isBackView: Bool = false,
-        backImagePath: String = ""
+        backImagePath: String = "",
+        psdFilePath: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -532,6 +534,7 @@ public struct CharacterModel: Identifiable, Codable, Equatable {
         self.initialSnapshotData = initialSnapshotData
         self.isBackView = isBackView
         self.backImagePath = backImagePath
+        self.psdFilePath = psdFilePath
     }
 
     public init(from decoder: Decoder) throws {
@@ -547,6 +550,7 @@ public struct CharacterModel: Identifiable, Codable, Equatable {
         self.initialSnapshotData = try container.decodeIfPresent(Data.self, forKey: .initialSnapshotData)
         self.isBackView = try container.decodeIfPresent(Bool.self, forKey: .isBackView) ?? false
         self.backImagePath = try container.decodeIfPresent(String.self, forKey: .backImagePath) ?? ""
+        self.psdFilePath = try container.decodeIfPresent(String.self, forKey: .psdFilePath)
     }
 }
 

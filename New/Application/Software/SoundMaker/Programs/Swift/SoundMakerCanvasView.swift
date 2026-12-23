@@ -39,8 +39,9 @@ public struct SoundMakerView: View {
     @State private var selectedTrackId: String = "track_movie"
     @State private var draggingClipId: UUID? = nil
     @State private var dragInitialStartTime: Double = 0.0
-    @State private var showInspector: Bool = true
     @State private var showAquesTalkDrawer: Bool = false
+    @State private var showTemplate2AIGenerator: Bool = false
+    @State private var showTemplate2AquesTalk: Bool = false
 
     // Scene Selection & Editor State (シーン欄から切り替えて編集)
     @State private var selectedSceneIndex: Int = 1
@@ -87,12 +88,18 @@ public struct SoundMakerView: View {
 
     // Meter animation level (0.0 ... 1.0)
     @State private var currentMeterLevel: Double = 0.65
-    @State private var embeddedLeftMode: String = "template" // "template" | "inspector"
 
     private let embeddedLeftPanel: AnyView?
-    private let embeddedRightPanel: AnyView?
     private let embeddedBottomBar: AnyView?
     private let useEmbeddedTemplateLayout: Bool
+    private let activeV3Template: SoundMakerV3Template
+    private let onSelectTemplate: ((SoundMakerV3Template) -> Void)?
+    private let onOpenDialogueGenerator: (() -> Void)?
+    private let onOpenSlidePicker: (() -> Void)?
+    private let onOpenSESettings: (() -> Void)?
+    private let onOpenInstrumentSheet: (() -> Void)?
+    private let onOpenOptions: (() -> Void)?
+    private let onSelectedClipChanged: ((UUID?) -> Void)?
 
     /// 全シーン・全クリップの総尺に応じた動的タイムライン時間長
     private var totalTimelineDuration: Double {
@@ -149,14 +156,28 @@ public struct SoundMakerView: View {
 
     public init(
         embeddedLeftPanel: AnyView? = nil,
-        embeddedRightPanel: AnyView? = nil,
         embeddedBottomBar: AnyView? = nil,
-        useEmbeddedTemplateLayout: Bool = false
+        useEmbeddedTemplateLayout: Bool = false,
+        activeV3Template: SoundMakerV3Template = .template1TrackHeaders,
+        onSelectTemplate: ((SoundMakerV3Template) -> Void)? = nil,
+        onOpenDialogueGenerator: (() -> Void)? = nil,
+        onOpenSlidePicker: (() -> Void)? = nil,
+        onOpenSESettings: (() -> Void)? = nil,
+        onOpenInstrumentSheet: (() -> Void)? = nil,
+        onOpenOptions: (() -> Void)? = nil,
+        onSelectedClipChanged: ((UUID?) -> Void)? = nil
     ) {
         self.embeddedLeftPanel = embeddedLeftPanel
-        self.embeddedRightPanel = embeddedRightPanel
         self.embeddedBottomBar = embeddedBottomBar
         self.useEmbeddedTemplateLayout = useEmbeddedTemplateLayout
+        self.activeV3Template = activeV3Template
+        self.onSelectTemplate = onSelectTemplate
+        self.onOpenDialogueGenerator = onOpenDialogueGenerator
+        self.onOpenSlidePicker = onOpenSlidePicker
+        self.onOpenSESettings = onOpenSESettings
+        self.onOpenInstrumentSheet = onOpenInstrumentSheet
+        self.onOpenOptions = onOpenOptions
+        self.onSelectedClipChanged = onSelectedClipChanged
     }
 
     public var body: some View {
@@ -220,77 +241,49 @@ public struct SoundMakerView: View {
 
     private var editorView: some View {
         VStack(spacing: 0) {
-            // Logic Pro Style Control Bar (LCD非表示でスッキリ配置)
-            dawControlBar
-
-            Divider().background(DAWTheme.trackBorder)
-
-            // Main Editor: Keynote SoundMaker.key Slides 33-42 準拠（左: テンプレート/インスペクタ統合 + 中央: タイムライン + 右: 全機能一覧）
             if useEmbeddedTemplateLayout {
-                HSplitView {
-                    if showInspector, let leftPanel = embeddedLeftPanel {
+                // 3-Zone Resizable, Non-Hideable Layout:
+                // Left = ALL Template Content (Templates 1-9)
+                // Right = Timeline ONLY (with compact transport + zoom header)
+                // Bottom = 「全機能一覧」 ALWAYS displayed (fixed, non-hideable)
+                VSplitView {
+                    HSplitView {
+                        embeddedV3LeftTemplateView
+                            .frame(minWidth: 240, idealWidth: 340, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
+                            .background(DAWTheme.windowBackground)
+
                         VStack(spacing: 0) {
-                            Picker("", selection: $embeddedLeftMode) {
-                                Text("テンプレート").tag("template")
-                                Text("DAWインスペクタ").tag("inspector")
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.segmented)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
-                            .background(DAWTheme.trackHeaderBackground)
-
+                            compactTimelineTransportBar
                             Divider().background(DAWTheme.trackBorder)
-
-                            if embeddedLeftMode == "template" {
-                                leftPanel
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            } else {
-                                dawInspectorAndMixerView
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(DAWTheme.windowBackground)
-                            }
+                            dawTimelineAreaView
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
-                        .frame(minWidth: 240, idealWidth: 280, maxWidth: 380)
-                        .background(DAWTheme.windowBackground)
-                    } else if showInspector {
-                        dawInspectorAndMixerView
-                            .frame(minWidth: 260, idealWidth: inspectorWidthForLayout, maxWidth: 420)
-                            .background(DAWTheme.windowBackground)
-                    }
-
-                    // Center: Timeline Tracks with Waveforms
-                    dawTimelineAreaView
-                        .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(minWidth: 420, maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
                         .background(DAWTheme.timelineBackground)
-
-                    // Right: Keynote Slide 33-42 全機能一覧ペイン（基本機能＋アプリ拡張＋ストア追加機能）
-                    if let rightPanel = embeddedRightPanel {
-                        rightPanel
-                            .frame(minWidth: 210, idealWidth: 245, maxWidth: 320)
-                            .background(DAWTheme.windowBackground)
                     }
-                }
+                    .frame(minHeight: 240, maxHeight: .infinity)
 
-                if let bottomBar = embeddedBottomBar {
-                    Divider().background(DAWTheme.trackBorder)
-                    bottomBar
+                    soundAllFeaturesBottomPanel
+                        .frame(minHeight: 115, idealHeight: 145, maxHeight: .infinity)
+                        .background(Color(red: 0.14, green: 0.15, blue: 0.17))
                 }
             } else {
-                // Main Editor: Inspector (Left) + Timeline / Tracks (Right)
+                // Standalone fallback (non-hideable, freely resizable)
+                compactTimelineTransportBar
+                Divider().background(DAWTheme.trackBorder)
                 HSplitView {
-                    if showInspector {
-                        // Left Inspector & Mixer (仕様書記載のLogic Pro黒・グレー系テーマで統一)
-                        dawInspectorAndMixerView
-                            .frame(minWidth: 280, idealWidth: inspectorWidthForLayout, maxWidth: 450)
-                            .background(DAWTheme.windowBackground)
-                    }
+                    dawInspectorAndMixerView
+                        .frame(minWidth: 260, idealWidth: inspectorWidthForLayout, maxWidth: .infinity)
+                        .background(DAWTheme.windowBackground)
 
-                    // Center & Right: Timeline Tracks with Waveforms
                     dawTimelineAreaView
+                        .frame(minWidth: 420, maxWidth: .infinity)
                         .background(DAWTheme.timelineBackground)
                 }
             }
+        }
+        .onChange(of: selectedClipId) { newId in
+            onSelectedClipChanged?(newId)
         }
         .background(DAWTheme.windowBackground)
         .sheet(isPresented: $showExportAudioSheet) {
@@ -366,264 +359,353 @@ public struct SoundMakerView: View {
         }
     }
 
-    // MARK: - Top Control Bar (画像指示に基づきLCD表示を削除)
-    private var dawControlBar: some View {
-        HStack(spacing: 8) {
-            // Inspector Toggle & Title (V3組み込み時は冗長タイトル・ホームボタンを省略して1408px幅での見切れを解消)
-            HStack(spacing: 8) {
-                Button(action: { withAnimation(.easeInOut(duration: 0.2)) { showInspector.toggle() } }) {
-                    Image(systemName: "sidebar.left")
-                        .font(.system(size: 14))
-                        .foregroundColor(showInspector ? .accentColor : .secondary)
-                }
-                .buttonStyle(.plain)
-                .help("インスペクターの表示/非表示")
-
-                if !useEmbeddedTemplateLayout {
-                    Label("サウンドメーカー", systemImage: "waveform")
-                        .font(.headline)
-                        .foregroundColor(.white)
-
-                    Text("DAW Studio")
-                        .font(.caption2)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.blue.opacity(0.2))
-                        .foregroundColor(.cyan)
-                        .cornerRadius(4)
-
-                    Button(action: { showHomeScreen = true }) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "house.fill")
-                            Text("ホーム画面 (広告枠あり)")
+    // MARK: - V3 Consolidated Left Panel Templates (Zero v2.9.5 Feature Loss)
+    @ViewBuilder
+    private var embeddedV3LeftTemplateView: some View {
+        switch activeV3Template {
+        case .template1TrackHeaders:
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    // 全ライン見出しとトラック一覧
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("全ライン見出しとトラック情報")
+                            .font(.caption.bold())
+                            .foregroundColor(.white)
+                        ForEach(appState.audioTracks) { track in
+                            HStack(spacing: 8) {
+                                Circle().fill(Color.accentColor).frame(width: 8, height: 8)
+                                Text(track.name)
+                                    .font(.caption.bold())
+                                    .foregroundColor(.white)
+                                    .lineLimit(1)
+                                Spacer()
+                                Text(track.isMuted ? "MUTE" : "ON")
+                                    .font(.caption2)
+                                    .foregroundColor(track.isMuted ? .orange : .green)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(selectedTrackId == track.id ? Color.accentColor.opacity(0.25) : Color.white.opacity(0.05))
+                            .cornerRadius(5)
+                            .contentShape(Rectangle())
+                            .onTapGesture { selectedTrackId = track.id }
                         }
-                        .font(.caption2)
                     }
-                    .buttonStyle(.bordered)
-                    .help("仕様書スライド215のホーム画面（Google広告枠あり）を表示します")
+                    .padding(8)
+                    .background(DAWTheme.trackHeaderBackground)
+                    .cornerRadius(8)
+
+                    // 同期動画プレビュー
+                    sceneMoviePreviewCard
+
+                    // シーン別キャラクターボイス・BGM・SEエディタ
+                    sceneAudioEditorCard
+
+                    // トラック＆マスターチャンネルストリップ（ボリューム・パン・ミュート・ソロ・メーター）
+                    dualChannelStripView
                 }
+                .padding(8)
             }
-            .fixedSize()
+            .environment(\.colorScheme, .dark)
 
-            Spacer(minLength: 8)
+        case .template2AssetStudio:
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    V3EmbeddedAssetStudioPanel(
+                        title: "素材スタジオ (音声 — クリックでタイムラインへ追加＆試聴)",
+                        allowedTypes: ["音声"],
+                        actionLabel: "挿入＆試聴",
+                        onSelect: { item in
+                            insertAndAuditionAssetMaterial(item)
+                        }
+                    )
+                    .frame(minHeight: 240)
 
-            // Transport Buttons (Rewind, Play/Pause, Stop, Record, Cycle)
-            HStack(spacing: 8) {
-                // Rewind to Start
-                Button(action: {
-                    currentTime = 0.0
-                }) {
-                    Image(systemName: "backward.end.fill")
-                        .font(.system(size: 13))
+                    DisclosureGroup(isExpanded: $showTemplate2AIGenerator) {
+                        aiSoundGeneratorCard
+                            .padding(.top, 6)
+                    } label: {
+                        Label("AIサウンド生成 (BGM / SE)", systemImage: "sparkles")
+                            .font(.caption.bold())
+                            .foregroundColor(.yellow)
+                    }
+                    .padding(8)
+                    .background(DAWTheme.trackHeaderBackground)
+                    .cornerRadius(8)
+
+                    DisclosureGroup(isExpanded: $showTemplate2AquesTalk) {
+                        aquesTalkQuickGeneratorCard
+                            .padding(.top, 6)
+                    } label: {
+                        Label("AquesTalk クイック音声生成", systemImage: "waveform.badge.mic")
+                            .font(.caption.bold())
+                            .foregroundColor(.cyan)
+                    }
+                    .padding(8)
+                    .background(DAWTheme.trackHeaderBackground)
+                    .cornerRadius(8)
+                }
+                .padding(8)
+            }
+            .environment(\.colorScheme, .dark)
+
+        case .template7AudioDetail:
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("選択中の音声ファイル詳細")
+                            .font(.headline)
+                            .foregroundColor(.white)
+                        Spacer()
+                        Text("\(appState.soundClips.count)件")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                    regionInspectorCard
+                }
+                .padding(8)
+            }
+            .environment(\.colorScheme, .dark)
+
+        case .template8ScoreInfo:
+            V3PaidTemplateGateView(software: .soundMaker, templateTitle: "楽譜情報 (Spotify Basic Pitch 自動採譜)") {
+                let initialURL: URL? = {
+                    if let selId = selectedClipId,
+                       let clip = appState.soundClips.first(where: { $0.id == selId }),
+                       let path = clip.audioFilePath,
+                       !path.isEmpty {
+                        return URL(fileURLWithPath: path)
+                    }
+                    return scoreViewerInitialURL
+                }()
+                ScoreViewerSheetView(initialAudioURL: initialURL)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+
+        default:
+            if let leftPanel = embeddedLeftPanel {
+                leftPanel
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                dawInspectorAndMixerView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    private func insertAndAuditionAssetMaterial(_ item: MaterialItem) {
+        let path = item.filePath
+        var dur = 5.0
+        if !path.isEmpty, FileManager.default.fileExists(atPath: path) {
+            let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+            let sec = CMTimeGetSeconds(asset.duration)
+            if sec.isFinite && sec > 0.05 { dur = sec }
+        }
+        let isBGM = item.category.localizedCaseInsensitiveContains("bgm") || dur >= 15.0
+        let clip = SoundClip(
+            id: UUID(),
+            name: item.title,
+            type: isBGM ? "BGM" : "SE",
+            duration: dur,
+            startTime: currentTime,
+            trackId: isBGM ? "track_bgm" : "track_se",
+            colorHex: isBGM ? "#AF52DE" : "#33C759",
+            audioFilePath: path.isEmpty ? nil : path
+        )
+        appState.soundClips.append(clip)
+        appState.ensureTracksForClips(appState.soundClips)
+        appState.updateClipSceneTiming(clipId: clip.id)
+        selectedClipId = clip.id
+        if clip.audioFilePath != nil {
+            soundManager.togglePreview(clip: clip)
+        }
+        V3StudioCoordinator.shared.showToast("音声素材「\(item.title)」をタイムラインへ挿入しました")
+    }
+
+    // MARK: - Compact Timeline Transport & Zoom Header (Right-Side Timeline Pane Only)
+    private var compactTimelineTransportBar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Button(action: { currentTime = 0.0 }) {
+                    Image(systemName: "backward.end.fill").font(.system(size: 12))
                 }
                 .buttonStyle(TransportButtonStyle())
 
-                // Play / Pause
-                Button(action: {
-                    togglePlayback()
-                }) {
+                Button(action: { togglePlayback() }) {
                     Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundColor(isPlaying ? .green : .white)
                 }
                 .buttonStyle(TransportButtonStyle(isActive: isPlaying, activeColor: .green))
 
-                // Stop
-                Button(action: {
-                    stopPlayback()
-                }) {
-                    Image(systemName: "square.fill")
-                        .font(.system(size: 11))
+                Button(action: { stopPlayback() }) {
+                    Image(systemName: "square.fill").font(.system(size: 10))
                 }
                 .buttonStyle(TransportButtonStyle())
 
-                // Record Arm
-                Button(action: {
-                    appState.log("録音待機モードが切り替えられました")
-                }) {
-                    Image(systemName: "circle.fill")
-                        .font(.system(size: 11))
-                        .foregroundColor(.red)
-                }
-                .buttonStyle(TransportButtonStyle())
-
-                // Loop / Cycle
-                Button(action: {}) {
-                    Image(systemName: "repeat")
-                        .font(.system(size: 12))
-                        .foregroundColor(Color(red: 0.95, green: 0.8, blue: 0.2))
+                Button(action: { appState.log("録音待機モードが切り替えられました") }) {
+                    Image(systemName: "circle.fill").font(.system(size: 10)).foregroundColor(.red)
                 }
                 .buttonStyle(TransportButtonStyle())
             }
-            .fixedSize()
 
-            Spacer(minLength: 8)
+            let minutes = Int(currentTime) / 60
+            let seconds = Int(currentTime) % 60
+            let centis = Int((currentTime.truncatingRemainder(dividingBy: 1.0)) * 100)
+            Text(String(format: "%02d:%02d.%02d", minutes, seconds, centis))
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .foregroundColor(.cyan)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.black.opacity(0.6))
+                .cornerRadius(4)
 
-            // Zoom Controls & Import / Export (ウィンドウ幅が狭い場合でもボタンが潰れないよう横スクロール化)
-            ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                // Horizontal Zoom
-                HStack(spacing: 4) {
-                    Image(systemName: "minus.magnifyingglass")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                    Slider(value: $zoomScale, in: 16...60)
-                        .frame(width: 80)
-                    Image(systemName: "plus.magnifyingglass")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                }
+            Spacer()
 
-                Divider().frame(height: 18)
-
-                // Import Slide & Scenario Menu
-                Menu {
-                    Button(action: { showBatchVoiceGenerationSheet = true }) {
-                        Label("スライドから全音声一括生成...", systemImage: "sparkles.rectangle.stack.fill")
-                    }
-
-                    Divider()
-
-                    Button("スライド＆シナリオファイルを選択 (.tsssm / .key)...") {
-                        let panel = NSOpenPanel()
-                        panel.allowsMultipleSelection = false
-                        panel.canChooseFiles = true
-                        panel.canChooseDirectories = false
-                        let projectDir = TohoStudioV3Paths.shared.slidesScenarioProjectDir
-                        if FileManager.default.fileExists(atPath: projectDir) {
-                            panel.directoryURL = URL(fileURLWithPath: projectDir)
-                        }
-                        panel.message = "サウンドメーカーへインポートするスライド＆シナリオファイル (.tsssm / .key) を選択してください"
-                        if panel.runModal() == .OK, let url = panel.url {
-                            appState.importSlideScenarioFile(from: url, targetModule: .soundMaker) { success, _ in
-                                appState.log("スライドから波形トラックへ自動展開しました")
-                            }
-                        }
-                    }
-                    if !appState.slides.isEmpty {
-                        Button("現在のスライド＆シナリオ (\(appState.slides.count)枚) から波形トラック生成") {
-                            appState.importCurrentSlides(to: .soundMaker)
-                        }
-                    }
-                } label: {
-                    Label("スライド連携", systemImage: "arrow.down.doc")
-                        .font(.caption)
-                }
-                .menuStyle(.borderedButton)
-
-                // Batch Voice Generation Quick Button
-                Button(action: { showBatchVoiceGenerationSheet = true }) {
-                    Label("全音声一括生成", systemImage: "sparkles")
-                        .font(.caption)
-                        .foregroundColor(.cyan)
-                }
-                .buttonStyle(.bordered)
-                .help("スライド＆シナリオの全セリフをゆっくりボイスで一括音声生成してタイムラインに配置")
-
-                // Scene Voice Manager Sheet Quick Button (1シーン個別管理ポップアップ)
-                Button(action: { showSceneVoiceManagerSheet = true }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "waveform.badge.mic")
-                            .foregroundColor(.cyan)
-                        Text("シーン別音声管理...")
-                    }
-                    .font(.caption)
-                    .foregroundColor(.white)
-                }
-                .buttonStyle(.bordered)
-                .help("選択中シーンの音声をポップアップウインドウで集中管理・微調整・再生成（Python版東方ムービーメーカー連携）")
-
-                // 📖 発音・キャラクター辞書設定ボタン
-                Button(action: { showDictionarySheet = true }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "character.book.closed.fill")
-                            .foregroundColor(.yellow)
-                        Text("辞書設定")
-                    }
-                    .font(.caption)
-                }
-                .buttonStyle(.bordered)
-                .help("東方Projectキャラクター名・用語の正しい読み方辞書およびユーザーカスタム辞書を設定・確認")
-
-                // ✨ AIサウンド生成 (MusicGen / SE / プロシージャル合成)
-                Button(action: {
-                    withAnimation {
-                        showInspector = true
-                        inspectorTab = "generator"
-                    }
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "sparkles")
-                        Text("AIサウンド生成")
-                    }
-                    .font(.caption)
-                    .foregroundColor(.yellow)
-                }
-                .buttonStyle(.bordered)
-                .help("AIでBGMや効果音を作曲・生成してタイムラインに挿入します")
-
-                // Span Audio Insert Button (複数シーン跨ぎBGM/SE挿入ポップアップ)
-                Button(action: { showSpanAudioInsertSheet = true }) {
-                    Label("跨ぎBGM/SE挿入...", systemImage: "arrow.triangle.merge")
-                        .font(.caption)
-                        .foregroundColor(Color(hex: "#DDA0DD"))
-                }
-                .buttonStyle(.bordered)
-                .help("指定した複数のシーン区間にまたがって流れるBGMやSEをタイムラインに一括配置")
-
-                // 🎵 五線譜自動採譜 (Score Viewer)
-                Button(action: {
-                    if let selId = selectedClipId, let clip = appState.soundClips.first(where: { $0.id == selId }), let path = clip.audioFilePath {
-                        scoreViewerInitialURL = URL(fileURLWithPath: path)
-                    } else {
-                        scoreViewerInitialURL = nil
-                    }
-                    showScoreViewerSheet = true
-                }) {
-                    Label("五線譜自動採譜", systemImage: "music.quarternote.3")
-                        .font(.caption)
-                        .foregroundColor(.cyan)
-                }
-                .buttonStyle(.bordered)
-                .help("選択中クリップや音声ファイルをSpotify Basic Pitchで自動解析し五線譜PDF楽譜を生成")
-
-                // 外部AI音響API設定ショートカット
-                Button(action: {
-                    TohoAIService.shared.activeProgramTab = .externalAPI
-                    appState.currentModule = .tohoAIStudio
-                }) {
-                    let hasExtAudio = aiSoundService.hasConfiguredExternalBGMAPI || aiSoundService.hasConfiguredExternalSEAPI
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(hasExtAudio ? Color.green : Color.orange)
-                            .frame(width: 7, height: 7)
-                        Label(hasExtAudio ? "外部AI音響API連携中" : "外部AI音響API設定...", systemImage: "key.fill")
-                            .font(.caption)
-                            .foregroundColor(hasExtAudio ? .green : .cyan)
-                    }
-                }
-                .buttonStyle(.bordered)
-                .help("TohoAIStudioの外部API管理画面を開き、ElevenLabs / Stability AI / fal.ai / Replicate 等の音響生成APIキーを設定します")
-
-                // Export Audio
-                Button(action: { showExportAudioSheet = true }) {
-                    Label("書き出し", systemImage: "square.and.arrow.up")
-                        .font(.caption)
-                }
-                .buttonStyle(.borderedProminent)
+            HStack(spacing: 4) {
+                Image(systemName: "minus.magnifyingglass").font(.caption2).foregroundColor(.secondary)
+                Slider(value: $zoomScale, in: 16...60).frame(width: 90)
+                Image(systemName: "plus.magnifyingglass").font(.caption2).foregroundColor(.secondary)
             }
-            .fixedSize()
-            .padding(.vertical, 1)
-            }
-            .frame(minWidth: 200, maxWidth: .infinity)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .background(Color(red: 0.16, green: 0.17, blue: 0.19))
         .environment(\.colorScheme, .dark)
     }
 
+    // MARK: - Always-Visible Bottom Panel: 「全機能一覧」 (Consolidates ALL DAW + V3 Features)
+    private var soundAllFeaturesBottomPanel: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Label("全機能一覧", systemImage: "square.grid.2x2.fill")
+                    .font(.caption.bold())
+                    .foregroundColor(.white)
+                Text("基本機能・DAW連携・AI生成・楽譜採譜・書き出し（常時表示）")
+                    .font(.caption2)
+                    .foregroundColor(.white.opacity(0.65))
+                Spacer()
+                if let customBottom = embeddedBottomBar {
+                    customBottom
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 6)
 
+            ScrollView(.horizontal, showsIndicators: true) {
+                HStack(spacing: 8) {
+                    bottomFeatureButton("セリフ音声生成", icon: "waveform.badge.mic", tint: .cyan) {
+                        if let cb = onOpenDialogueGenerator { cb() } else { showAquesTalkDrawer = true }
+                    }
+
+                    Menu {
+                        Button(action: { showBatchVoiceGenerationSheet = true }) {
+                            Label("スライドから全音声一括生成...", systemImage: "sparkles.rectangle.stack.fill")
+                        }
+                        Divider()
+                        Button("スライド＆シナリオファイルを選択 (.tsssm / .key)...") {
+                            if let cb = onOpenSlidePicker {
+                                cb()
+                            } else {
+                                let panel = NSOpenPanel()
+                                panel.allowsMultipleSelection = false
+                                panel.canChooseFiles = true
+                                if panel.runModal() == .OK, let url = panel.url {
+                                    appState.importSlideScenarioFile(from: url, targetModule: .soundMaker) { _, _ in }
+                                }
+                            }
+                        }
+                        if !appState.slides.isEmpty {
+                            Button("現在のスライド (\(appState.slides.count)枚) から波形トラック生成") {
+                                appState.importCurrentSlides(to: .soundMaker)
+                            }
+                        }
+                    } label: {
+                        Label("スライド連携", systemImage: "arrow.down.doc")
+                            .font(.caption.bold())
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(Color.white.opacity(0.1))
+                            .cornerRadius(6)
+                    }
+                    .menuStyle(.borderlessButton)
+
+                    bottomFeatureButton("全音声一括生成", icon: "sparkles.rectangle.stack", tint: .cyan) {
+                        showBatchVoiceGenerationSheet = true
+                    }
+                    bottomFeatureButton("シーン別音声管理", icon: "person.wave.2", tint: .teal) {
+                        showSceneVoiceManagerSheet = true
+                    }
+                    bottomFeatureButton("辞書設定", icon: "character.book.closed.fill", tint: .yellow) {
+                        showDictionarySheet = true
+                    }
+                    bottomFeatureButton("AIサウンド生成", icon: "sparkles", tint: .yellow) {
+                        showTemplate2AIGenerator = true
+                        onSelectTemplate?(.template2AssetStudio)
+                    }
+                    bottomFeatureButton("跨ぎBGM/SE挿入", icon: "arrow.triangle.merge", tint: Color(hex: "#DDA0DD")) {
+                        showSpanAudioInsertSheet = true
+                    }
+                    bottomFeatureButton("SE詳細設定", icon: "slider.horizontal.3", tint: .green) {
+                        onOpenSESettings?()
+                    }
+                    bottomFeatureButton("五線譜自動採譜", icon: "music.quarternote.3", tint: .cyan) {
+                        if let selId = selectedClipId, let clip = appState.soundClips.first(where: { $0.id == selId }), let path = clip.audioFilePath {
+                            scoreViewerInitialURL = URL(fileURLWithPath: path)
+                        }
+                        onSelectTemplate?(.template8ScoreInfo)
+                    }
+                    bottomFeatureButton("肉声・内蔵楽器収録", icon: "pianokeys", tint: .orange) {
+                        onOpenInstrumentSheet?()
+                    }
+                    bottomFeatureButton("外部AI音響API設定", icon: "key.fill", tint: aiSoundService.hasConfiguredExternalBGMAPI || aiSoundService.hasConfiguredExternalSEAPI ? .green : .orange) {
+                        TohoAIService.shared.activeProgramTab = .externalAPI
+                        V3StudioCoordinator.shared.open(.tohoAIStudio)
+                    }
+                    bottomFeatureButton("LogicPro / Audition拡張", icon: "puzzlepiece.extension", tint: .purple) {
+                        V3StudioCoordinator.shared.openPaidApp(category: .appExtension)
+                    }
+                    bottomFeatureButton("ストア / 素材パック", icon: "bag.fill", tint: .green) {
+                        V3StudioCoordinator.shared.open(.store)
+                    }
+                    bottomFeatureButton("AquesTalk管理", icon: "key.viewfinder", tint: .red) {
+                        V3StudioCoordinator.shared.open(.aquesTalk)
+                    }
+                    bottomFeatureButton("オプション", icon: "gearshape", tint: .gray) {
+                        onOpenOptions?()
+                    }
+                    bottomFeatureButton("音声書き出し", icon: "square.and.arrow.up", tint: .blue) {
+                        showExportAudioSheet = true
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func bottomFeatureButton(_ title: String, icon: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(tint)
+                Text(title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(Color.white.opacity(0.08))
+            .cornerRadius(7)
+        }
+        .buttonStyle(.plain)
+    }
 
     // MARK: - LCD Display Component
     private var lcdDisplayView: some View {
