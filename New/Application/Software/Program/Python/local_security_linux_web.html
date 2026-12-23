@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linux認証プログラム (Local_Security_Linux) — TohoStudio v3.0.0</title>
+<style>
+  :root {
+    --bg: #0f141c;
+    --panel: #171f2b;
+    --panel-alt: #1e2938;
+    --border: #2c3a4f;
+    --text: #e6edf5;
+    --muted: #93a4bc;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; padding: 24px 16px;
+  }
+  .window {
+    width: 100%; max-width: 820px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+  }
+  .titlebar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; background: #121822; border-bottom: 1px solid var(--border);
+  }
+  .titlebar h1 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: #1e3a5f; color: #93c5fd; }
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px;
+    background: #141b26; border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    background: transparent; color: var(--muted); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .content { padding: 24px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .card {
+    background: var(--panel-alt); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px; margin-bottom: 16px;
+  }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  h3 { margin: 0 0 10px; font-size: 15px; color: #cbd5e1; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input[type="text"], input[type="password"], input[type="number"], select {
+    width: 100%; padding: 9px 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: #0f1520; color: var(--text); font-size: 14px;
+  }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  .btn {
+    padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border);
+    background: #243247; color: var(--text); cursor: pointer; font-size: 13px; font-weight: 500;
+  }
+  .btn:hover { background: #2d3f59; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.danger { background: #7f1d1d; border-color: var(--danger); color: #fecaca; }
+  .status {
+    margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 13px;
+    background: #101826; border: 1px solid var(--border); white-space: pre-wrap;
+  }
+  .status.ok { border-color: var(--ok); color: #86efac; }
+  .status.err { border-color: var(--danger); color: #fca5a5; }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; }
+  .checkbox-row input { width: auto; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; }
+  .session-bar {
+    padding: 8px 20px; background: #0d131c; border-bottom: 1px solid var(--border);
+    font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center;
+  }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <h1><span>Linux認証プログラム</span> <span class="badge">Local_Security_Linux v3.0.0</span></h1>
+    <button class="btn" onclick="doLogout()">仮想Linuxからログアウト</button>
+  </div>
+  <div class="session-bar">
+    <span id="sessionInfo">未ログイン — ログインを実行してください</span>
+    <span id="balanceInfo">ベースパック残高: —</span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('login', this)">ログイン</button>
+    <button class="tab" onclick="showTab('setup', this)">初回セットアップ</button>
+    <button class="tab" onclick="showTab('recovery', this)">アカウント復旧</button>
+    <button class="tab" onclick="showTab('paid', this)">有料機能・購入</button>
+    <button class="tab" onclick="showTab('options', this)">保護オプション変更</button>
+    <button class="tab" onclick="showTab('aquestalk', this)">AquesTalkキー保管</button>
+    <button class="tab" onclick="showTab('delete', this)">認証システム削除要請</button>
+    <button class="tab" onclick="showTab('diag', this)">接続テスト</button>
+  </div>
+
+  <div class="content">
+    <!-- 1. Login (main.key Slide 24 / SoundMaker Slide 45 / Paid Slide 8) -->
+    <div id="tab-login" class="screen active">
+      <div class="card">
+        <h2>ログインを実行する</h2>
+        <p class="muted">仮想Linux上のローカルアカウントに接続して認証します。</p>
+        <label>UserID</label>
+        <input id="loginUserId" type="text" placeholder="UserIDを入力">
+        <label>Password（または20桁パスコード）</label>
+        <input id="loginPassword" type="password" placeholder="Passwordを入力">
+        <div class="row">
+          <button class="btn primary" onclick="doLogin()">ログインを実行</button>
+          <button class="btn" onclick="showTabByName('recovery')">アカウント復旧</button>
+        </div>
+        <div id="loginStatus" class="status" style="display:none"></div>
+      </div>
+
+      <div class="card">
+        <h3>新規ローカルアカウント登録（テスト・開発者プロビジョニング）</h3>
+        <div class="grid2">
+          <div><label>UserID</label><input id="regUserId" type="text" placeholder="ts_user_001"></div>
+          <div><label>氏名</label><input id="regFullName" type="text" placeholder="博麗 霊夢"></div>
+          <div><label>メールアドレス</label><input id="regEmail" type="text" placeholder="user@nanndemoya.net"></div>
+          <div><label>生年月日 (yyyy/mm/dd)</label><input id="regBirthday" type="text" placeholder="2000/08/15"></div>
+          <div><label>電話番号</label><input id="regPhone" type="text" placeholder="090-0000-0000"></div>
+          <div><label>初期パスワード</label><input id="regPassword" type="password" placeholder="半角英数字記号8〜64文字"></div>
+          <div><label>秘密の質問</label><input id="regQuestion" type="text" placeholder="好きな神社は？"></div>
+          <div><label>秘密の質問の回答</label><input id="regAnswer" type="text" placeholder="博麗神社"></div>
+        </div>
+        <div class="row">
+          <button class="btn" onclick="doRegister()">アカウントを作成</button>
+        </div>
+        <div id="regStatus" class="status" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- 2. Initial Setup (main.key Slides 27-37) -->
+    <div id="tab-setup" class="screen">
+      <div class="card">
+        <h2>パスワード・復元プロセスの設定</h2>
+        <p class="muted">半角英数字記号含む8文字以上64文字以内のパスワードと復元プロセスを設定します。</p>
+        <label>新しいパスワード</label>
+        <input id="setupPassword" type="password" placeholder="半角英数字記号8〜64文字">
+        <div class="checkbox-row">
+          <input id="setupSamePw" type="checkbox" checked>
+          <span>このパスワードをアプリケーションのローカルアカウントログイン時にも利用します。</span>
+        </div>
+        <div class="checkbox-row">
+          <input id="setupRequireLaunch" type="checkbox">
+          <span>アプリケーションの起動時には、このパスワードを毎回必ず入力する。</span>
+        </div>
+        <label>復元プロセス（紛失時の認証方法を選択）</label>
+        <div class="checkbox-row"><input type="checkbox" class="recMethod" value="PasscodeEmail" checked><span>メールへパスコード送付</span></div>
+        <div class="checkbox-row"><input type="checkbox" class="recMethod" value="PasscodeSMS"><span>SMSへパスコード送付</span></div>
+        <div class="checkbox-row"><input type="checkbox" class="recMethod" value="BirthDate" checked><span>生年月日</span></div>
+        <div class="checkbox-row"><input type="checkbox" class="recMethod" value="SecretQuestion" checked><span>秘密の質問</span></div>
+        <div class="checkbox-row"><input type="checkbox" class="recMethod" value="LocalPasskey"><span>ローカルパスキー（USB等外部機器）</span></div>
+        <div class="grid2">
+          <div><label>秘密の質問</label><input id="setupQuestion" type="text" placeholder="秘密の質問を入力…"></div>
+          <div><label>回答</label><input id="setupAnswer" type="text" placeholder="回答を入力…"></div>
+        </div>
+        <label>ローカルパスキー識別子（任意）</label>
+        <input id="setupPasskey" type="text" placeholder="USBキー識別子を入力">
+        <div class="row">
+          <button class="btn primary" onclick="doSetup()">認証情報を送信・登録</button>
+        </div>
+        <div id="setupStatus" class="status" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- 3. Account Recovery (main.key Slides 115-125) -->
+    <div id="tab-recovery" class="screen">
+      <div class="card">
+        <h2>アカウント復旧</h2>
+        <label>復旧したいUserIDを入力してください</label>
+        <input id="recUserId" type="text" placeholder="UserIDを入力">
+        <div class="row">
+          <button class="btn primary" onclick="startRecovery()">復旧方法を確認する</button>
+        </div>
+        <div id="recStepsBox" style="margin-top:16px; display:none;">
+          <h3 id="recStepTitle">認証ステップ</h3>
+          <p id="recStepHint" class="muted"></p>
+          <input id="recStepInput" type="text" placeholder="認証情報を入力">
+          <div class="row">
+            <button class="btn primary" onclick="verifyRecoveryStep()">確認して次へ</button>
+          </div>
+        </div>
+        <div id="recStatus" class="status" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- 4. Paid Features & BasePack Billing (Paid/*.key) -->
+    <div id="tab-paid" class="screen">
+      <div class="card">
+        <h2>有料機能の購入・登録確認・解約</h2>
+        <div class="grid2">
+          <div>
+            <label>カテゴリー</label>
+            <select id="paidCategory" onchange="renderPaidFeatures()">
+              <option value="AI">AI機能（定額式プラン）</option>
+              <option value="Add_supported_extensions">対応拡張子の追加</option>
+              <option value="Ads">広告フリー機能</option>
+              <option value="Cloud">クラウド機能（バックアップ＆同期）</option>
+              <option value="App_Extension">アプリ拡張</option>
+              <option value="Super_Bundle">スーパーバンドル</option>
+            </select>
+          </div>
+          <div>
+            <label>プラン / 機能</label>
+            <select id="paidFeature"></select>
+          </div>
+        </div>
+        <div id="paidUnitRow" class="grid2" style="display:none;">
+          <div>
+            <label>単位</label>
+            <select id="paidUnit">
+              <option value="time">時間</option>
+              <option value="day">日</option>
+              <option value="week">週</option>
+              <option value="month" selected>月</option>
+              <option value="year">年</option>
+            </select>
+          </div>
+          <div>
+            <label>数量</label>
+            <select id="paidQty">
+              <option value="1">1</option>
+              <option value="3">3</option>
+              <option value="6">6</option>
+              <option value="12">12</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn primary" onclick="doPurchase()">購入する / 反映する</button>
+          <button class="btn" onclick="doCharge(10000)">ベースパック +¥10,000 チャージ</button>
+          <button class="btn" onclick="refreshPaidStatus()">登録確認を更新</button>
+        </div>
+        <div id="paidStatus" class="status" style="display:none"></div>
+        <div id="paidListBox" style="margin-top:14px;"></div>
+      </div>
+    </div>
+
+    <!-- 5. Protected Option Toggle (SoundMaker.key Slides 43-51) -->
+    <div id="tab-options" class="screen">
+      <div class="card">
+        <h2>保護オプションの変更（SoundMaker等）</h2>
+        <div class="grid2">
+          <div>
+            <label>対象アプリ</label>
+            <input id="optApp" type="text" value="SoundMaker">
+          </div>
+          <div>
+            <label>設定項目</label>
+            <input id="optKey" type="text" value="fixed_dialogue_generation">
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn" onclick="loadProtectedOption()">現在の設定内容を読み込む</button>
+        </div>
+        <div id="optConfirmBox" style="margin-top:14px; display:none;">
+          <p>現在の設定内容：<strong id="optCurrentVal">オフ</strong> ↓ 変更後の設定内容：<strong id="optNextVal">オン</strong></p>
+          <div class="row">
+            <button class="btn primary" onclick="applyProtectedOption()">変更を実行し、反映</button>
+          </div>
+        </div>
+        <div id="optStatus" class="status" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- 6. AquesTalk License Key Vault (main.key Slides 74-79) -->
+    <div id="tab-aquestalk" class="screen">
+      <div class="card">
+        <h2>AquesTalk ライセンスキー（仮想Linux保存）</h2>
+        <div class="grid2">
+          <div>
+            <label>ライブラリ</label>
+            <select id="aqLib">
+              <option>AquesTalk1</option><option>AquesTalk2</option><option>AquesTalk10</option>
+              <option>AqKanji2Koe</option><option>AquesTalkPi</option><option>AquesTalkESP32</option>
+            </select>
+          </div>
+          <div>
+            <label>ライセンス種別</label>
+            <select id="aqType">
+              <option value="usage">使用ライセンス</option>
+              <option value="commercial_standard">商用向け使用ライセンス (Standard)</option>
+              <option value="development">開発ライセンス</option>
+            </select>
+          </div>
+          <div><label>ライセンスID</label><input id="aqId" type="text" placeholder="ライセンスIDを入力"></div>
+          <div><label>ライセンスキー</label><input id="aqKey" type="password" placeholder="ライセンスキーを入力"></div>
+        </div>
+        <div class="row">
+          <button class="btn primary" onclick="saveAquesTalk()">仮想Linuxにキーを保存</button>
+          <button class="btn" onclick="listAquesTalk()">保存済み一覧を表示</button>
+        </div>
+        <div id="aqStatus" class="status" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- 7. Auth System Deletion Request (Rreseter.key Slide 8) -->
+    <div id="tab-delete" class="screen">
+      <div class="card">
+        <h2>認証システムの削除要請</h2>
+        <p class="muted">
+          認証システムの削除要請を行うと、UserID・Password（開発者閲覧不可）・紐付け済みローカルアカウント情報・
+          復元プロセス情報（メール/SMS電話番号/生年月日/秘密の質問と回答/ローカルパスキー）が抹消対象となります。
+          ※ローカルアカウント自体は消えません。
+        </p>
+        <label>理由（任意）</label>
+        <input id="delReason" type="text" value="user_requested_via_rreseter">
+        <div class="row">
+          <button class="btn danger" onclick="doDeleteRequest()">削除要請を送信</button>
+        </div>
+        <div id="delStatus" class="status" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- 8. Connection Diagnostics (Store.key Slide 96) -->
+    <div id="tab-diag" class="screen">
+      <div class="card">
+        <h2>認証システム接続テスト</h2>
+        <div class="row">
+          <button class="btn primary" onclick="runDiag()">認証システム接続テストを実行</button>
+        </div>
+        <div id="diagStatus" class="status" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const state = {
+  userId: "",
+  sessionToken: "",
+  balance: 0,
+  catalog: null,
+  rec: { userId: "", methods: [], idx: 0, verified: [], challenges: {}, secretQuestion: "" },
+  optCurrent: "オフ"
+};
+
+function showTab(name, btn) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+function showTabByName(name) {
+  const idxMap = {login:0, setup:1, recovery:2, paid:3, options:4, aquestalk:5, delete:6, diag:7};
+  const tabs = document.querySelectorAll('.tab');
+  showTab(name, tabs[idxMap[name]]);
+}
+function setStatus(id, msg, ok = true) {
+  const el = document.getElementById(id);
+  el.style.display = 'block';
+  el.className = 'status ' + (ok ? 'ok' : 'err');
+  el.textContent = msg;
+}
+function updateHeader() {
+  document.getElementById('sessionInfo').textContent = state.userId
+    ? `認証済み: ${state.userId}`
+    : '未ログイン — ログインを実行してください';
+  document.getElementById('balanceInfo').textContent = state.userId
+    ? `ベースパック残高: ¥${Number(state.balance || 0).toLocaleString()}`
+    : 'ベースパック残高: —';
+}
+async function api(path, method = 'GET', body = null) {
+  const headers = {'Content-Type': 'application/json'};
+  if (state.sessionToken) headers['Authorization'] = 'Bearer ' + state.sessionToken;
+  const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : null });
+  return await res.json();
+}
+
+async function doLogin() {
+  const user_id = document.getElementById('loginUserId').value.trim();
+  const raw = document.getElementById('loginPassword').value;
+  setStatus('loginStatus', '認証中です…', true);
+  const payload = raw.length === 20 && /^[A-Z0-9]+$/.test(raw) ? {user_id, passcode: raw} : {user_id, password: raw};
+  const res = await api('/v3/auth/login', 'POST', payload);
+  if (res.ok) {
+    state.userId = res.user_id;
+    state.sessionToken = res.session_token;
+    state.balance = res.basepack_balance_jpy || 0;
+    updateHeader();
+    setStatus('loginStatus', `認証できました… (${res.user_id} / 方式: ${res.method})`, true);
+  } else {
+    setStatus('loginStatus', res.message || res.error || '認証に失敗しました', false);
+  }
+}
+
+async function doLogout() {
+  if (!state.sessionToken) return;
+  await api('/v3/auth/logout', 'POST', { session_token: state.sessionToken });
+  state.userId = ''; state.sessionToken = ''; state.balance = 0;
+  updateHeader();
+  setStatus('loginStatus', '仮想Linuxからログアウトしました。', true);
+}
+
+async function doRegister() {
+  const payload = {
+    user_id: document.getElementById('regUserId').value.trim(),
+    full_name: document.getElementById('regFullName').value.trim(),
+    email: document.getElementById('regEmail').value.trim(),
+    birthday: document.getElementById('regBirthday').value.trim(),
+    phone: document.getElementById('regPhone').value.trim(),
+    password: document.getElementById('regPassword').value,
+    secret_question: document.getElementById('regQuestion').value.trim(),
+    secret_answer: document.getElementById('regAnswer').value.trim(),
+  };
+  const res = await api('/v3/auth/register', 'POST', payload);
+  if (res.ok) {
+    setStatus('regStatus', `登録完了! UserID: ${res.user_id}\n20桁バックアップパスコード: ${res.passcode_20}`, true);
+    document.getElementById('loginUserId').value = res.user_id;
+  } else {
+    setStatus('regStatus', JSON.stringify(res), false);
+  }
+}
+
+async function doSetup() {
+  if (!state.userId) return setStatus('setupStatus', '先にログインしてください。', false);
+  const methods = Array.from(document.querySelectorAll('.recMethod:checked')).map(c => c.value);
+  const res = await api('/v3/auth/setup', 'POST', {
+    user_id: state.userId,
+    new_password: document.getElementById('setupPassword').value,
+    use_same_password_for_local_app: document.getElementById('setupSamePw').checked,
+    require_password_on_app_launch: document.getElementById('setupRequireLaunch').checked,
+    recovery_methods: methods,
+    secret_question: document.getElementById('setupQuestion').value.trim() || undefined,
+    secret_answer: document.getElementById('setupAnswer').value.trim() || undefined,
+    local_passkey: document.getElementById('setupPasskey').value.trim() || undefined,
+  });
+  if (res.ok) {
+    setStatus('setupStatus', '登録が完了しました。認証情報をアプリケーションに反映しました。', true);
+  } else {
+    setStatus('setupStatus', res.message || res.error, false);
+  }
+}
+
+async function startRecovery() {
+  const user_id = document.getElementById('recUserId').value.trim();
+  const res = await api('/v3/auth/recovery/start', 'POST', { user_id });
+  if (!res.ok) return setStatus('recStatus', 'UserIDが見つかりません。開示請求フォームをご利用ください: ' + (res.disclosure_form_url || ''), false);
+  state.rec = {
+    userId: user_id,
+    methods: res.recovery_methods || [],
+    idx: 0,
+    verified: [],
+    challenges: res.challenges || {},
+    secretQuestion: res.secret_question || ''
+  };
+  renderRecStep();
+}
+
+function renderRecStep() {
+  const box = document.getElementById('recStepsBox');
+  if (state.rec.idx >= state.rec.methods.length) {
+    box.style.display = 'none';
+    api('/v3/auth/recovery/complete', 'POST', {
+      user_id: state.rec.userId,
+      verified_methods: state.rec.verified
+    }).then(r => setStatus('recStatus', r.message + `\n開発者通知宛先: ${r.recipient}`, true));
+    return;
+  }
+  box.style.display = 'block';
+  const m = state.rec.methods[state.rec.idx];
+  const titles = {
+    PasscodeEmail: 'メール宛パスコード認証',
+    PasscodeSMS: 'SMS宛パスコード認証',
+    BirthDate: '生年月日認証 (yyyy/mm/dd)',
+    SecretQuestion: `秘密の質問: ${state.rec.secretQuestion}`,
+    LocalPasskey: 'ローカルパスキー認証（USB外部機器）'
+  };
+  document.getElementById('recStepTitle').textContent = `ステップ ${state.rec.idx + 1}/${state.rec.methods.length}: ${titles[m] || m}`;
+  const ch = state.rec.challenges[m];
+  document.getElementById('recStepHint').textContent = ch ? `(ローカル検証用コード: ${ch.dev_preview_code})` : '';
+  document.getElementById('recStepInput').value = '';
+}
+
+async function verifyRecoveryStep() {
+  const m = state.rec.methods[state.rec.idx];
+  const ch = state.rec.challenges[m];
+  const res = await api('/v3/auth/recovery/verify', 'POST', {
+    user_id: state.rec.userId,
+    method: m,
+    value: document.getElementById('recStepInput').value,
+    challenge_id: ch ? ch.challenge_id : null
+  });
+  if (res.ok) {
+    state.rec.verified.push(m);
+    state.rec.idx += 1;
+    setStatus('recStatus', `${m} の照合に成功しました。`, true);
+    renderRecStep();
+  } else {
+    setStatus('recStatus', '照合に失敗しました: ' + res.error, false);
+  }
+}
+
+async function loadCatalog() {
+  const res = await api('/v3/paid/catalog');
+  if (res.ok) {
+    state.catalog = res.catalog;
+    renderPaidFeatures();
+  }
+}
+
+function renderPaidFeatures() {
+  if (!state.catalog) return;
+  const cat = document.getElementById('paidCategory').value;
+  const sel = document.getElementById('paidFeature');
+  const unitRow = document.getElementById('paidUnitRow');
+  sel.innerHTML = '';
+  unitRow.style.display = (cat === 'Ads' || cat === 'Cloud') ? 'grid' : 'none';
+  if (cat === 'AI' || cat === 'Add_supported_extensions') {
+    Object.entries(state.catalog[cat].plans).forEach(([k, v]) => {
+      sel.add(new Option(`${v.name} (¥${v.price_jpy.toLocaleString()})`, k));
+    });
+  } else if (cat === 'Ads' || cat === 'Cloud') {
+    Object.entries(state.catalog[cat].products).forEach(([k, v]) => sel.add(new Option(v, k)));
+  } else if (cat === 'App_Extension') {
+    Object.entries(state.catalog.App_Extension.apps).forEach(([appId, appObj]) => {
+      Object.entries(appObj.features).forEach(([fk, fv]) => {
+        sel.add(new Option(`${appObj.name} — ${fv.name} (¥${fv.price_jpy.toLocaleString()})`, `${appId}.${fk}`));
+      });
+    });
+  } else if (cat === 'Super_Bundle') {
+    Object.entries(state.catalog.Super_Bundle.tiers).forEach(([k, v]) => {
+      sel.add(new Option(`${v.name} (¥${v.price_jpy.toLocaleString()})`, k));
+    });
+  }
+}
+
+async function doCharge(amount) {
+  if (!state.userId) return setStatus('paidStatus', '先にログインしてください。', false);
+  const res = await api('/v3/paid/charge', 'POST', { user_id: state.userId, amount_jpy: amount });
+  if (res.ok) {
+    state.balance = res.basepack_balance_jpy;
+    updateHeader();
+    setStatus('paidStatus', `ベースパック残高を更新しました: ¥${state.balance.toLocaleString()}`, true);
+  }
+}
+
+async function doPurchase() {
+  if (!state.userId) return setStatus('paidStatus', '先にログインしてください。', false);
+  const category = document.getElementById('paidCategory').value;
+  const feature_key = document.getElementById('paidFeature').value;
+  const params = { unit: document.getElementById('paidUnit').value, quantity: Number(document.getElementById('paidQty').value) };
+  setStatus('paidStatus', '利用金額を引き落とし中です… ベースパック残高を更新中です…', true);
+  const res = await api('/v3/paid/purchase', 'POST', { user_id: state.userId, category, feature_key, params });
+  if (res.ok) {
+    state.balance = res.basepack_balance_jpy;
+    updateHeader();
+    let msg = `購入処理が終了しました: ${res.plan_name} (¥${Number(res.price_jpy).toLocaleString()})\n残高: ¥${state.balance.toLocaleString()}`;
+    if (res.batch_activation_steps) {
+      msg += '\n\n[一括有効化ステップ]\n' + res.batch_activation_steps.map(s => `${s.step}. ${s.label}`).join('\n');
+    }
+    setStatus('paidStatus', msg, true);
+    refreshPaidStatus();
+  } else {
+    setStatus('paidStatus', res.message || res.error, false);
+  }
+}
+
+async function refreshPaidStatus() {
+  if (!state.userId) return;
+  const res = await api(`/v3/paid/status?user_id=${encodeURIComponent(state.userId)}`);
+  if (!res.ok) return;
+  state.balance = res.basepack_balance_jpy;
+  updateHeader();
+  const rows = (res.paid_links || []).map(l =>
+    `<tr><td>${l.category}</td><td>${l.plan_name || l.feature_key}</td><td>${l.status}</td><td>¥${Number(l.price_jpy||0).toLocaleString()}</td></tr>`
+  ).join('');
+  document.getElementById('paidListBox').innerHTML = rows
+    ? `<table><thead><tr><th>カテゴリー</th><th>プラン</th><th>状態</th><th>金額</th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<p class="muted">登録済みの有料機能はありません。</p>';
+}
+
+async function loadProtectedOption() {
+  if (!state.userId) return setStatus('optStatus', '先にログインしてください。', false);
+  const app = document.getElementById('optApp').value.trim();
+  const key = document.getElementById('optKey').value.trim();
+  const res = await api(`/v3/options/get?user_id=${encodeURIComponent(state.userId)}&app=${encodeURIComponent(app)}&key=${encodeURIComponent(key)}`);
+  if (res.ok) {
+    state.optCurrent = res.current_value;
+    document.getElementById('optCurrentVal').textContent = res.current_value;
+    document.getElementById('optNextVal').textContent = res.current_value === 'オン' ? 'オフ' : 'オン';
+    document.getElementById('optConfirmBox').style.display = 'block';
+    setStatus('optStatus', '現在の設定内容を読み込みました。変更内容を確認してください。', true);
+  }
+}
+
+async function applyProtectedOption() {
+  const app_name = document.getElementById('optApp').value.trim();
+  const option_key = document.getElementById('optKey').value.trim();
+  const new_value = state.optCurrent === 'オン' ? 'オフ' : 'オン';
+  const res = await api('/v3/options/set', 'POST', { user_id: state.userId, app_name, option_key, new_value });
+  if (res.ok) {
+    state.optCurrent = res.new_value;
+    document.getElementById('optCurrentVal').textContent = res.new_value;
+    document.getElementById('optNextVal').textContent = res.new_value === 'オン' ? 'オフ' : 'オン';
+    setStatus('optStatus', `反映完了: ${res.previous_value} → ${res.new_value}`, true);
+  }
+}
+
+async function saveAquesTalk() {
+  if (!state.userId) return setStatus('aqStatus', '先にログインしてください。', false);
+  const res = await api('/v3/aquestalk/save', 'POST', {
+    user_id: state.userId,
+    library_name: document.getElementById('aqLib').value,
+    license_type: document.getElementById('aqType').value,
+    license_id: document.getElementById('aqId').value.trim(),
+    license_key: document.getElementById('aqKey').value.trim(),
+  });
+  setStatus('aqStatus', res.ok ? `保存完了: ${res.library_name} (${res.license_type}) / ${res.license_key_masked}` : (res.error || '失敗'), res.ok);
+}
+
+async function listAquesTalk() {
+  if (!state.userId) return setStatus('aqStatus', '先にログインしてください。', false);
+  const res = await api(`/v3/aquestalk/list?user_id=${encodeURIComponent(state.userId)}`);
+  setStatus('aqStatus', JSON.stringify(res.licenses || [], null, 2), true);
+}
+
+async function doDeleteRequest() {
+  if (!state.userId) return setStatus('delStatus', '先にログインしてください。', false);
+  const res = await api('/v3/account/delete-request', 'POST', {
+    user_id: state.userId,
+    reason: document.getElementById('delReason').value.trim()
+  });
+  setStatus('delStatus', `削除要請を送信しました (ID: ${res.request_id} / 宛先: ${res.recipient})`, true);
+}
+
+async function runDiag() {
+  const t0 = performance.now();
+  const res = await api('/health');
+  const ms = Math.round(performance.now() - t0);
+  setStatus('diagStatus', `${res.status_text || 'OK'}\nVersion: ${res.version}\nLatency: ${ms}ms\nTime: ${res.timestamp}`, !!res.ok);
+}
+
+loadCatalog();
+</script>
+</body>
+</html>

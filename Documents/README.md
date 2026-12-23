@@ -2,7 +2,7 @@
 
 ![Toho-Studio](https://img.shields.io/badge/Platform-macOS%2013%2B-blue.svg)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange.svg)
-![Version](https://img.shields.io/badge/Version-v3.2.0-green.svg)
+![Version](https://img.shields.io/badge/Version-v3.2.1-green.svg)
 ![License](https://img.shields.io/badge/License-Touhou%20Project%20Guideline-red.svg)
 
 > **Powered By zuyasi & Nanndemoya**
@@ -72,8 +72,9 @@ Toho-Studio は、東方Projectの二次創作活動を総合的に支援する�
 
 ### 統一配置先パス（ZSSD固定パス完全廃止）
 - **標準の統一保存先**: `/Volumes/Data/TohoStudio`（プログラム・リソース・キャッシュ・生成音声・AI生成物・バックアップを一元管理）
-- **保存先指定ポップアップ**: リソースのダウンロード／インストール時（`install_v3.2.0.command` / `scripts/build_and_install_v3.2.0.sh` / `install_v3.1.0.command` / `scripts/build_and_install_v3.1.0.sh` / `install_v3.0.9.command` / `scripts/build_and_install_v3.0.9.sh` / `install_v3.0.5.command` / `install_v3.0.4.command` / `install_v3.0.3.command` / `install_v3.0.2.command` / `install_v3.0.1.command` / `install_v3.0.0.command` / `install_v2.9.5.command`）およびアプリ内ストアのダウンロード・初回起動時に保存先パスを指定できるポップアップが表示されます（設定画面「ストレージとパフォーマンス」からいつでも変更・散らばった既存データの自動集約が可能）。
-- **v3.2.0 公式リソースページ（最新）**: [Documents/v3.2.0_resource_page.html](v3.2.0_resource_page.html) / [GitHub Release v3.2.0](https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.2.0)
+- **保存先指定ポップアップ**: リソースのダウンロード／インストール時（`install_v3.2.1.command` / `scripts/build_and_install_v3.2.1.sh` / `install_v3.2.0.command` / `scripts/build_and_install_v3.2.0.sh` / `install_v3.1.0.command` / `scripts/build_and_install_v3.1.0.sh` / `install_v3.0.9.command` / `scripts/build_and_install_v3.0.9.sh` / `install_v3.0.5.command` / `install_v3.0.4.command` / `install_v3.0.3.command` / `install_v3.0.2.command` / `install_v3.0.1.command` / `install_v3.0.0.command` / `install_v2.9.5.command`）およびアプリ内ストアのダウンロード・初回起動時に保存先パスを指定できるポップアップが表示されます（設定画面「ストレージとパフォーマンス」からいつでも変更・散らばった既存データの自動集約が可能）。
+- **v3.2.1 公式リソースページ（最新）**: [Documents/v3.2.1_resource_page.html](v3.2.1_resource_page.html) / [GitHub Release v3.2.1](https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.2.1)
+- **v3.2.0 公式リソースページ**: [Documents/v3.2.0_resource_page.html](v3.2.0_resource_page.html) / [GitHub Release v3.2.0](https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.2.0)
 - **v3.1.0 公式リソースページ**: [Documents/v3.1.0_resource_page.html](v3.1.0_resource_page.html) / [GitHub Release v3.1.0](https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.1.0)
 - **v3.0.9 公式リソースページ**: [Documents/v3.0.9_resource_page.html](v3.0.9_resource_page.html) / [GitHub Release v3.0.9](https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.0.9)
 - **v3.0.5 公式リソースページ**: [Documents/v3.0.5_resource_page.html](v3.0.5_resource_page.html) / [GitHub Release v3.0.5](https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.0.5)
@@ -85,14 +86,15 @@ Toho-Studio は、東方Projectの二次創作活動を総合的に支援する�
 - **v2.9.5 公式リソースページ**: [Documents/v2.9.5_resource_page.html](v2.9.5_resource_page.html) / [GitHub Release v2.9.5](https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v2.9.5)
 
 ### 構成
-- `New/Application/Toho-Studio.app`: Toho-Studio v3.2.0 macOS ネイティブアプリケーション（**Universal Binary: Apple Silicon `arm64` + Intel Mac `x86_64` 両対応**）
-- `New/Application/Toho-Studio-Intel.app`: Toho-Studio v3.2.0 **Intel Mac (`x86_64`) 専用** macOS ネイティブアプリケーション
-- `New/Application/Software/`: Toho-Studio v3.2.0 モジュラー Swift Package ソースコード一式（21 ターゲット・全5メーカーUI仕様準拠・自由リサイズ＆非表示不可パネル統一・東方キャラ立絵スタジオ統合・v3 統一パス対応版）
-- `New/Application/Documents/`: Toho-Studio v3.2.0 取扱説明書・ヘルプ・Q&A・`MaikingBook`・リリースノート（`Notes.md`）
-- `scripts/build_and_install_v3.2.0.sh` / `install_v3.2.0.command`: v3.2.0 Swift 6.4 対応 ビルド・パッケージング・統一インストーラー（ユーザーデータ保護対応）
-- `Documents/v3.2.0_resource_page.html`: Toho-Studio v3.2.0 リソースページ（ダウンロードリンク・導入コマンド・統一ディレクトリ仕様）
-- `DMG&ZIP/v3.2.0.dmg` / `v3.2.0.zip`: GitHub リリース公開用 macOS インストーラー＆アーカイブ（v3.2.0 **Universal Binary** 版）
-- `DMG&ZIP/v3.2.0-intel.dmg` / `v3.2.0-intel.zip`: **Intel Mac (`x86_64`) 専用** macOS インストーラー＆アーカイブ（v3.2.0）
+- `New/Application/Toho-Studio.app`: Toho-Studio v3.2.1 macOS ネイティブアプリケーション（**Universal Binary: Apple Silicon `arm64` + Intel Mac `x86_64` 両対応**）
+- `New/Application/Toho-Studio-Intel.app`: Toho-Studio v3.2.1 **Intel Mac (`x86_64`) 専用** macOS ネイティブアプリケーション
+- `New/Application/Software/`: Toho-Studio v3.2.1 モジュラー Swift Package ソースコード一式（21 ターゲット・`Local_Security_Linux` 認証システム完全統合・全5メーカーUI仕様準拠・東方キャラ立絵スタジオ統合・v3 統一パス対応版）
+- `New/Application/Documents/`: Toho-Studio v3.2.1 取扱説明書・ヘルプ・Q&A・`MaikingBook`・リリースノート（`Notes.md`）
+- `scripts/build_and_install_v3.2.1.sh` / `install_v3.2.1.command`: v3.2.1 Swift 6.4 対応 ビルド・パッケージング・統一インストーラー（ユーザーデータ保護対応）
+- `Documents/v3.2.1_resource_page.html`: Toho-Studio v3.2.1 リソースページ（ダウンロードリンク・導入コマンド・Linux認証システム起動手順）
+- `DMG&ZIP/v3.2.1.dmg` / `v3.2.1.zip`: GitHub リリース公開用 macOS インストーラー＆アーカイブ（v3.2.1 **Universal Binary** 版）
+- `DMG&ZIP/v3.2.1-intel.dmg` / `v3.2.1-intel.zip`: **Intel Mac (`x86_64`) 専用** macOS インストーラー＆アーカイブ（v3.2.1）
+- `DMG&ZIP/v3.2.0.dmg` / `v3.2.0.zip` / `v3.2.0-intel.dmg` / `v3.2.0-intel.zip`: v3.2.0 配布アーカイブ（Universal / Intel）
 - `DMG&ZIP/v3.1.0.dmg` / `v3.1.0.zip` / `v3.1.0-intel.dmg` / `v3.1.0-intel.zip`: v3.1.0 配布アーカイブ（Universal / Intel）
 - `DMG&ZIP/v3.0.9.dmg` / `v3.0.9.zip` / `v3.0.9-intel.dmg` / `v3.0.9-intel.zip`: v3.0.9 配布アーカイブ（Universal / Intel）
 - `DMG&ZIP/v3.0.5.dmg` / `v3.0.5.zip` / `v3.0.5-intel.dmg` / `v3.0.5-intel.zip`: v3.0.5 配布アーカイブ（Universal / Intel）

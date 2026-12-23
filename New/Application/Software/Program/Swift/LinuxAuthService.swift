@@ -97,6 +97,15 @@ public final class LinuxAuthService: ObservableObject {
     @Published public var lastRegistrationSentAt: Date? = nil
     @Published public var pendingRecoveryPasscode: String = ""
     @Published public var deletionRequestSent: Bool = false
+    @Published public var daemonSessionToken: String = ""
+    @Published public var daemonHealthStatus: String = "未確認"
+
+    public var daemonBaseURL: URL {
+        let raw = ProcessInfo.processInfo.environment["TOHOSTUDIO_LINUX_AUTH_URL"] ?? "http://127.0.0.1:8791"
+        return URL(string: raw) ?? URL(string: "http://127.0.0.1:8791")!
+    }
+
+    public var daemonWebUIURL: URL { daemonBaseURL }
 
     public func startAuthenticationSequence() {
         lastError = nil
@@ -296,11 +305,83 @@ public final class LinuxAuthService: ObservableObject {
     public func submitAuthSystemDeletionRequest() {
         deletionRequestSent = true
         lastStatusMessage = "認証システムの削除要請を送信しました (宛先: \(developerNotificationEmail))"
+        syncDeletionRequestWithDaemon(reason: "user_requested_via_rreseter")
         ResourceIntegrityProtectionService.shared.recordProgramExecution(
             module: "Local_Security_Linux",
             action: "DeletionRequest",
             outcome: "UserID=\(account.userID)"
         )
+    }
+
+    // MARK: - Live Local_Security_Linux Daemon HTTP Bridge (127.0.0.1:8791)
+
+    public func checkDaemonHealth(completion: ((Bool, String) -> Void)? = nil) {
+        let url = daemonBaseURL.appendingPathComponent("health")
+        var req = URLRequest(url: url, timeoutInterval: 2.5)
+        req.httpMethod = "GET"
+        URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
+            let ok = (response as? HTTPURLResponse)?.statusCode == 200 && error == nil
+            var text = ok ? "Local_Security_Linux: 待機正常" : "Local_Security_Linux: 未接続（ローカルモード）"
+            if ok, let data = data,
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let statusText = obj["status_text"] as? String {
+                text = statusText
+            }
+            DispatchQueue.main.async {
+                self?.daemonHealthStatus = text
+                completion?(ok, text)
+            }
+        }.resume()
+    }
+
+    public func syncLoginWithDaemon(userID: String, password: String) {
+        postDaemonJSON(path: "/v3/auth/login", payload: ["user_id": userID, "password": password]) { [weak self] obj in
+            if let token = obj?["session_token"] as? String {
+                DispatchQueue.main.async {
+                    self?.daemonSessionToken = token
+                    self?.daemonHealthStatus = "Local_Security_Linux: 認証済み (\(userID))"
+                }
+            }
+        }
+    }
+
+    public func syncLogoutWithDaemon() {
+        let tok = daemonSessionToken
+        daemonSessionToken = ""
+        guard !tok.isEmpty else { return }
+        postDaemonJSON(path: "/v3/auth/logout", payload: ["session_token": tok], completion: nil)
+    }
+
+    public func syncProtectedOption(appName: String, optionKey: String, newValue: String) {
+        postDaemonJSON(
+            path: "/v3/options/set",
+            payload: ["user_id": account.userID, "app_name": appName, "option_key": optionKey, "new_value": newValue],
+            completion: nil
+        )
+    }
+
+    public func syncDeletionRequestWithDaemon(reason: String) {
+        postDaemonJSON(
+            path: "/v3/account/delete-request",
+            payload: ["user_id": account.userID, "reason": reason],
+            completion: nil
+        )
+    }
+
+    private func postDaemonJSON(path: String, payload: [String: Any], completion: (([String: Any]?) -> Void)?) {
+        let clean = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        let url = daemonBaseURL.appendingPathComponent(clean)
+        var req = URLRequest(url: url, timeoutInterval: 3.0)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !daemonSessionToken.isEmpty {
+            req.setValue("Bearer \(daemonSessionToken)", forHTTPHeaderField: "Authorization")
+        }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            let obj = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            completion?(obj)
+        }.resume()
     }
 
     public func wipeLocalAuthState() {

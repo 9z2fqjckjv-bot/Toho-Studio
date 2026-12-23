@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toho-Studio v3.2.1 公式リソースページ</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --surface: #171d27;
+      --surface-alt: #1f2735;
+      --border: #2b3648;
+      --text: #eef2f7;
+      --muted: #9aa7bd;
+      --accent: #f59e0b;
+      --accent-2: #3b82f6;
+      --ok: #22c55e;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at top right, #1b2436 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+    header {
+      background: linear-gradient(135deg, #1d283a 0%, #151b26 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.35);
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      display: inline-flex; align-items: center; font-size: 12px; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12);
+    }
+    .badge.version { background: rgba(34,197,94,0.18); color: #86efac; }
+    .badge.arch { background: rgba(59,130,246,0.18); color: #93c5fd; }
+    .badge.path { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .badge.modular { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+    .badge.ai { background: rgba(6,182,212,0.18); color: #67e8f9; }
+    h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: 0.02em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 15px; }
+    h2 { font-size: 20px; margin: 30px 0 14px; padding-left: 12px; border-left: 4px solid var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; color: #fff; }
+    .card p, .card li { color: var(--muted); font-size: 14px; margin: 6px 0; }
+    .card ul { padding-left: 18px; margin: 8px 0 0; }
+    .notice {
+      background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.40);
+      border-radius: 12px; padding: 16px 20px; margin: 18px 0; font-size: 14px; color: #fde68a;
+    }
+    .dl-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .dl-item {
+      background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .dl-item .title { font-weight: 700; font-size: 15px; }
+    .dl-item .desc { font-size: 13px; color: var(--muted); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-block; text-decoration: none; font-size: 13px; font-weight: 700;
+      padding: 8px 14px; border-radius: 8px; color: #fff; background: var(--accent-2);
+    }
+    .btn.secondary { background: #334155; }
+    .btn.orange { background: #d97706; }
+    .btn.green { background: #16a34a; }
+    pre {
+      background: #0b0e14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; overflow-x: auto; font-size: 13px; color: #dbeafe;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(255,255,255,0.07); padding: 2px 5px; border-radius: 4px; font-size: 0.92em;
+    }
+    pre code { background: none; padding: 0; }
+    table {
+      width: 100%; border-collapse: collapse; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-size: 13.5px;
+    }
+    th, td { padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--surface-alt); color: #fff; }
+    td { color: var(--muted); }
+    footer {
+      margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 13px; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge version">Version v3.2.1（Linux認証システム Local_Security_Linux 本格統合・2026-12-23）</span>
+        <span class="badge arch">Universal Binary (Apple Silicon arm64 + Intel x86_64)</span>
+        <span class="badge modular">MaikingBook 全24 Keynote UI指示書 準拠</span>
+        <span class="badge ai">Local_Security_Linux REST API / Web UI / 対話CLI 搭載</span>
+        <span class="badge path">統一配置先: /Volumes/Data/TohoStudio</span>
+      </div>
+      <h1>Toho-Studio v3.2.1 公式リソースページ</h1>
+      <p class="subtitle">東方Project二次創作 統合クリエイティブスイート（macOS 13+ / 仮想Linux連携）v3.2.1 — UI指示書（MaikingBook）準拠の Linux認証システム（<code>Local_Security_Linux</code>）デーモン・Web UI・対話型CLI・アプリ連携ブリッジを完全統合した最新パッチリリース</p>
+    </header>
+
+    <h2>v3.2.1 の主な新機能・改善ポイント（v3.2.0 → v3.2.1）</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. Linux認証システム (<code>Local_Security_Linux</code>) 本格構築</h3>
+        <ul>
+          <li><code>linux_auth_daemon.py</code> を拡張し、8〜64文字半角英数字記号パスワードポリシー、20桁パスコード、セッション管理（ログイン／ログアウト）、SQLite自動マイグレーションを実装。</li>
+          <li><code>main.key</code> Slides 115–125 準拠の5方式順序付きアカウント復旧（メールパスコード / SMSパスコード / 生年月日 / 秘密の質問 / ローカルパスキー）および開発者通知キューを搭載。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>2. 有料機能課金・ベースパック残高・スーパーバンドル一括有効化</h3>
+        <ul>
+          <li><code>Paid/*.key</code> 全6カテゴリー（AI / 対応拡張子 / 広告フリー / クラウド / アプリ拡張 / スーパーバンドル）の購入・解約・ベースパック残高引き落とし台帳を実装。</li>
+          <li>スーパーバンドル購入時の段階的一括有効化シーケンスと整合性検証ステップに対応。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>3. SoundMaker 保護オプション変更 ＆ AquesTalk キー保管</h3>
+        <ul>
+          <li><code>SoundMaker.key</code> Slides 43–51 の「セリフ生成方法の固定」など保護オプションの現在値読込・変更前後確認・反映・仮想Linuxログアウトに対応。</li>
+          <li><code>main.key</code> Slides 74–79 の AquesTalk 6ライブラリ（使用／商用Standard／開発）ライセンスキー仮想Linux保管庫を実装。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>4. Keynote準拠 Web UI ＆ 対話型CLI ＆ Swift アプリ連携</h3>
+        <ul>
+          <li><code>http://127.0.0.1:8791/</code> で動作する Web UI（<code>local_security_linux_web.html</code>）と SSH/端末用 CLI（<code>local_security_linux_cli.py</code>）、公式ランチャー <code>Local_Security_Linux</code> を追加。</li>
+          <li><code>LinuxAuthService.swift</code> にライブHTTPブリッジ（ヘルスチェック・ログイン/ログアウト同期・保護オプション・削除要請）を実装（オフライン自動フォールバック対応）。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="notice">
+      <strong>FAT32 / ExFAT 共有ドライブ運用ルール（重要）:</strong>
+      解凍済みの <code>Toho-Studio.app</code> フォルダを直接 FAT32 / ExFAT ドライブへコピーしないでください（実行権限消失・AppleDouble <code>._*</code> 混入でコード署名が破損します）。保管・移行には必ず下記の読み取り専用 <code>.dmg</code> または <code>.zip</code> を使用し、Mac ローカルの APFS（<code>/Applications</code> 等）へ展開してください。
+    </div>
+
+    <h2>配布パッケージ・ダウンロード（GitHub Release v3.2.1）</h2>
+    <div class="dl-list">
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.2.1（Universal Binary）</div>
+          <div class="desc">Apple Silicon (M1/M2/M3/M4) および Intel Mac 両対応の標準版（macOS 13+・厳格署名＆検証ゲート通過済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.2.1/v3.2.1.dmg">v3.2.1.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.2.1/v3.2.1.zip">v3.2.1.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.2.1（Intel Mac 専用 x86_64）</div>
+          <div class="desc">Intel Mac（x86_64）向け軽量スタンドアロン版（厳格署名＆検証ゲート通過済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn orange" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.2.1/v3.2.1-intel.dmg">v3.2.1-intel.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.2.1/v3.2.1-intel.zip">v3.2.1-intel.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">最新ソースコード ＆ リソース一式（GitHub）</div>
+          <div class="desc">21 モジュール SwiftPM ソース、Local_Security_Linux 認証システム（Web UI / CLI / REST API）、検証ゲート、統一インストーラー一式</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn green" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.2.1">GitHub Release v3.2.1</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio">リポジトリを見る</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>macOS かんたん導入 ＆ Linux認証システム起動コマンド</h2>
+    <pre><code># macOS v3.2.1 ビルド＆統一インストール
+rm -rf ~/Toho-Studio-v3.2.1 \
+  &amp;&amp; git clone --depth 1 -b main https://github.com/9z2fqjckjv-bot/Toho-Studio.git ~/Toho-Studio-v3.2.1 \
+  &amp;&amp; cd ~/Toho-Studio-v3.2.1 \
+  &amp;&amp; ./scripts/build_and_install_v3.2.1.sh --skip-packages
+
+# Linux認証システム (Local_Security_Linux) デーモン＆Web UI起動 (http://127.0.0.1:8791/)
+./New/Application/Software/Program/Command/Local_Security_Linux serve --host 127.0.0.1 --port 8791
+
+# 対話型ターミナルUI起動
+./New/Application/Software/Program/Command/Local_Security_Linux</code></pre>
+
+    <h2>v3.2.1 統一ディレクトリ構成（標準: /Volumes/Data/TohoStudio）</h2>
+    <table>
+      <thead>
+        <tr><th>パス</th><th>格納内容</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>New/Application/Toho-Studio.app</code></td><td>v3.2.1 macOS ネイティブアプリ本体（Universal Binary: arm64 + x86_64）</td></tr>
+        <tr><td><code>New/Application/Toho-Studio-Intel.app</code></td><td>v3.2.1 Intel Mac 専用アプリ本体（x86_64）</td></tr>
+        <tr><td><code>New/Application/Software/Program/Command/Local_Security_Linux</code></td><td>Linux認証システム公式ランチャー（対話CLI / HTTP API / Web UI）</td></tr>
+        <tr><td><code>New/Application/Software/Program/Python/linux_auth_daemon.py</code></td><td>Local_Security_Linux 認証・復旧・ベースパック課金・保護オプションデーモン</td></tr>
+        <tr><td><code>New/Application/Software/Program/Python/local_security_linux_web.html</code></td><td>Keynote UI指示書準拠 Web UI（<code>http://127.0.0.1:8791/</code>）</td></tr>
+        <tr><td><code>New/Application/Software/Program/Tests/test_local_security_linux.py</code></td><td>Local_Security_Linux ユニット＆HTTP結合テストスイート</td></tr>
+        <tr><td><code>Documents/v3.2.1_resource_page.html</code></td><td>Toho-Studio v3.2.1 公式リソースページ</td></tr>
+        <tr><td><code>scripts/build_and_install_v3.2.1.sh</code> / <code>install_v3.2.1.command</code></td><td>v3.2.1 厳格署名ビルド・パッケージング・統一インストーラー</td></tr>
+      </tbody>
+    </table>
+
+    <footer>
+      Toho-Studio v3.2.1 — Powered By zuyasi &amp; Nanndemoya ｜ 東方Project 二次創作ガイドライン準拠
+    </footer>
+  </div>
+</body>
+</html>

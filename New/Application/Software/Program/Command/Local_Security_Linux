@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Toho-Studio v3.0.0 — Local_Security_Linux Launcher
+# Usage:
+#   ./Local_Security_Linux              -> Launch interactive Terminal UI
+#   ./Local_Security_Linux serve        -> Start Local HTTP API + Web UI (127.0.0.1:8791)
+#   ./Local_Security_Linux --mode ...   -> Run specific UI flow (setup|recovery|paid|option|status)
+# ==============================================================================
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PYTHON_DIR="$(cd "${SCRIPT_DIR}/../Python" && pwd)"
+
+if [[ "${1:-}" == "serve" ]]; then
+  shift
+  exec python3 "${PYTHON_DIR}/linux_auth_daemon.py" serve "$@"
+elif [[ "${1:-}" == "daemon" ]]; then
+  shift
+  exec python3 "${PYTHON_DIR}/linux_auth_daemon.py" "$@"
+else
+  exec python3 "${PYTHON_DIR}/local_security_linux_cli.py" "$@"
+fi

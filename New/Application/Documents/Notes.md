@@ -1,7 +1,22 @@
-# Toho-Studio v3.2.0 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.2.1 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.2.0` (`Powered By zuyasi & Nanndemoya`)
+- **バージョン**: `v3.2.1` (`Powered By zuyasi & Nanndemoya`)
 - **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + VirtualBuddy 仮想Mac / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.2.0 → v3.2.1）
+
+1. **Linux認証システム（`Local_Security_Linux`）本格構築 ＆ UI指示書完全準拠**:
+   - `New/Application/Software/Program/Python/linux_auth_daemon.py` を拡張し、8〜64文字半角英数字記号パスワードポリシー、20桁パスコード、セッション管理（ログイン／ログアウト）、SQLite自動マイグレーションを実装。
+   - `main.key` Slides 115–125 準拠の5方式順序付きアカウント復旧（メールパスコード / SMSパスコード / 生年月日 / 秘密の質問 / ローカルパスキー）と開発者通知キュー（`makishi.shizuya.01@nanndemoya.net`）を搭載。
+   - `Paid/*.key` 全6カテゴリーの購入・解約・ベースパック残高引き落とし台帳・スーパーバンドル一括有効化、`SoundMaker.key` 保護オプション変更、`main.key` AquesTalk 6ライブラリキー保管、`Rreseter.key` 認証システム削除要請を実装。
+2. **Keynote準拠 Web UI ＆ 対話型CLI ＆ 公式ランチャー追加**:
+   - `local_security_linux_web.html`（`http://127.0.0.1:8791/`）、`local_security_linux_cli.py`、実行ランチャー `Command/Local_Security_Linux` を追加。
+3. **Swift アプリ連携ブリッジ (`LinuxAuthService.swift`) ＆ バージョン更新 (`V3ArchitectureModels.swift`)**:
+   - `LinuxAuthService.swift` に `Local_Security_Linux` デーモンとのライブHTTPブリッジ（ヘルスチェック・ログイン/ログアウト・保護オプション・削除要請）を追加し、`V3StudioCoordinator.appVersion` を `3.2.1` へ更新。
+4. **v3.2.1 リリースリソース ＆ CI検証ゲート拡充**:
+   - `Documents/v3.2.1_resource_page.html`、`scripts/build_and_install_v3.2.1.sh`、`install_v3.2.1.command`、`.github/workflows/build-macos-v3.2.1.yml`、`Tests/test_local_security_linux.py` を追加。
 
 ---
 
