@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toho-Studio v3.2.3 公式リソースページ</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --surface: #171d27;
+      --surface-alt: #1f2735;
+      --border: #2b3648;
+      --text: #eef2f7;
+      --muted: #9aa7bd;
+      --accent: #f59e0b;
+      --accent-2: #3b82f6;
+      --ok: #22c55e;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at top right, #1b2436 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+    header {
+      background: linear-gradient(135deg, #1d283a 0%, #151b26 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.35);
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      display: inline-flex; align-items: center; font-size: 12px; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12);
+    }
+    .badge.version { background: rgba(34,197,94,0.18); color: #86efac; }
+    .badge.arch { background: rgba(59,130,246,0.18); color: #93c5fd; }
+    .badge.path { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .badge.modular { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+    .badge.ai { background: rgba(6,182,212,0.18); color: #67e8f9; }
+    h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: 0.02em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 15px; }
+    h2 { font-size: 20px; margin: 30px 0 14px; padding-left: 12px; border-left: 4px solid var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; color: #fff; }
+    .card p, .card li { color: var(--muted); font-size: 14px; margin: 6px 0; }
+    .card ul { padding-left: 18px; margin: 8px 0 0; }
+    .notice {
+      background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.40);
+      border-radius: 12px; padding: 16px 20px; margin: 18px 0; font-size: 14px; color: #fde68a;
+    }
+    .dl-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .dl-item {
+      background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .dl-item .title { font-weight: 700; font-size: 15px; }
+    .dl-item .desc { font-size: 13px; color: var(--muted); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-block; text-decoration: none; font-size: 13px; font-weight: 700;
+      padding: 8px 14px; border-radius: 8px; color: #fff; background: var(--accent-2);
+    }
+    .btn.secondary { background: #334155; }
+    .btn.orange { background: #d97706; }
+    .btn.green { background: #16a34a; }
+    pre {
+      background: #0b0e14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; overflow-x: auto; font-size: 13px; color: #dbeafe;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(255,255,255,0.07); padding: 2px 5px; border-radius: 4px; font-size: 0.92em;
+    }
+    pre code { background: none; padding: 0; }
+    table {
+      width: 100%; border-collapse: collapse; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-size: 13.5px;
+    }
+    th, td { padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--surface-alt); color: #fff; }
+    td { color: var(--muted); }
+    footer {
+      margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 13px; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge version">Version v3.2.3（Updateミニソフト新設・Browzer v3.2.3＆東方Project-WordList同梱・2026-12-27）</span>
+        <span class="badge arch">Universal Binary (Apple Silicon arm64 + Intel x86_64)</span>
+        <span class="badge modular">MaikingBook 全25 Keynote UI指示書 完全同期（22 SwiftPM ターゲット）</span>
+        <span class="badge ai">Update (29スライド) ・ Browzer (77スライド) ・ タイピングトレーナー連携</span>
+        <span class="badge path">統一配置先: /Volumes/Data/TohoStudio</span>
+      </div>
+      <h1>Toho-Studio v3.2.3 公式リソースページ</h1>
+      <p class="subtitle">東方Project二次創作 統合クリエイティブスイート（macOS 13+ / <code>Local_Security_Linux</code> 連携）v3.2.3 — 11番目の新規ミニソフト <code>Update</code>（全29スライド）実装、<code>Browzer</code> v3.2.3（全77スライド・タイピングトレーナー ＆ 11種サイドパネル）、および iCloudノート「東方Project-WordList」（全37語）を反映した <code>WordList.md</code>・<code>Asset_Get.md</code> を同梱した最新リリース</p>
+    </header>
+
+    <h2>v3.2.3 の主な新機能・改善ポイント（v3.2.2 → v3.2.3）</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. 新規11番目のミニソフト <code>Update</code>（<code>MiniApps/Update.key</code> 全29スライド完全準拠）</h3>
+        <ul>
+          <li><strong>更新確認</strong>: GitHub Releases 最新版との比較、手動確認（未更新時のみ「更新処理画面へ」「今すぐ更新」有効化）、自動確認設定（実行可/確認/起動/通知/無効/実行不可/権限エラー）。</li>
+          <li><strong>リソース管理</strong>: 最新リソース取得、バージョン情報・変更履歴、リソース確認（編集ファイル・素材・ブラウザデータ・東方恋愛シミュレーターのセーブデータ・ライセンス）、<code>~/Downloads</code> への圧縮アーカイブダウンロード。</li>
+          <li><strong>更新処理 ＆ 12段階引き継ぎセットアップ</strong>: <code>Toho-Studio_v[Version]</code> 展開＆ビルド、即時起動からの自動上書き・認証確認・整合性検証・動作テスト・端末確認・バックアップ復元・完了画面まで完全実装。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>2. <code>Browzer</code> v3.2.3（全77スライド）＆ タイピングトレーナー統合</h3>
+        <ul>
+          <li>隠し機能として <strong>タイピングトレーナー (<code>ltt.nanndemoya.net</code>)</strong>（7練習モード ＆ ローカル Ollama LLM 接続テスト）を実装し、隠し機能一覧・タブ管理パネルへ統合。</li>
+          <li>11種のサイドパネル（タブ管理・隠し機能一覧・開発者・アクセシビリティ・クリップボード・プロファイル・ユーザー・キャッシュと履歴・見た目・検索エンジン・拡張機能）および <code>Cmd+U+G</code>「ブラウザの便利機能ガイド」を追加。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>3. <code>東方Project-WordList</code>（全37語）＆ <code>Toho-Renai-Simulator</code> 同梱リソース整備</h3>
+        <ul>
+          <li>iCloudノート「東方Project-WordList」全37語をそのまま収録した <code>WordList.md</code> および 9手順の素材一括取得プロンプト <code>Asset_Get.md</code> を同梱。</li>
+          <li><code>AssetStudio/Other/Browser/Toho-Renai-Simulator/</code>（<code>Assets/{Character,Music/{BGM,SE},Picture}</code>・<code>Saves</code>・<code>Data</code>・<code>LLM_Memory</code>・<code>First_Chat</code>・<code>Programs</code>・<code>credit</code>）および <code>Official/Movie/</code> ディレクトリ構造を完全整備。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>4. 全25 Viewer スライド同期 ＆ v3.2.3 リリース検証ゲート</h3>
+        <ul>
+          <li><code>V3StudioCoordinator.appVersion</code> を <code>3.2.3</code> へ更新、<code>Package.swift</code> へ <code>UpdateModule</code> を追加（22 ターゲット・20 サイレント自動復元ガード）。</li>
+          <li><code>scripts/build_and_install_v3.2.3.sh</code>、<code>install_v3.2.3.command</code>、<code>.github/workflows/build-macos-v3.2.3.yml</code> による Universal / Intel 厳格署名＆クロス検証リリースに対応。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="notice">
+      <strong>FAT32 / ExFAT 共有ドライブ運用ルール（重要）:</strong>
+      解凍済みの <code>Toho-Studio.app</code> フォルダを直接 FAT32 / ExFAT ドライブへコピーしないでください（実行権限消失・AppleDouble <code>._*</code> 混入でコード署名が破損します）。保管・移行には必ず下記の読み取り専用 <code>.dmg</code> または <code>.zip</code> を使用し、Mac ローカルの APFS（<code>/Applications</code> 等）へ展開してください。
+    </div>
+
+    <h2>配布パッケージ・ダウンロード（GitHub Release v3.2.3）</h2>
+    <div class="dl-list">
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.2.3（Universal Binary）</div>
+          <div class="desc">Apple Silicon (M1/M2/M3/M4) および Intel Mac 両対応の標準版（macOS 13+・厳格署名＆検証ゲート通過済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.2.3/v3.2.3.dmg">v3.2.3.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.2.3/v3.2.3.zip">v3.2.3.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">Toho-Studio v3.2.3（Intel Mac 専用 x86_64）</div>
+          <div class="desc">Intel Mac（x86_64）向け軽量スタンドアロン版（厳格署名＆検証ゲート通過済み）</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn orange" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.2.3/v3.2.3-intel.dmg">v3.2.3-intel.dmg</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/download/v3.2.3/v3.2.3-intel.zip">v3.2.3-intel.zip</a>
+        </div>
+      </div>
+
+      <div class="dl-item">
+        <div>
+          <div class="title">最新ソースコード ＆ リソース一式（GitHub）</div>
+          <div class="desc">22 モジュール SwiftPM ソース、Updateミニソフト、Browzer v3.2.3、WordList.md、MaikingBook 全25スライド仕様書一式</div>
+        </div>
+        <div class="btn-row">
+          <a class="btn green" href="https://github.com/9z2fqjckjv-bot/Toho-Studio/releases/tag/v3.2.3">GitHub Release v3.2.3</a>
+          <a class="btn secondary" href="https://github.com/9z2fqjckjv-bot/Toho-Studio">リポジトリを見る</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>macOS かんたん導入 ＆ Linux認証システム起動コマンド</h2>
+    <pre><code># macOS v3.2.3 ビルド＆統一インストール
+rm -rf ~/Toho-Studio-v3.2.3 \
+  &amp;&amp; git clone --depth 1 -b main https://github.com/9z2fqjckjv-bot/Toho-Studio.git ~/Toho-Studio-v3.2.3 \
+  &amp;&amp; cd ~/Toho-Studio-v3.2.3 \
+  &amp;&amp; ./scripts/build_and_install_v3.2.3.sh --skip-packages
+
+# Linux認証システム (Local_Security_Linux) デーモン＆Web UI起動 (http://127.0.0.1:8791/)
+./New/Application/Software/Program/Command/Local_Security_Linux serve --host 127.0.0.1 --port 8791</code></pre>
+
+    <h2>v3.2.3 統一ディレクトリ構成（標準: /Volumes/Data/TohoStudio）</h2>
+    <table>
+      <thead>
+        <tr><th>パス</th><th>格納内容</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>New/Application/Software/MiniApps/Update/</code></td><td>v3.2.3 新規11番目ミニソフト「Update」本体（<code>UpdateV3View.swift</code>・<code>program_guard.py</code>・<code>entry.json</code>）</td></tr>
+        <tr><td><code>New/Application/Software/AssetStudio/Other/Browser/Toho-Renai-Simulator/</code></td><td><code>WordList.md</code>（東方Project-WordList 全37語）・<code>Asset_Get.md</code>・空フォルダ・サンプルセーブ・LLM_Memory・First_Chat・credit</td></tr>
+        <tr><td><code>New/Application/Documents/Helps/Guide/Browzer/ブラウザの便利機能ガイド.md</code></td><td>Browzer 便利機能ガイド（<code>Cmd+U+G</code> 対応）</td></tr>
+        <tr><td><code>New/Application/Documents/MaikingBook/</code></td><td>v3.2.3 仕様書一式（Viewer全25スライド準拠）</td></tr>
+        <tr><td><code>Documents/v3.2.3_resource_page.html</code></td><td>Toho-Studio v3.2.3 公式リソースページ</td></tr>
+        <tr><td><code>scripts/build_and_install_v3.2.3.sh</code> / <code>install_v3.2.3.command</code></td><td>v3.2.3 厳格署名ビルド・パッケージング・統一インストーラー</td></tr>
+      </tbody>
+    </table>
+
+    <footer>
+      Toho-Studio v3.2.3 — Powered By zuyasi &amp; Nanndemoya ｜ 東方Project 二次創作ガイドライン準拠
+    </footer>
+  </div>
+</body>
+</html>

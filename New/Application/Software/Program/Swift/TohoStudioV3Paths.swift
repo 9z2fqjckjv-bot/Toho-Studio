@@ -308,7 +308,8 @@ public final class TohoStudioV3Paths: ObservableObject {
             (miniAppDir("SecurityTools") as NSString).appendingPathComponent("Program"),
             (miniAppDir("Browzer") as NSString).appendingPathComponent("Program"),
             (miniAppDir("PolicyChecker") as NSString).appendingPathComponent("Program"),
-            (miniAppDir("Rreseter") as NSString).appendingPathComponent("Program")
+            (miniAppDir("Rreseter") as NSString).appendingPathComponent("Program"),
+            (miniAppDir("Update") as NSString).appendingPathComponent("Program")
         ]
     }
 

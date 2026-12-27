@@ -1,0 +1,9 @@
+{
+  "schema": "tohostudio.v3.feature_entry",
+  "version": "3.2.3",
+  "feature_path": "MiniApps/Update/Update",
+  "feature_name": "Update",
+  "parent_program_dir": "MiniApps/Update/Program",
+  "guard_entrypoint": "MiniApps/Update/Program/program_guard.py",
+  "invocation_mode": "delegate_to_parent_program"
+}

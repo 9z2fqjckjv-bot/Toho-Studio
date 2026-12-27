@@ -58,7 +58,7 @@ class TestTohoStudioV3Suite(unittest.TestCase):
     def test_02_program_integrity_guard_silent_auto_revert(self):
         guard_mod = _load_module("program_integrity_guard", COMMON_PY / "program_integrity_guard.py")
         roots = guard_mod.discover_program_roots(SOFTWARE_ROOT)
-        self.assertEqual(len(roots), 19, f"Expected 19 Program(s) roots, got {len(roots)}")
+        self.assertEqual(len(roots), 21, f"Expected 21 Program(s) roots, got {len(roots)}")
         for r in roots:
             self.assertTrue((r / "program_guard.py").exists(), f"Missing root program_guard.py in {r}")
 
@@ -257,8 +257,23 @@ class TestTohoStudioV3Suite(unittest.TestCase):
         manual = APP_ROOT / "Documents" / "取扱説明書.md"
         self.assertTrue(manual.exists())
         text = manual.read_text(encoding="utf-8").lower()
-        for forbidden in ("toho-dino", "trs.nanndemoya.net", "zuyasi.nanndemoya.net"):
+        for forbidden in ("toho-dino", "trs.nanndemoya.net", "zuyasi.nanndemoya.net", "ltt.nanndemoya.net"):
             self.assertNotIn(forbidden, text, f"Forbidden Browzer hidden feature leaked into manual: {forbidden}")
+
+    def test_14_v323_wordlist_update_miniapp_and_browzer_resources(self):
+        trs_root = SOFTWARE_ROOT / "AssetStudio" / "Other" / "Browser" / "Toho-Renai-Simulator"
+        wordlist = trs_root / "WordList.md"
+        self.assertTrue(wordlist.exists(), "Missing Toho-Renai-Simulator/WordList.md")
+        wl_lines = [ln.strip() for ln in wordlist.read_text(encoding="utf-8").splitlines() if ln.strip().startswith("- ")]
+        self.assertEqual(len(wl_lines), 37, f"Expected 37 WordList items, got {len(wl_lines)}")
+        self.assertIn("- 幻想郷", wl_lines)
+        self.assertIn("- 寅の河原", wl_lines)
+        self.assertIn("- 月", wl_lines)
+        self.assertTrue((trs_root / "Asset_Get.md").exists())
+        self.assertTrue((trs_root / "Saves" / "sample_save.json").exists())
+        self.assertTrue((SOFTWARE_ROOT / "AssetStudio" / "Other" / "Browser" / "Official" / "Movie").is_dir())
+        self.assertTrue((SOFTWARE_ROOT / "MiniApps" / "Update" / "Program" / "Swift" / "UpdateV3View.swift").exists())
+        self.assertTrue((APP_ROOT / "Documents" / "Helps" / "Guide" / "Browzer" / "ブラウザの便利機能ガイド.md").exists())
 
     def test_13_all_shell_and_command_scripts_syntax_ok(self):
         scripts = [

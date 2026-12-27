@@ -22,7 +22,7 @@ public struct V3AppTopScreenView: View {
         .assetStudio
     ]
 
-    // Exact Keynote main.key (Slide 118) order for the 10 MiniApps icons (AquesTalk at 10th/end)
+    // Exact Keynote main.key / Update.key (v3.2.3) order for the 11 MiniApps icons
     private let slide118MiniOrder: [V3AppDestination] = [
         .tohoAIStudio,
         .store,
@@ -33,7 +33,8 @@ public struct V3AppTopScreenView: View {
         .browzer,
         .policyChecker,
         .rreseter,
-        .aquesTalk
+        .aquesTalk,
+        .update
     ]
 
     public init() {}
@@ -253,6 +254,7 @@ public struct V3AppTopScreenView: View {
         case .browzer: return "camera.aperture"
         case .policyChecker: return "doc.badge.ellipsis"
         case .rreseter: return "power"
+        case .update: return "arrow.triangle.2.circlepath.circle.fill"
         default: return dest.iconName
         }
     }

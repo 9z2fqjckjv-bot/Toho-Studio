@@ -1,0 +1,12 @@
+{
+  "schema": "toho_renai_simulator.save.v1",
+  "version": "3.2.3",
+  "save_id": "sample-001",
+  "player_name": "幻想郷の旅人",
+  "heroine": "博麗霊夢",
+  "location": "博麗神社",
+  "affection": 10,
+  "chapter": 1,
+  "updated_at": "2026-12-27T00:00:00+09:00",
+  "note": "サンプルセーブデータ（MiniApps/Browzer.key v3.2.3 準拠）"
+}

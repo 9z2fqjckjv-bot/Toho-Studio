@@ -71,7 +71,7 @@ let package = Package(
             path: "PaidProgram/Program/Swift"
         ),
 
-        // MARK: - 10 MiniApps Modules
+        // MARK: - 11 MiniApps Modules
         .target(
             name: "TohoAIStudioModule",
             dependencies: ["TohoCore"],
@@ -122,6 +122,11 @@ let package = Package(
             dependencies: ["TohoCore"],
             path: "MiniApps/Rreseter/Program/Swift"
         ),
+        .target(
+            name: "UpdateModule",
+            dependencies: ["TohoCore"],
+            path: "MiniApps/Update/Program/Swift"
+        ),
 
         // MARK: - Main Executable Entry (Software/Program/App)
         .executableTarget(
@@ -145,7 +150,8 @@ let package = Package(
                 "SecurityToolsModule",
                 "BrowzerModule",
                 "PolicyCheckerModule",
-                "RreseterModule"
+                "RreseterModule",
+                "UpdateModule"
             ],
             path: "Program/App"
         ),

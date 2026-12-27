@@ -19,6 +19,7 @@ import SecurityToolsModule
 import BrowzerModule
 import PolicyCheckerModule
 import RreseterModule
+import UpdateModule
 
 // MARK: - Toho-Studio v3.0.0 Root Container View (Multi-Tab & Multi-Window Workspace)
 
@@ -414,7 +415,7 @@ public struct RootViewV3: View {
         case .gameMaker: GameMakerV3View()
         case .slidesScenarioMaker: SlidesScenarioMakerV3View()
         case .assetStudio: AssetStudioV3View()
-        // 10 MiniApps
+        // 11 MiniApps
         case .tohoAIStudio: TohoAIStudioV3View()
         case .store: StoreV3View()
         case .cloudAlignment: CloudAlignmentV3View()
@@ -425,6 +426,7 @@ public struct RootViewV3: View {
         case .browzer: BrowzerV3View()
         case .policyChecker: PolicyCheckerV3View()
         case .rreseter: RreseterV3View()
+        case .update: UpdateV3View()
         // PaidProgram
         case .paidApp: PaidAppV3View()
         case .paidInfo: PaidInfoV3View()

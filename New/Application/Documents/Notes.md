@@ -1,7 +1,26 @@
-# Toho-Studio v3.2.2 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.2.3 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.2.2` (`Powered By zuyasi & Nanndemoya`)
+- **バージョン**: `v3.2.3` (`Powered By zuyasi & Nanndemoya`)
 - **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + `Local_Security_Linux` / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.2.2 → v3.2.3）
+
+1. **11番目の新規ミニソフト `Update`（更新）の本格実装 ＆ アプリ統合 (`Viewer/MiniApps/Update.key` v3.2.3・全29スライド完全準拠)**:
+   - 新規 SwiftPM モジュール `UpdateModule`（`MiniApps/Update/Program/Swift/UpdateV3View.swift`）、サイレント自動復元ガード（`MiniApps/Update/Program/program_guard.py`）、および `Check` / `Resource` / `Update` の各 `entry.json` を追加。
+   - **更新確認 (`Update/Check/`)**: GitHub Releases API との比較・手動確認（未更新時のみ「更新処理画面へ」「今すぐ更新」有効化）・自動確認設定（実行可/確認/起動/通知/無効/実行不可/権限エラー）。
+   - **リソース (`Update/Resource/`)**: 最新リソース取得・バージョン情報/変更履歴・リソース確認（編集ファイル/素材/ブラウザデータ/東方恋愛シミュレーターのセーブデータ/ライセンス）・`~/Downloads` への未展開圧縮アーカイブダウンロード。
+   - **更新処理 (`Update/Update/`)**: `Toho-Studio_v[Version]` への展開＆ビルド・自動実行設定・即時起動からの12段階更新引き継ぎセットアップフロー（終了 → 上書き → 新規起動 → 認証確認 → 整合性検証 → 動作テスト → 端末確認 → バックアップ復元 → 完了）。
+   - アプリトップ画面（`V3AppTopScreenView`）・`V3AppDestination`・`RootViewV3`・`TohoStudioV3Paths` へ11番目のミニソフトとして統合。
+2. **`Browzer` v3.2.3 大幅拡張 ＆ `東方Project-WordList`（iCloudノート）および同梱リソース整備 (`Viewer/MiniApps/Browzer.key` v3.2.3・全77スライド完全準拠)**:
+   - 隠し機能 **タイピングトレーナー（`ltt.nanndemoya.net`）** を実装（実務データ入力 / 日本語文章タイピング / 英字・コード高速入力 / テンキー・数値・記号 / 弱点克服ドリル / 成績・弱点分析 / ローカル Ollama LLM 設定・接続テスト）。
+   - 11種サイドパネル（タブ管理・隠し機能一覧・開発者・アクセシビリティ・クリップボード・プロファイル・ユーザー・キャッシュと履歴・見た目・検索エンジン・拡張機能）およびブラウジング／ショートカットモード切替を実装。
+   - `New/Application/Software/AssetStudio/Other/Browser/Toho-Renai-Simulator/` 配下へ、iCloudノート「東方Project-WordList」（全37語）をそのまま収録した `WordList.md`、9手順の `Asset_Get.md`（素材一括取得プロンプト）、`Assets/{Character,Music/{BGM,SE},Picture}`・`Data` 空フォルダ、`Saves/sample_save.json`、`LLM_Memory/`、`First_Chat/`、`Programs/`、`credit/` および `Official/Movie/` 空フォルダを同梱。
+   - `Documents/Helps/Guide/Browzer/ブラウザの便利機能ガイド.md`（`Cmd+U+G` 対応）を新規追加。
+3. **仕様書同期・バージョン更新・v3.2.3 リリースパイプライン整備**:
+   - `MaikingBook/main.md`（Viewer全25ファイル同期）・`取扱説明書.md`・`Notes.md`・`V3StudioCoordinator.appVersion`（`3.2.3`）を更新。
+   - `Documents/v3.2.3_resource_page.html`、`Documents/README.md`、`scripts/build_and_install_v3.2.3.sh`、`install_v3.2.3.command`、`.github/workflows/build-macos-v3.2.3.yml` を追加。
 
 ---
 

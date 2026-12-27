@@ -19,7 +19,7 @@ public enum V3AppDestination: String, CaseIterable, Identifiable, Codable {
     case slidesScenarioMaker = "スライド＆シナリオメーカー"
     case assetStudio = "素材スタジオ"
 
-    // 10 MiniApps (ミニソフト)
+    // 11 MiniApps (ミニソフト)
     case tohoAIStudio = "TohoAIStudio"
     case store = "ストア"
     case cloudAlignment = "CloudAlignment"
@@ -30,6 +30,7 @@ public enum V3AppDestination: String, CaseIterable, Identifiable, Codable {
     case browzer = "Browzer"
     case policyChecker = "PolicyChecker"
     case rreseter = "Rreseter"
+    case update = "Update"
 
     // Dedicated PaidProgram Launchers (その他タブ / ストアから起動)
     case paidApp = "PaidApp"
@@ -53,7 +54,7 @@ public enum V3AppDestination: String, CaseIterable, Identifiable, Codable {
     }
 
     public static var miniApps: [V3AppDestination] {
-        [.tohoAIStudio, .store, .cloudAlignment, .storagePerformanceSaver, .languageArea, .securityTools, .browzer, .policyChecker, .rreseter, .aquesTalk]
+        [.tohoAIStudio, .store, .cloudAlignment, .storagePerformanceSaver, .languageArea, .securityTools, .browzer, .policyChecker, .rreseter, .aquesTalk, .update]
     }
 
     public var iconName: String {
@@ -74,6 +75,7 @@ public enum V3AppDestination: String, CaseIterable, Identifiable, Codable {
         case .browzer: return "safari.fill"
         case .policyChecker: return "checkmark.seal.fill"
         case .rreseter: return "arrow.counterclockwise.circle.fill"
+        case .update: return "arrow.down.circle.fill"
         case .paidApp: return "creditcard.fill"
         case .paidInfo: return "chart.bar.doc.horizontal.fill"
         }
@@ -97,6 +99,7 @@ public enum V3AppDestination: String, CaseIterable, Identifiable, Codable {
         case .browzer: return .blue
         case .policyChecker: return .green
         case .rreseter: return .red
+        case .update: return .teal
         case .paidApp: return .purple
         case .paidInfo: return .indigo
         }
@@ -120,6 +123,7 @@ public enum V3AppDestination: String, CaseIterable, Identifiable, Codable {
         case .browzer: return "MiniApps/Browzer"
         case .policyChecker: return "MiniApps/PolicyChecker"
         case .rreseter: return "MiniApps/Rreseter"
+        case .update: return "MiniApps/Update"
         case .paidApp, .paidInfo: return "PaidProgram"
         }
     }
@@ -153,6 +157,7 @@ public enum V3AppDestination: String, CaseIterable, Identifiable, Codable {
         case .browzer: return "Chromiumベース・パスキー対応アプリケーション内ブラウザ"
         case .policyChecker: return "利用規約・プライバシー・特商法・法規制・コンプライアンス定期監査"
         case .rreseter: return "作品・素材・有料機能・ミニソフト・認証システム・丸ごと初期化"
+        case .update: return "GitHub最新リソース比較・自動ダウンロード・展開ビルド・データ移行"
         case .paidApp: return "TohoStudio-PaidApp 公式有料機能購入・管理・スーパーバンドル有効化"
         case .paidInfo: return "課金情報（ストア/公式）＆使用量（メモリ/ストレージ/AIプロンプト）"
         }
@@ -498,7 +503,7 @@ public final class V3StudioCoordinator: ObservableObject {
            !shortVer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return shortVer
         }
-        return "3.2.2"
+        return "3.2.3"
     }
     public static var versionString: String { appVersion }
     public static var displayVersion: String { "v\(appVersion)" }

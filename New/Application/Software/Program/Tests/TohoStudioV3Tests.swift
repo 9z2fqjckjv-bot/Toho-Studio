@@ -5,7 +5,8 @@ import XCTest
 final class TohoStudioV3Tests: XCTestCase {
     func testOfficialAppRosterCounts() {
         XCTAssertEqual(V3AppDestination.baseSoftwares.count, 6)
-        XCTAssertEqual(V3AppDestination.miniApps.count, 10)
+        XCTAssertEqual(V3AppDestination.miniApps.count, 11)
+        XCTAssertTrue(V3AppDestination.miniApps.contains(.update))
     }
 
     func testNanndemoyaDomainValidation() {
@@ -24,7 +25,7 @@ final class TohoStudioV3Tests: XCTestCase {
         XCTAssertEqual(PaidEntitlementEngine.cloudPriceJPY(product: .both, unit: .month, quantity: 1), 8000)
         XCTAssertEqual(SuperBundleTier.allCases.count, 8)
         XCTAssertEqual(SuperBundleTier.ultimateAll.priceJPY, 118000)
-        XCTAssertEqual(V3AppDestination.miniApps.last, .aquesTalk)
+        XCTAssertEqual(V3AppDestination.miniApps.last, .update)
     }
 
     func testTrialAdCumulativeDurationFormula() {

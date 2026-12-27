@@ -1,6 +1,6 @@
 # TohoStudio仕様書
 
-## V3.2.2に向けた大規模更新![][image1]
+## V3.2.3に向けた大規模更新![][image1]
 
 # 目次 {#目次}
 
@@ -656,7 +656,7 @@
       * [guide.md](http://guide.md)…本書の補足（ヘルプ記事とガイド重視）  
       * TohoStudio認証システム…アカウント認証WebKitブリッジ仕様フォルダ  
         * TohoStudio認証システム.md…`accountHandler` 認証連携仕様  
-      * Viewer…アプリケーションUIを記載したKeynoteフォルダ（全24ファイル）  
+      * Viewer…アプリケーションUIを記載したKeynoteフォルダ（全25ファイル）  
         * main.key…アプリケーション全般のUI（ver3.2.2・124スライド）  
         * MovieMaker.key…ムービーメーカーのUI（40スライド）  
         * SoundMaker.key…サウンドメーカーのUI（74スライド）  
@@ -672,7 +672,7 @@
           * AI.key…AI機能のUI（20スライド）  
           * App\_Extension.key…アプリ拡張のUI（21スライド）  
           * Super\_Bundle.key…スーパーバンドルのUI（37スライド）  
-        * MiniApps…ミニソフトのUIを記載したKeynoteフォルダ（10ファイル）  
+        * MiniApps…ミニソフトのUIを記載したKeynoteフォルダ（11ファイル）  
           * TohoAIStudio.key…TohoAIStudioのUI（60スライド）  
           * Store.key…ストアのUI（98スライド）  
           * CloudAlignment.key…クラウド連携のUI（44スライド）  
@@ -680,9 +680,10 @@
           * Language\&Area.key…言語と地域のUI（59スライド）  
           * AquesTalk.key…AquesTalkのUI（21スライド）  
           * SecurityTools.key…SecurityToolsのUI（13スライド）  
-          * Browzer.key…BrowserのUI（v3.2.2・74スライド）  
+          * Browzer.key…BrowserのUI（v3.2.3・77スライド）  
           * PolicyChecker.key…PolicyCheckerのUI（42スライド）  
           * Rreseter.key…RreseterのUI（10スライド）  
+          * Update.key…更新（Update）のUI（v3.2.3・29スライド）  
     * 取扱説明書.md…取扱説明書  
     * Helps…ヘルプガイドなどが入るフォルダ  
     * [Notes.md](http://Notes.md)..リソースに関する情報と資料（新版の変更点など）  
@@ -958,13 +959,15 @@ AquesTalk関連製品一覧と価格表
 
 ### Browzer（Browser） {#browzer}
 
-アプリケーション内ブラウザ（UI指示書：`Viewer/MiniApps/Browzer.key` v3.2.2・全74スライド準拠）。ベースソフトとして Chromium 相当の本格ブラウザUI（macOS実装では `WKWebView` 統合＋パスキー対応）を備え、各ソフトやミニソフトからブラウザを開く際は原則この内蔵ブラウザが展開する。
+アプリケーション内ブラウザ（UI指示書：`Viewer/MiniApps/Browzer.key` v3.2.3・全77スライド準拠）。ベースソフトとして Chromium 相当の本格ブラウザUI（macOS実装では `WKWebView` 統合＋パスキー対応）を備え、各ソフトやミニソフトからブラウザを開く際は原則この内蔵ブラウザが展開する。
 
 * **専用内部ルート**: 新規タブ（`Browser://New`）、ホーム画面（`Browser://home`）、設定5画面（`Browser://settings/ProFiles` / `Cache_And_Browsing_History` / `Design` / `SearchEngine` / `Extensions`）。
 * **隠し機能**:
   * **Toho-Dino (`Browser://toho-dino`)**: 素材スタジオの東方キャラ立ち絵を使ってオフラインで遊べる恐竜ゲーム。
-  * **東方恋愛シミュレーター (`trs.nanndemoya.net`)**: NanndemoyaCloud認証・AquesTalk/TohoAIStudioライセンス連携および素材一括取得プロンプト（`Asset_Get.md`）に対応したブラウザ統合ゲーム。
-* **11種のサイドパネル ＆ 6カテゴリのコマンドショートカット**: タブ管理、隠し機能一覧、開発者パネル、アクセシビリティ（読み上げ・ひらがな化・翻訳）、クリップボード管理、プロファイル管理、ユーザー切り替え、キャッシュと履歴の管理、見た目管理（白/黒/時刻設定・ストア拡張）、検索エンジン選択（Google/YahooJapan/Bing/TohoAIStudio）、拡張機能管理を搭載。
+  * **東方恋愛シミュレーター (`trs.nanndemoya.net`)**: NanndemoyaCloud認証・ベースパック期間別利用券（デジボット式廃止）・ローカルLLM中継＋Cloud TPU連携および素材一括取得プロンプト（`Asset_Get.md`）・`WordList.md`（東方Project-WordList 全37語）に対応したブラウザ統合ゲーム。
+  * **zuyasiの動画サイト (`zuyasi.nanndemoya.net`)**: YouTube/ニコニコ動画限定公開アーカイブの広告なし視聴・オフライン読み取り専用ダウンロード（`Application/AssetStudio/Other/Browser/Official/Movie/`）に対応。
+  * **タイピングトレーナー (`ltt.nanndemoya.net`)**: LLM（利用者所有のローカル Ollama 接続対応）に接続して練習できる7機能（実務データ入力 / 日本語文章タイピング / 英字・コード高速入力 / テンキー・数値・記号 / 弱点克服ドリル / 成績・弱点分析 / LLM設定・接続テスト）を搭載。
+* **11種のサイドパネル ＆ 便利機能コマンドショートカット**: タブ管理、隠し機能一覧、開発者パネル、アクセシビリティ（読み上げ・ひらがな化・翻訳）、クリップボード管理、プロファイル管理、ユーザー切り替え、キャッシュと履歴の管理、見た目管理（白/黒/時刻設定・ストア拡張）、検索エンジン選択（Google/YahooJapan/Bing/TohoAIStudio）、拡張機能管理、および `Cmd+U+G` で開く「ブラウザの便利機能ガイド」を搭載。
 
 ### PolicyChecker {#policychecker}
 
@@ -973,6 +976,14 @@ AquesTalk関連製品一覧と価格表
 ### Rreseter {#rreseter}
 
 設定画面の初期化機能を一まとめにしたミニソフトです。
+
+### Update（更新） {#update}
+
+Toho-Studioのアプリケーションをアップデートする11番目のミニソフト（UI指示書：`Viewer/MiniApps/Update.key` v3.2.3・全29スライド準拠）。現在開かれているリソースとGitHubリポジトリ（`9z2fqjckjv-bot/Toho-Studio`）上の最新リソースの比較を定期的に行い、新リソース公開時に通知し、利用者の許可でバックグラウンド更新処理を実行する。
+
+* **更新確認 (`Update/Check/`)**: 手動確認（`Manual.html`：未更新時のみ「更新処理画面へ」「今すぐ更新」有効化）、自動確認設定（`Auto.html` / `Back-Update.html`）。
+* **リソース (`Update/Resource/`)**: 最新リソース取得（`Get.html`）、バージョン情報・変更履歴（`Now-Version.html`）、編集ファイル・素材・ブラウザデータ（東方恋愛シミュレーターのセーブデータ等）・ライセンスの確認（`Now-Aseets.html`）、圧縮アーカイブの `~/Downloads` ダウンロード（`Back_Get.html`）。
+* **更新処理 (`Update/Update/`)**: 手動展開＆ビルド（`Manual.html`：`Toho-Studio_v[Version]` 展開）、自動実行設定（`Auto.html` / `Back-Run.html`）、新バージョン即時起動＆12段階引き継ぎセットアップ（`Run.html`：終了 → 上書き → 新規起動 → 認証確認 → 整合性検証 → 動作テスト → 端末確認 → バックアップ復元 → 完了）。
 
 # LLM入り仮想Linux環境との接続 {#llm入り仮想linux環境との接続}
 

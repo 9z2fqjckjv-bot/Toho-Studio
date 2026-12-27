@@ -4,8 +4,37 @@ import AppKit
 import WebKit
 import TohoCore
 
-// MARK: - Browzer MiniApp v3.0.0 (MiniApps/Browzer.key 19 Slides 準拠)
-// Chromium-compatible architecture + custom browzer:// internal routes + undocumented hidden features
+// MARK: - Browzer MiniApp v3.2.3 (MiniApps/Browzer.key 77 Slides 準拠)
+// Chromium-compatible architecture + custom Browser:// / browzer:// internal routes + 11 side panels + hidden features (Toho-Dino, 東方恋愛シミュレーター, zuyasi動画サイト, タイピングトレーナー)
+
+public enum BrowzerSidePanelKind: String, CaseIterable, Identifiable {
+    case tabs = "タブ管理パネル"
+    case hiddenFeatures = "隠し機能一覧"
+    case developer = "開発者パネル"
+    case accessibility = "アクセシビリティパネル"
+    case clipboard = "クリップボードパネル"
+    case profiles = "プロファイル選択"
+    case users = "ユーザー切り替え"
+    case cacheHistory = "キャッシュと履歴"
+    case appearance = "見た目管理"
+    case searchEngine = "検索エンジン選択"
+    case extensions = "拡張機能管理"
+
+    public var id: String { rawValue }
+}
+
+public enum BrowzerBrowsingMode: String, CaseIterable, Identifiable {
+    case normal = "ノーマル"
+    case secret = "シークレット"
+    case fileBrowsing = "ファイルブラウジング"
+    public var id: String { rawValue }
+}
+
+public enum BrowzerShortcutMode: String, CaseIterable, Identifiable {
+    case mac = "Mac"
+    case windows = "Windows"
+    public var id: String { rawValue }
+}
 
 public struct BrowzerTabModel: Identifiable, Equatable {
     public var id: UUID = UUID()
@@ -18,13 +47,21 @@ public struct BrowzerV3View: View {
     @ObservedObject private var authBridge = NanndemoyaWebKitBridge.shared
 
     @State private var tabs: [BrowzerTabModel] = [
-        BrowzerTabModel(title: "新しいタブ", urlString: "browzer://New")
+        BrowzerTabModel(title: "新しいタブ", urlString: "Browser://New")
     ]
     @State private var activeTabId: UUID = UUID()
-    @State private var addressBarText: String = "browzer://New"
+    @State private var addressBarText: String = "Browser://New"
     @State private var searchInput: String = ""
     @State private var isGuestMode: Bool = false
     @State private var isPrivateMode: Bool = false
+    @State private var browsingMode: BrowzerBrowsingMode = .normal
+    @State private var shortcutMode: BrowzerShortcutMode = .mac
+    @State private var activeSidePanel: BrowzerSidePanelKind? = nil
+
+    // Typing Trainer (ltt.nanndemoya.net) state
+    @State private var typingOllamaEndpoint: String = "http://127.0.0.1:11434"
+    @State private var typingSelectedMode: String = "実務データ入力"
+    @State private var typingConnectionStatus: String = "未確認（ローカルOllama接続可）"
 
     // Settings state (browzer://settings/...)
     @State private var settingsSection: String = "プロファイル"
@@ -134,14 +171,25 @@ public struct BrowzerV3View: View {
 
                 Button {
                     isPrivateMode.toggle()
-                    coordinator.showToast(isPrivateMode ? "プライベートモードをオンにしました（履歴を記録しません）" : "プライベートモードをオフにしました")
+                    browsingMode = isPrivateMode ? .secret : .normal
+                    coordinator.showToast(isPrivateMode ? "シークレットブラウジングモードをオンにしました（履歴を記録しません）" : "ノーマルブラウジングモードに戻しました")
                 } label: {
                     Image(systemName: isPrivateMode ? "eye.slash.fill" : "eye.slash")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundColor(isPrivateMode ? .purple : V3KeynoteTheme.primaryBlue)
                 }
                 .buttonStyle(.plain)
-                .help("プライベートモード切替")
+                .help("シークレットモード切替 (Shift+U+S / Shift+U+F)")
+
+                Button {
+                    activeSidePanel = (activeSidePanel == nil) ? .hiddenFeatures : nil
+                } label: {
+                    Image(systemName: "sidebar.right")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(activeSidePanel != nil ? .orange : V3KeynoteTheme.primaryBlue)
+                }
+                .buttonStyle(.plain)
+                .help("サイドパネルマネージャー (Cmd+U+S)")
 
                 Button { navigateTo("browzer://settings/ProFiles") } label: {
                     Image(systemName: "gearshape.fill")
@@ -156,9 +204,17 @@ public struct BrowzerV3View: View {
 
             Divider()
 
-            // Route Viewport
-            routeViewport
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Route Viewport + Optional 11-Mode Side Panel Drawer
+            HStack(spacing: 0) {
+                routeViewport
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if let panel = activeSidePanel {
+                    Divider()
+                    browzerSidePanelView(panel)
+                        .frame(width: 280)
+                        .background(Color(NSColor.windowBackgroundColor))
+                }
+            }
         }
         .preferredColorScheme(designTheme == "黒" ? .dark : (designTheme == "白" ? .light : nil))
         .onAppear {
@@ -179,18 +235,20 @@ public struct BrowzerV3View: View {
     @ViewBuilder
     private var routeViewport: some View {
         let lower = addressBarText.lowercased()
-        if lower == "browzer://new" {
+        if lower == "browzer://new" || lower == "browser://new" {
             browzerNewTabPage
-        } else if lower == "browzer://home" {
+        } else if lower == "browzer://home" || lower == "browser://home" {
             browzerHomePage
-        } else if lower.hasPrefix("browzer://settings") {
+        } else if lower.hasPrefix("browzer://settings") || lower.hasPrefix("browser://settings") {
             browzerSettingsPage
-        } else if lower == "browzer://toho-dino" {
+        } else if lower == "browzer://toho-dino" || lower == "browser://toho-dino" {
             browzerTohoDinoHiddenView
         } else if lower == "https://trs.nanndemoya.net" || lower == "https://trs.nanndemoya.net/" || lower == "http://trs.nanndemoya.net" || lower == "trs.nanndemoya.net" {
             browzerRenaiSimHiddenView
         } else if lower == "https://zuyasi.nanndemoya.net" || lower == "https://zuyasi.nanndemoya.net/" || lower == "zuyasi.nanndemoya.net" {
             browzerZuyasiOfflineHiddenView
+        } else if lower == "https://ltt.nanndemoya.net" || lower == "https://ltt.nanndemoya.net/" || lower == "http://ltt.nanndemoya.net" || lower == "ltt.nanndemoya.net" {
+            browzerTypingTrainerHiddenView
         } else if let url = URL(string: addressBarText), url.scheme == "http" || url.scheme == "https" {
             NanndemoyaAuthWebView(url: url)
         } else {
@@ -293,9 +351,10 @@ public struct BrowzerV3View: View {
                     VStack(alignment: .leading, spacing: 10) {
                         V3OptionalAdSlotView(destination: .browzer, title: "任意広告 / 何でも屋PR")
                         HStack(spacing: 10) {
-                            Button("公式動画アーカイブ") { navigateTo("https://zuyasi.nanndemoya.net") }.buttonStyle(.bordered)
-                            Button("オフラインミニゲーム") { navigateTo("browzer://toho-dino") }.buttonStyle(.bordered)
+                            Button("zuyasiの動画サイト") { navigateTo("https://zuyasi.nanndemoya.net") }.buttonStyle(.bordered)
+                            Button("オフラインミニゲーム") { navigateTo("Browser://toho-dino") }.buttonStyle(.bordered)
                             Button("東方恋愛シミュレーター") { navigateTo("https://trs.nanndemoya.net") }.buttonStyle(.bordered)
+                            Button("タイピングトレーナー") { navigateTo("https://ltt.nanndemoya.net") }.buttonStyle(.bordered)
                         }.controlSize(.small)
                     }.padding(6)
                 }
@@ -338,10 +397,145 @@ public struct BrowzerV3View: View {
         VStack(spacing: 16) {
             Spacer()
             Image(systemName: "play.tv.fill").font(.system(size: 56)).foregroundColor(.indigo)
-            Text("zuyasi.nanndemoya.net — 同梱オフライン動画ビューアー").font(.title2.bold())
-            Text("開発者 (zuyasi) の YouTube / ニコニコ動画アーカイブをオフライン再生できます。").foregroundColor(.secondary)
+            Text("zuyasiの動画サイト (zuyasi.nanndemoya.net)").font(.title2.bold())
+            Text("zuyasi の YouTube / ニコニコ動画限定公開アーカイブを広告なしで視聴・オフライン保存できます。").foregroundColor(.secondary)
+            Text("保存先（読み取り専用）: Application/AssetStudio/Other/Browser/Official/Movie/")
+                .font(.caption.monospaced())
+                .foregroundColor(.secondary)
             Button("素材スタジオの動画一覧を開く") { coordinator.open(.assetStudio) }.buttonStyle(.borderedProminent)
             Spacer()
+        }
+    }
+
+    // MARK: - Typing Trainer (ltt.nanndemoya.net — Browzer.key v3.2.3 Slides 10428942 / 10454877)
+
+    private var browzerTypingTrainerHiddenView: some View {
+        let modes: [(title: String, desc: String)] = [
+            ("実務データ入力", "伝票などをベースにしたデータ入力練習"),
+            ("日本語文章タイピング", "IME対応の日本語タイピング"),
+            ("英字・コード高速入力", "リアルタイムで英字を入力、結果を測定"),
+            ("テンキー・数値・記号", "テンキーと数値、記号に特化した内容"),
+            ("弱点克服ドリル", "今までのタイピング実績に基づき、苦手なキーを練習"),
+            ("成績・弱点分析", "成績確認と弱点の分析"),
+            ("LLM設定・接続テスト", "利用者自身の Ollama 上の LLM に接続して利用可能")
+        ]
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    Image(systemName: "keyboard.fill").font(.system(size: 36)).foregroundColor(.teal)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("タイピングトレーナー (ltt.nanndemoya.net)").font(.title2.bold())
+                        Text("LLM に接続してタイピング練習ができる内蔵ツール（ローカル Ollama LLM 接続対応）")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    Button("Web版を開く") {
+                        navigateTo("https://ltt.nanndemoya.net/app")
+                    }.buttonStyle(.borderedProminent)
+                }
+
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220))], spacing: 10) {
+                    ForEach(modes, id: \.title) { m in
+                        Button {
+                            typingSelectedMode = m.title
+                            coordinator.showToast("タイピングトレーナー: 「\(m.title)」を選択しました")
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(m.title).font(.headline).foregroundColor(.primary)
+                                Text(m.desc).font(.caption).foregroundColor(.secondary).multilineTextAlignment(.leading)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                            .background(typingSelectedMode == m.title ? Color.teal.opacity(0.18) : Color(NSColor.controlBackgroundColor))
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(typingSelectedMode == m.title ? Color.teal : Color.gray.opacity(0.25), lineWidth: 1))
+                            .cornerRadius(8)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                GroupBox("LLM 設定・Ollama 接続テスト") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Ollama Endpoint:").font(.caption.bold())
+                            TextField("http://127.0.0.1:11434", text: $typingOllamaEndpoint)
+                                .textFieldStyle(.roundedBorder)
+                            Button("接続テスト") {
+                                typingConnectionStatus = "接続テスト送信済み: \(typingOllamaEndpoint)"
+                                coordinator.showToast("Ollama (\(typingOllamaEndpoint)) への接続設定を確認しました")
+                            }.buttonStyle(.bordered)
+                        }
+                        Text("ステータス: \(typingConnectionStatus)").font(.caption).foregroundColor(.secondary)
+                    }.padding(6)
+                }
+            }
+            .padding(24)
+        }
+    }
+
+    // MARK: - 11 Side Panels (Browzer.key v3.2.3)
+
+    private func browzerSidePanelView(_ kind: BrowzerSidePanelKind) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Picker("パネル", selection: Binding(
+                    get: { activeSidePanel ?? .hiddenFeatures },
+                    set: { activeSidePanel = $0 }
+                )) {
+                    ForEach(BrowzerSidePanelKind.allCases) { p in
+                        Text(p.rawValue).tag(p)
+                    }
+                }
+                .labelsHidden()
+                Spacer()
+                Button {
+                    activeSidePanel = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("このサイドパネルを閉じます")
+            }
+            .padding([.horizontal, .top], 10)
+
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    switch kind {
+                    case .hiddenFeatures:
+                        Button("東方恋愛シミュレーター") { navigateTo("https://trs.nanndemoya.net") }.buttonStyle(.bordered)
+                        Button("zuyasiの動画サイト") { navigateTo("https://zuyasi.nanndemoya.net") }.buttonStyle(.bordered)
+                        Button("タイピングトレーナー") { navigateTo("https://ltt.nanndemoya.net") }.buttonStyle(.bordered)
+                        Button("Toho-Dino (オフライン)") { navigateTo("Browser://toho-dino") }.buttonStyle(.bordered)
+                        Divider()
+                        Picker("ブラウジングモード", selection: $browsingMode) {
+                            ForEach(BrowzerBrowsingMode.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        Picker("ショートカットモード", selection: $shortcutMode) {
+                            ForEach(BrowzerShortcutMode.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        Button("ブラウザの便利機能ガイド (Cmd+U+G)") {
+                            coordinator.showToast("ガイド: Documents/Helps/Guide/Browzer/ブラウザの便利機能ガイド.md")
+                        }.buttonStyle(.link)
+                    case .tabs:
+                        Button("ホーム画面") { navigateTo("Browser://home") }.buttonStyle(.bordered)
+                        Button("設定画面") { navigateTo("browzer://settings/ProFiles") }.buttonStyle(.bordered)
+                        Button("zuyasiの動画サイト") { navigateTo("https://zuyasi.nanndemoya.net") }.buttonStyle(.bordered)
+                        Button("東方恋愛シミュレーター") { navigateTo("https://trs.nanndemoya.net") }.buttonStyle(.bordered)
+                        Button("タイピングトレーナー") { navigateTo("https://ltt.nanndemoya.net") }.buttonStyle(.bordered)
+                        Divider()
+                        Button("新しいタブを追加") { openNewTab(url: "Browser://New", title: "新しいタブ") }.buttonStyle(.borderedProminent)
+                    default:
+                        Text("\(kind.rawValue)").font(.headline)
+                        Text("Browzer v3.2.3 サイドパネルから直接設定・検証・履歴管理へアクセスできます。")
+                            .font(.caption).foregroundColor(.secondary)
+                        Button("設定画面を開く") { navigateTo("browzer://settings/ProFiles") }.buttonStyle(.bordered)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+            }
         }
     }
 

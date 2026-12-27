@@ -1,0 +1,14 @@
+{
+  "schema": "toho_renai_simulator.first_chat.v1",
+  "character": "博麗霊夢",
+  "location": "博麗神社",
+  "background": "Assets/Picture/hakurei_shrine_day.jpg",
+  "bgm": "Assets/Music/BGM/shrine_calm.mp3",
+  "se": "Assets/Music/SE/wind_chime.wav",
+  "opening_dialogue": "あら、珍しいお客さんね。博麗神社へようこそ。お茶くらいなら出せるけど、ゆっくりしていく？",
+  "choices": [
+    { "id": "c1", "label": "ありがとう、縁側でお茶をいただくよ", "affection_delta": 2 },
+    { "id": "c2", "label": "お賽銭を入れてお参りしてからにするよ", "affection_delta": 3 },
+    { "id": "c3", "label": "幻想郷のことを色々教えてほしいんだ", "affection_delta": 1 }
+  ]
+}
