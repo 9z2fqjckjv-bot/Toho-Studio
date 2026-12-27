@@ -36,7 +36,7 @@ public struct TohoStudioV3App: App {
     public static func runV3SelfTests() {
         print("=== Toho-Studio \(V3StudioCoordinator.displayVersion) Self-Tests ===")
         assert(V3AppDestination.baseSoftwares.count == 6, "Must have exactly 6 base software modules")
-        assert(V3AppDestination.miniApps.count == 10, "Must have exactly 10 MiniApps")
+        assert(V3AppDestination.miniApps.count == 11, "Must have exactly 11 MiniApps")
         assert(PaidEntitlementEngine.adsFreePriceJPY(product: .bundle3, unit: .month, quantity: 1) == 100000)
         assert(PaidEntitlementEngine.cloudPriceJPY(product: .both, unit: .month, quantity: 1) == 8000)
         assert(PaidEntitlementEngine.aiTrialAdSeconds(planId: "free", promptIndex: 1) == 10)

@@ -135,9 +135,9 @@ public struct UpdateV3View: View {
             handoffOverlayView
         } else {
             VStack(spacing: 0) {
-                V3MiniAppTopBar(virtualPath: currentVirtualPath) {
+                V3MiniAppTopBar(virtualPath: currentVirtualPath, onHome: {
                     coordinator.returnToAppTop()
-                }
+                })
                 Divider()
                 HStack(spacing: 0) {
                     sidebarView
@@ -385,7 +385,7 @@ public struct UpdateV3View: View {
             ("編集ファイル (Slides&ScenarioMaker/Project)", paths.slidesScenarioProjectDir),
             ("素材スタジオ (AssetStudio/Asset)", paths.assetStudioAssetDir),
             ("ブラウザ／東方恋愛シミュレーター (Saves 等)", (paths.softwareDir as NSString).appendingPathComponent("AssetStudio/Other/Browser/Toho-Renai-Simulator")),
-            ("AquesTalk ライセンス・ライブラリ", paths.resolvedAquesTalkLibraryDir)
+            ("AquesTalk ライセンス・ライブラリ", paths.aquesTalkLibraryDir)
         ]
         return VStack(alignment: .leading, spacing: 16) {
             Text("リソース確認 (Now-Aseets)").font(.title2.bold()).foregroundColor(.black)
