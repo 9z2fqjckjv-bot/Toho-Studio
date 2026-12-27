@@ -1,6 +1,6 @@
 -- ============================================================================
--- Toho-Studio v3.0.0 — macOS Network Settings Quick Opener
--- Used for VirtualBuddy NAT / NanndemoyaCloud connectivity diagnostics
+-- Toho-Studio v3.2.2 — macOS Network Settings Quick Opener
+-- Used for macOS Network / NanndemoyaCloud connectivity diagnostics
 -- ============================================================================
 
 on run

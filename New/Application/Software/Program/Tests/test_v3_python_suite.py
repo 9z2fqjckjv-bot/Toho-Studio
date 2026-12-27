@@ -265,7 +265,7 @@ class TestTohoStudioV3Suite(unittest.TestCase):
             *SOFTWARE_ROOT.glob("Program/Command/*.command"),
             *SOFTWARE_ROOT.glob("Program/Gcloud/*.sh"),
         ]
-        self.assertGreaterEqual(len(scripts), 9)
+        self.assertGreaterEqual(len(scripts), 8)
         for s in scripts:
             proc = subprocess.run(["bash", "-n", str(s)], capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, f"bash -n failed for {s}: {proc.stderr}")

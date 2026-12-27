@@ -1,6 +1,6 @@
 # TohoStudio仕様書
 
-## V3.0.5に向けた大規模更新![][image1]
+## V3.2.2に向けた大規模更新![][image1]
 
 # 目次 {#目次}
 
@@ -652,34 +652,37 @@
 * Application  
   * Documents  
     * MaikingBook…仕様書関連のフォルダ（内部資料）  
-      * [Main.md](http://Main.md)…本書（取扱説明書重視）  
-      * [Guide.md](http://Guide.md)…本書の補足（ヘルプ記事とガイド重視）  
-      * Viewer…アプリケーションUIを記載したKeynoteフォルダ  
-        * main.key…アプリケーション全般のUI  
-        * MovieMaker.key…ムービーメーカーのUI  
-        * SoundMaker.key…サウンドメーカーのUI  
-        * CharacterMaker.key…キャラクターメーカーのUI  
-        * GameMaker.key…ゲームメーカーのUI  
-        * AssetsStudio.key…素材スタジオのUI  
-        * Slides\&ScenarioMaker.key…スライド＆シナリオメーカーのUI  
-        * Paid…有料機能関連のUIを記載したKeynoteフォルダ  
-          * PaidInfo.key…請求情報と使用量のUI  
-          * ads.key..広告フリー機能のUI  
-          * Cloud.key…バックアップと同期のUI  
-          * Add\_supported\_extensions.key…対応拡張子の追加に関するUI  
-          * AI.key…AI機能のUI  
-          * App\_Extension.key…アプリ拡張のUI  
-        * MiniApps…ミニソフトのUIを記載したKeynoteフォルダ  
-          * TohoAIStudio.key…TohoAIStudioのUI  
-          * Store.key…ストアのUI  
-          * CloudAlignment.key…クラウド連携のUI  
-          * Storage\&PerformanceSaver.key…ストレージとパフォーマンスのUI  
-          * Language\&Area.key…言語と地域のUI  
-          * AquesTalk.key…AquesTalkのUI  
-          * SecurityTools.key…SecurityToolsのUI  
-          * Browzer.key…BrowzerのUI  
-          * PolicyChecker…PolicyCheckerのUI  
-          * Rreseter…RreseterのUI  
+      * [main.md](http://main.md)…本書（取扱説明書重視）  
+      * [guide.md](http://guide.md)…本書の補足（ヘルプ記事とガイド重視）  
+      * TohoStudio認証システム…アカウント認証WebKitブリッジ仕様フォルダ  
+        * TohoStudio認証システム.md…`accountHandler` 認証連携仕様  
+      * Viewer…アプリケーションUIを記載したKeynoteフォルダ（全24ファイル）  
+        * main.key…アプリケーション全般のUI（ver3.2.2・124スライド）  
+        * MovieMaker.key…ムービーメーカーのUI（40スライド）  
+        * SoundMaker.key…サウンドメーカーのUI（74スライド）  
+        * CharacterMaker.key…キャラクターメーカーのUI（34スライド）  
+        * GameMaker.key…ゲームメーカーのUI（31スライド）  
+        * AseetsStudio.key…素材スタジオのUI（8スライド）  
+        * Slides\&ScenarioMaker.key…スライド＆シナリオメーカーのUI（44スライド）  
+        * Paid…有料機能関連のUIを記載したKeynoteフォルダ（7ファイル）  
+          * Paid-Info.key…請求情報と使用量のUI（9スライド）  
+          * Ads.key…広告フリー機能のUI（20スライド）  
+          * Cloud.key…バックアップと同期のUI（20スライド）  
+          * Add\_supported\_extensions.key…対応拡張子の追加に関するUI（20スライド）  
+          * AI.key…AI機能のUI（20スライド）  
+          * App\_Extension.key…アプリ拡張のUI（21スライド）  
+          * Super\_Bundle.key…スーパーバンドルのUI（37スライド）  
+        * MiniApps…ミニソフトのUIを記載したKeynoteフォルダ（10ファイル）  
+          * TohoAIStudio.key…TohoAIStudioのUI（60スライド）  
+          * Store.key…ストアのUI（98スライド）  
+          * CloudAlignment.key…クラウド連携のUI（44スライド）  
+          * Storage\&PerformanceSaver.key…ストレージとパフォーマンスのUI（10スライド）  
+          * Language\&Area.key…言語と地域のUI（59スライド）  
+          * AquesTalk.key…AquesTalkのUI（21スライド）  
+          * SecurityTools.key…SecurityToolsのUI（13スライド）  
+          * Browzer.key…BrowserのUI（v3.2.2・74スライド）  
+          * PolicyChecker.key…PolicyCheckerのUI（42スライド）  
+          * Rreseter.key…RreseterのUI（10スライド）  
     * 取扱説明書.md…取扱説明書  
     * Helps…ヘルプガイドなどが入るフォルダ  
     * [Notes.md](http://Notes.md)..リソースに関する情報と資料（新版の変更点など）  
@@ -699,55 +702,27 @@
 * Swift…メインのプログラミング言語  
 * Python…Pythonコード（Swiftファイルの動作補助用）  
 * gcloud…LLM入り仮想Linuxに接続時に使用(Macのターミナルで利用）  
-* commnad…MacBookの中にTohoStudio専用Macの入れ込み、アプリケーションのワンクリック起動（デスクトップ上のファイルを開くと自動起動する仕組み。）、プログラムの動作状況の確認、エラーやバグ、フリーズなどの記録、GitHubのリソースの自動ダウンロードと自動展開、アプリケーションの初期化、デバック画面表示時のターミナル表示、システムログなどの表示と記録、ディレクトリ展開と分析および解析などに使用（Swiftの操作補助用）  
+* command…アプリケーションのワンクリック起動（デスクトップ上のファイルを開くと自動起動する仕組み。）、仮想Linux接続コマンド（`connect.command`）の自動配置、プログラムの動作状況の確認、エラーやバグ、フリーズなどの記録、GitHubのリソースの自動ダウンロードと自動展開、アプリケーションの初期化、デバッグ画面表示時のターミナル表示、システムログなどの表示と記録、ディレクトリ展開と分析および解析などに使用（Swiftの操作補助用）  
 * (AppleScript…KeynoteのGUI上での自動解析などに使用）
 
 これ以外にも必要性があるコードなどの種類がある場合、私に問いかけ、許可が出たら組み込む。
 
 # 初回インストールフロー {#初回インストールフロー}
 
-UIについては、documentsフォルダ内に別途作成予定のmain.keyを参照すること。
+UIについては、`Documents/MaikingBook/Viewer/main.key`（ver3.2.2）を参照すること。
 
-1. VirtualBuddyをインストール。（インストールに必要なプログラムなどが別途あり、それらがMacにない場合は、そちらを先にインストールしてから実行。）  
-2. “https\://github.com/9z2fqjckjv-bot/Toho-Studio/releases”からセットアップ専用リソース(zip)をダウンロード（このリソースにはこのフローを自動実行するためのコードを内蔵）  
-3. VirtualBuddyを起動。  
-4. 起動後に以下のMacを自動作成。（難しい場合は、作成方法を掲示。）  
-   1. OS:macOS  
-   2. OSバージョン：macOS Tahoe 26.6.2  
-   3. 名称：TohoStudio  
-   4. BootDisk  
-      1. Macの空き容量が50GBの場合：40GBで作成  
-      2. Macの空き容量が100GBの場合：50GBで作成  
-      3. Macの空き容量が150GBの場合：64GBで作成  
-      4. Macの空き容量が200GBの場合：100GBで作成  
-      5. Macの空き容量が256GB以上の場合：128GBで作成  
-   5. VertiulCPUs：4コア以上  
-   6. Memory  
-      1. MacBookNeoの場合：4GB  
-      2. 16GB以上の場合：8GB  
-   7. AddtionalStorge：不要なのでスキップ  
-   8. Display：元のMacの画面サイズよりも一回り小さくする  
-   9. PointingDevice：デフォルト  
-   10. KeyboardDevice：デフォルト  
-   11. Network：NAT  
-   12. Sound：デフォルト  
-   13. GustApp：オン  
-   14. Sharing：セットアップ専用リソース（zip)  
-5. 仮想Macのインストール終了まで待機  
-6. インストール終了後に、利用者に仮想Macを開き、セットアップする様に通知  
-7. セットアップ終了までは、プログラムをバックグランドで実行状態にしておき、プログラムがセットアップ終了を検知したら次のステップに進む。  
-8. 正規配布リソースURL（`https://github.com/9z2fqjckjv-bot/Toho-Studio/releases`）から最新リソース（dmg）をダウンロードおよび展開する。  
-9. 展開後にリソース内のアプリケーションを起動  
-10. 起動完了後にアプリケーション側からリソースの認定状態（正規のリソースページからダウンロードされたか）を確認、ログとして記録。  
-11. ミニソフトのBrowzerを開き、アカウント認証に移る。認証方法は以下の通り。  
-    1. [NanndemoyaCloud専用サイト](https://sites.google.com/nanndemoya.net/cloudinsite/welcome)を開き、NanndemoyaCloudへのログインと認証が全て終了したら、内部ブラウザのキャッシュに一時的にアカウント情報と認証状態をそのまま書き込み、アプリケーションに読み込んで反映。  
-    2. GoogleAuthPlatform OAuth2認証画面を開き、Googleアカウントにログイン終了後、アカウント情報と認証状態を、内部ブラウザのキャッシュに一時的に書き込み、アプリケーションに読み込んで反映。  
-    3. ローカルアカウントの新規作成（氏名、生年月日、電話番号、メールアドレスの登録に加え、20文字の英数字認証コードおよび予備認証［通話認証・SMS認証・Linux認証］によるセキュリティ検証を実施）  
-12. アプリケーションのバックアップあるいは他のパソコンから同期可能なデータがクラウドにある場合は、利用者に復元可能なバックアップデータもしくは同期可能なデータを掲示して、選択されたバックアップデータまたは同期可能なデータを読み込む。スキップあるいは、バックアップがない場合は、スキップして次へ。  
-13. アカウントと認証が完了後に、AquesTalkのミニソフトを開き、ライセンスキーの設定が必要なライブラリを利用者が選択し、キーを設定および認証。（バックアップデータにライセンスキーがある場合は不要。）  
-14. 有料機能の利用に必要なライセンスのデータがクラウドにある場合は追加で取得。有料機能の利用に必要なライセンスのデータがない場合は、この手順をスキップ。  
-15. データの整合性を確認後、アプリトップ画面を表示。  
-16. アプリトップ画面が表示できたら、アプリケーションがある仮想Mac環境のデバイス情報（MacアドレスとIPアドレス）およびアプリケーションの新規登録通知を”[makishi.shizuya.01@nanndemoya.net](mailto:makishi.shizuya.01@nanndemoya.net)”に送信。
+1. 正規配布リソースURL（`https://github.com/9z2fqjckjv-bot/Toho-Studio/releases`）から最新リソース（dmg / zip）をダウンロードする。  
+2. リソースファイルのダウンロード終了後、自動で展開し、アプリケーションを取り出してデスクトップにアイコンを配置して起動する。また、アプリケーション起動と同時進行で、ターミナル用実行コマンドファイル（`connect.command`）を自動でデスクトップに配置する。  
+3. 起動完了後にアプリケーション側からリソースの認定状態（正規のリソースページからダウンロード・実行されたか）を確認し、ログとして記録する。  
+4. 初回起動UI（`main.key` 準拠）およびミニソフトの Browser（`Browzer`）を開き、アカウント認証に移る。認証方法は以下の通り。  
+    1. **NanndemoyaCloud**: 許可5ドメイン（`nanndemoya.online` / `nanndemoya.net` / `nanndemoya.site` / `nanndemoya.jp` / `nanndemoya.org`）または独自ドメインを選択し、[NanndemoyaCloud専用サイト](https://www.nanndemoya.net/cloud) でログイン・認証完了後、内部ブラウザのキャッシュおよび `TohoStudio認証システム.md`（`accountHandler`）経由でアカウント情報と認証状態をアプリケーションに読み込んで反映。  
+    2. **Googleアカウント**: GoogleAuthPlatform OAuth2認証画面を開き、Googleアカウントにログイン終了後、アカウント情報と認証状態を内部ブラウザのキャッシュに一時的に書き込み、アプリケーションに読み込んで反映。  
+    3. **ローカルアカウント**: 新規作成申込（メールアドレス、氏名、会社名・役職［任意］、電話番号、生年月日、郵便番号）ののち、メール認証コード検証、および予備認証（通話認証・SMS認証・Linux認証／20文字パスコード）によるセキュリティ検証を実施。  
+5. アプリケーションのバックアップあるいは他のパソコンから同期可能なデータがクラウドにある場合は、利用者に復元可能なバックアップデータもしくは同期可能なデータを掲示して、選択されたデータを読み込む。スキップあるいはバックアップがない場合は次へ進む。  
+6. アカウントと認証が完了後に、AquesTalkのミニソフトを開き、ライセンスキーの設定が必要なライブラリを利用者が選択し、キーを設定および認証する。（バックアップデータにライセンスキーがある場合は不要。）  
+7. 有料機能の利用に必要なライセンスのデータがクラウドにある場合は追加で取得する。有料機能の利用に必要なライセンスのデータがない場合はスキップする。  
+8. データの整合性を確認後、アプリトップ画面を表示する。  
+9. アプリトップ画面が表示できたら、アプリケーションを実行しているMac環境のデバイス情報（MACアドレスとIPアドレス）およびアプリケーションの新規登録通知を”[makishi.shizuya.01@nanndemoya.net](mailto:makishi.shizuya.01@nanndemoya.net)”に送信する。
 
 # 有料機能の管理 {#有料機能の管理}
 
@@ -759,7 +734,7 @@ AquesTalkおよび有料機能の利用にはライセンスキーと「何で�
 
 ## 利用状況のチェックと情報収集 {#利用状況のチェックと情報収集}
 
-「何でも屋」側では、このアプリケーションを利用してる全利用者のアカウントと認証情報および、仮想Mac環境のデバイス情報を取得することができる様な仕組みにし、不正をなくし、「何でも屋」側でアップデートプログラムを利用者に一斉送信すると、利用者のアプリケーション上に表示され、更新ができる様になる。なお、仮想Mac環境以外のデバイス情報は取得しない。
+「何でも屋」側では、このアプリケーションを利用してる全利用者のアカウントと認証情報および、利用同意を得たMac環境のデバイス情報を取得することができる様な仕組みにし、不正をなくし、「何でも屋」側でアップデートプログラムを利用者に一斉送信すると、利用者のアプリケーション上に表示され、更新ができる様になる。なお、利用者の同意範囲外の個人ファイルや不要なデバイス情報は取得しない。
 
 ## 広告配信 {#広告配信}
 
@@ -981,9 +956,15 @@ AquesTalk関連製品一覧と価格表
 
 アカウント、AquesTalk以外のライセンスと認証の設定を一まとめにしたミニソフト。また、設定画面の1カテゴリとして、ダウンロード・アップロード機能を持たないクラウド完結・閲覧専用の「公開作品データベース（オープンコモンズ検索）」への入り口を備える。
 
-### Browzer {#browzer}
+### Browzer（Browser） {#browzer}
 
-アプリケーション内ブラウザ（macOS実装では `WKWebView` を利用し、カスタム `browzer://` ルートおよびパスキー連携に対応）。ブラウザを開く機能などでブラウザを開く際は、このブラウザが自動で展開します。また、機能リストからブラウザを開くか、アプリトップのブラウザを開くから通常のブラウザとしても利用できます。
+アプリケーション内ブラウザ（UI指示書：`Viewer/MiniApps/Browzer.key` v3.2.2・全74スライド準拠）。ベースソフトとして Chromium 相当の本格ブラウザUI（macOS実装では `WKWebView` 統合＋パスキー対応）を備え、各ソフトやミニソフトからブラウザを開く際は原則この内蔵ブラウザが展開する。
+
+* **専用内部ルート**: 新規タブ（`Browser://New`）、ホーム画面（`Browser://home`）、設定5画面（`Browser://settings/ProFiles` / `Cache_And_Browsing_History` / `Design` / `SearchEngine` / `Extensions`）。
+* **隠し機能**:
+  * **Toho-Dino (`Browser://toho-dino`)**: 素材スタジオの東方キャラ立ち絵を使ってオフラインで遊べる恐竜ゲーム。
+  * **東方恋愛シミュレーター (`trs.nanndemoya.net`)**: NanndemoyaCloud認証・AquesTalk/TohoAIStudioライセンス連携および素材一括取得プロンプト（`Asset_Get.md`）に対応したブラウザ統合ゲーム。
+* **11種のサイドパネル ＆ 6カテゴリのコマンドショートカット**: タブ管理、隠し機能一覧、開発者パネル、アクセシビリティ（読み上げ・ひらがな化・翻訳）、クリップボード管理、プロファイル管理、ユーザー切り替え、キャッシュと履歴の管理、見た目管理（白/黒/時刻設定・ストア拡張）、検索エンジン選択（Google/YahooJapan/Bing/TohoAIStudio）、拡張機能管理を搭載。
 
 ### PolicyChecker {#policychecker}
 

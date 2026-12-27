@@ -1,7 +1,21 @@
-# Toho-Studio v3.2.1 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
+# Toho-Studio v3.2.2 リリースノート ＆ アーキテクチャメモ (`Notes.md`)
 
-- **バージョン**: `v3.2.1` (`Powered By zuyasi & Nanndemoya`)
-- **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + VirtualBuddy 仮想Mac / 仮想Linux 連携
+- **バージョン**: `v3.2.2` (`Powered By zuyasi & Nanndemoya`)
+- **対象環境**: macOS 13+ (Apple Silicon / Intel Universal ビルド対応) + `Local_Security_Linux` / 仮想Linux 連携
+
+---
+
+## 主な変更点（v3.2.1 → v3.2.2）
+
+1. **`MaikingBook` 仕様書およびドキュメントからの旧仮想Mac構成前提の完全撤廃**:
+   - `New/Application/Documents/MaikingBook/main.md`・`guide.md`・`取扱説明書.md`・`Notes.md`・`open_network_settings.applescript` から旧仮想Mac構築前提の記述をすべて撤廃し、不要となった旧VMセットアップ用 `.command` スクリプトを削除。
+   - `main.key`（ver3.2.2）準拠の「正規リリースダウンロード → 自動展開 → アプリ配置・起動 → `connect.command` 配置 → リソース認定 → アカウント認証」ダイレクトインストールフローへ刷新。
+2. **`Viewer` フォルダ構成 ＆ 全24スライド（特に `main.key` ver3.2.2 / `MiniApps/Browzer.key` v3.2.2）への完全整合**:
+   - `main.md` の `Viewer` 構成一覧を実際のフォルダ・全24ファイル（`Paid/Super_Bundle.key`, `Paid-Info.key`, `Ads.key`, `AseetsStudio.key`, `MiniApps/PolicyChecker.key`, `Rreseter.key` 等）および `TohoStudio認証システム/TohoStudio認証システム.md` と完全同期。
+   - `MiniApps/Browzer.key`（v3.2.2・全74スライド）の大幅刷新内容（Chromium相当ブラウザ、`Browser://New`・`Browser://home`、隠し機能 `Browser://toho-dino` ＆ `trs.nanndemoya.net` 東方恋愛シミュレーター連携、設定5画面、11種サイドパネル、6カテゴリショートカット）を仕様書・取扱説明書へ反映。
+3. **バージョン更新 ＆ v3.2.2 リリースパイプライン整備**:
+   - `V3StudioCoordinator.appVersion` を `3.2.2` へ更新。
+   - `Documents/v3.2.2_resource_page.html`、`Documents/README.md`、`scripts/build_and_install_v3.2.2.sh`、`install_v3.2.2.command`、`.github/workflows/build-macos-v3.2.2.yml` を追加。
 
 ---
 
@@ -234,7 +248,7 @@
 4. **多言語ツールチェーン統合**:
    - **Swift**: GUI・コアエンジン・メディア/音声/スライド処理。
    - **Python**: `program_integrity_guard.py`、`linux_auth_daemon.py`、`keynote_iwa_extractor.py`、`ad_video_cutter.py`、`asset_indexer.py`、`gamemaker_exporter.py`、`paid_manager.py`、`proofreading_sync.py`、TohoAIStudio サーバ＆5 プロバイダ Protocol クライアント。
-   - **Command (`.command`)**: VirtualBuddy 自動構成、仮想Linux接続（`connect.command`）、ワンクリック起動、GitHub Releases 自動アップデート、デバッグ端末、リセット CLI。
+   - **Command (`.command`)**: 仮想Linux接続（`connect.command`）、ワンクリック起動、GitHub Releases 自動アップデート、デバッグ端末、リセット CLI。
    - **gcloud**: IAP SSH 接続、日次テレメトリ転送、4 サービス統合トンネル。
    - **AppleScript**: Keynote GUI スライド PNG/ノート抽出、macOS ネットワーク設定起動。
 5. **新機能・UI 仕様準拠**:

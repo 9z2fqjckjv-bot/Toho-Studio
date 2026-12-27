@@ -498,7 +498,7 @@ public final class V3StudioCoordinator: ObservableObject {
            !shortVer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return shortVer
         }
-        return "3.2.1"
+        return "3.2.2"
     }
     public static var versionString: String { appVersion }
     public static var displayVersion: String { "v\(appVersion)" }
