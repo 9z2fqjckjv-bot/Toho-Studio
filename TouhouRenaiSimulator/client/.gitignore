@@ -1,9 +1,0 @@
-__pycache__/
-*.pyc
-saves/
-*.so
-*.dll
-*.dylib
-*.phont
-.env
-client_secret*.json

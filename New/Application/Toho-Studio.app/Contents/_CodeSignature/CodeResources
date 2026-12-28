@@ -4,45 +4,37 @@
 <dict>
 	<key>files</key>
 	<dict>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/__pycache__/keynote_extractor.cpython-315.pyc</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Info.plist</key>
 		<data>
-		ls946quAyAE13QexXAtBfiM3hOk=
+		r7/+HyhNOBSNBUw+XDLlVfDebVo=
 		</data>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/app_logo.png</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/app_logo.png</key>
 		<data>
 		aDV0rbEk5tXZGlohqgj3kgoSMfk=
 		</data>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/keynote_extractor.py</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/keynote_extractor.py</key>
 		<data>
 		t8oC3vADfeX29deHx+hOED/M3o0=
 		</data>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/app.js</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/web_psd/app.js</key>
 		<data>
 		h26TGJnR5+qhxqeCp4j+R0PB9rM=
 		</data>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/index.html</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/web_psd/index.html</key>
 		<data>
-		8UHDm+Zhxoq9pHYx4BP32no1nIQ=
+		Uk+K4tfRIaJqOMZdiD3LB4RAc/M=
 		</data>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/style.css</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/web_psd/style.css</key>
 		<data>
 		blxR18Y3miepRMHzdR+3ytTVkDA=
 		</data>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/vendor/ag-psd.bundle.js</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/web_psd/vendor/ag-psd.bundle.js</key>
 		<data>
 		Jp/ESjZlVH4pr2qGSUCMhCyZyu8=
 		</data>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/vendor/jszip.min.js</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/web_psd/vendor/jszip.min.js</key>
 		<data>
 		yWN11Q5ysZmqVN57mtkI/Votx7w=
-		</data>
-		<key>Resources/app_logo.png</key>
-		<data>
-		aDV0rbEk5tXZGlohqgj3kgoSMfk=
-		</data>
-		<key>Resources/keynote_extractor.py</key>
-		<data>
-		t8oC3vADfeX29deHx+hOED/M3o0=
 		</data>
 		<key>Resources/keynote_gui_export.applescript</key>
 		<data>
@@ -52,77 +44,67 @@
 		<data>
 		x0sQoSp+Jz4+LhCFhltrWRX4nv8=
 		</data>
+		<key>Resources/psd_studio_server.py</key>
+		<data>
+		VpfkcKS4zxwnh90whQkZLWC0arQ=
+		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/__pycache__/keynote_extractor.cpython-315.pyc</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Info.plist</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			QUM7y0li11zEbErrGbCSoG4bNOVBhFQutvhEbROGfI4=
+			gZkgnwHApyKoJhLbiPNfNY8EFE4iKsAT9y8l5F2wSe4=
 			</data>
 		</dict>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/app_logo.png</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/app_logo.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
 			Vz19rXb/4oSzvF8tQn88+Zq8SMMwDiteqSip8qVfm+4=
 			</data>
 		</dict>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/keynote_extractor.py</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/keynote_extractor.py</key>
 		<dict>
 			<key>hash2</key>
 			<data>
 			m4o6GjFmK6WeVz6vsP6rWitgJNzu8z44PXPrX/zaB6c=
 			</data>
 		</dict>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/app.js</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/web_psd/app.js</key>
 		<dict>
 			<key>hash2</key>
 			<data>
 			HnAjqcn+VIucd9jCBDJmMzxMpZD7XPqcZrOEM937CVY=
 			</data>
 		</dict>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/index.html</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/web_psd/index.html</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			pYNf94gwiQxB9UFuuQ/Sc6clIllappFvtAYVyDbX7XI=
+			FvLmuEs8J77onbn8Z62rVOMWRoiML6J6CfXtjvOvBR4=
 			</data>
 		</dict>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/style.css</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/web_psd/style.css</key>
 		<dict>
 			<key>hash2</key>
 			<data>
 			YbAFsNpuRahA84FAzGRWvAq2IcXFwf29C4wlHYgnolY=
 			</data>
 		</dict>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/vendor/ag-psd.bundle.js</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/web_psd/vendor/ag-psd.bundle.js</key>
 		<dict>
 			<key>hash2</key>
 			<data>
 			9mxbJkRhrkQQv8riJugPw6JzjeWei+2C6Ptcxpb4Wy4=
 			</data>
 		</dict>
-		<key>Resources/TohoStudio_TohoCore.bundle/Resources/web_psd/vendor/jszip.min.js</key>
+		<key>Resources/TohoStudio_TohoCore.bundle/Contents/Resources/Resources/web_psd/vendor/jszip.min.js</key>
 		<dict>
 			<key>hash2</key>
 			<data>
 			rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=
-			</data>
-		</dict>
-		<key>Resources/app_logo.png</key>
-		<dict>
-			<key>hash2</key>
-			<data>
-			Vz19rXb/4oSzvF8tQn88+Zq8SMMwDiteqSip8qVfm+4=
-			</data>
-		</dict>
-		<key>Resources/keynote_extractor.py</key>
-		<dict>
-			<key>hash2</key>
-			<data>
-			m4o6GjFmK6WeVz6vsP6rWitgJNzu8z44PXPrX/zaB6c=
 			</data>
 		</dict>
 		<key>Resources/keynote_gui_export.applescript</key>
@@ -137,6 +119,13 @@
 			<key>hash2</key>
 			<data>
 			/6PG8WSH7WEjCfIXbEAhnhSRbl4OCTB5mn3nYp/RMjk=
+			</data>
+		</dict>
+		<key>Resources/psd_studio_server.py</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			Nvis4YA9uK/OJdiKpQs6UzMiseJFAMgTch6jxF1DG3A=
 			</data>
 		</dict>
 	</dict>
